@@ -53,3 +53,16 @@ allowBuilds:
   # in scripts/install-yt-dlp.mjs, and CI does it with a token, so neither script is wanted.
   # Leaving this off is also what removes Python from the local setup requirements.
   youtube-dl-exec: false
+
+# Security fixes that the parent package's own range cannot reach yet. Remove each one once
+# the parent ships a release that pulls in the fixed version itself.
+overrides:
+  # @azure/monitor-opentelemetry (via applicationinsights) still pins ^0.221, and the fix for
+  # logging sensitive request data is in 0.222.0.
+  "@opentelemetry/instrumentation-http@<0.222.0": ^0.222.0
+  # glob@10 and electron-builder pin minimatch 9 and 10, and the globparts DoS is only fixed in
+  # 11.0.1. Both only match globs from our own build config.
+  "minimatch@>=7.0.0 <11.0.1": ^11.0.1
+  # drizzle-kit loads its config through @esbuild-kit, which pins esbuild 0.18. The dev-server
+  # CORS fix is in 0.25.0, and the transform API @esbuild-kit calls is unchanged.
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
