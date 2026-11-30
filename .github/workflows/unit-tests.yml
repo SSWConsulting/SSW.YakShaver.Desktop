@@ -27,22 +27,18 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
           install: false
       - name: Install dependencies
-        # Full install — the modules under test `require('electron')` at import time,
-        # which needs the Electron install to complete (it writes the binary path).
         run: pnpm install --frozen-lockfile
       - name: Rebuild better-sqlite3 for Node
         # The repo's postinstall runs `electron-rebuild -f -w better-sqlite3`, building it
-        # for Electron's ABI. vitest runs under Node, so rebuild it for the Node runtime —
-        # otherwise the DB-backed tests fail with "Module did not self-register".
-        #
-        # electron is rebuilt alongside it because pnpm relinks packages from the store on
-        # rebuild, which throws away files a postinstall created rather than downloaded.
-        # Rebuilding better-sqlite3 alone deletes node_modules/electron/dist and path.txt,
-        # and the tests then fail with "Electron failed to install correctly" because they
-        # require("electron") at import time. Naming electron here re-runs its postinstall.
-        # A plain `pnpm install` does not repair it: the install is already up to date, so
-        # no lifecycle script runs.
-        run: pnpm rebuild better-sqlite3 electron
+        # for Electron's ABI. vitest runs under Node, so rebuild it for the Node runtime.
+        # Otherwise the DB-backed tests fail with "Module did not self-register".
+        run: pnpm rebuild better-sqlite3
+      - name: Download the Electron binary
+        # The modules under test require("electron") at import time, which needs the binary
+        # and its path.txt. Since Electron 42 the package has no install script and downloads
+        # them on the first require instead. Doing it once here keeps parallel vitest workers
+        # from each starting the same download.
+        run: pnpm exec install-electron
       - name: Install ffmpeg
         # ffmpeg-service.test spawns the ffmpeg binary, which isn't on the runner by default.
         run: sudo apt-get update && sudo apt-get install -y ffmpeg

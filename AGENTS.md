@@ -35,7 +35,7 @@ YakShaver is a desktop AI agent with the following capabilities:
 
 | Layer              | Technology                      | Version                |
 | ------------------ | ------------------------------- | ---------------------- |
-| Runtime            | Electron                        | 39.x                   |
+| Runtime            | Electron                        | 42.x                   |
 | Language           | TypeScript                      | 5.6 (strict mode)      |
 | Frontend           | React                           | 19                     |
 | Build (Frontend)   | Vite                            | 5                      |

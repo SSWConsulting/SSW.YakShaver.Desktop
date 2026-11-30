@@ -23,12 +23,13 @@ engineStrict: true
 # pnpm blocks dependency install scripts by default, where npm ran them all. Allow the ones
 # that actually produce something we need, so the install does not quietly skip a build step.
 #
-# electron downloads its binary here, and the backend tests require("electron") at import time.
 # better-sqlite3 compiles the native module the app runs on. esbuild fetches its platform
 # binary for vite, vitest and drizzle-kit. electron-winstaller picks a 7z build for packaging.
+#
+# electron is deliberately absent: since Electron 42 it has no install script, and downloads its
+# binary the first time something requires it or runs `install-electron`.
 allowBuilds:
   better-sqlite3: true
-  electron: true
   electron-winstaller: true
   esbuild: true
   protobufjs: true
@@ -41,12 +42,6 @@ allowBuilds:
   "@ffmpeg-installer/darwin-x64": true
   "@ffmpeg-installer/linux-x64": true
   "@ffmpeg-installer/win32-x64": true
-
-  # electron-rebuild depends on lzma-native, whose install runs node-gyp-build: a prebuilt
-  # binary where one exists, a source compile otherwise. There is no win32-arm64 prebuild, so
-  # on an ARM dev machine it tries to compile and fails. Nothing we do needs it -
-  # `electron-rebuild -f -w better-sqlite3` completes with lzma-native unbuilt.
-  lzma-native: false
 
   # Its preinstall demands a working Python and its postinstall fetches yt-dlp from the GitHub
   # API, which rate-limits unauthenticated callers at 60/hr. We download the binary ourselves
