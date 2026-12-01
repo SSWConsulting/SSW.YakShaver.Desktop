@@ -59,11 +59,15 @@ overrides:
   # @azure/monitor-opentelemetry (via applicationinsights) still declares ^0.221, and the fix for
   # logging sensitive request data is in 0.222.0.
   "@opentelemetry/instrumentation-http@<0.222.0": ^0.222.0
-  # glob@10 (^9), @electron/universal (^9) and app-builder-lib (^10) all resolve to a minimatch
-  # with the globparts DoS, which is only fixed in 11.0.1. glob@10 also ships in the app, through
-  # googleapis > gaxios > rimraf, although gaxios never calls rimraf. Every consumer only uses
-  # named exports that 11 still provides.
+  # @electron/universal (^9), app-builder-lib (^10) and glob@13 (^10) all resolve to a minimatch
+  # with the globparts DoS, which is only fixed in 11.0.1. Every consumer only uses named exports
+  # that 11 still provides.
   "minimatch@>=7.0.0 <11.0.1": ^11.0.1
+  # googleapis-common@8 and gcp-metadata@8 pin gaxios to exactly 7.1.3, which declares rimraf@5,
+  # which pins glob ^10 with the AbortSignal traversal bypass fixed in 13.0.7. gaxios never imports
+  # rimraf, so this only clears the alert. rimraf uses glob's named glob/globSync exports, which 13
+  # still provides. Remove it with the googleapis major bump, since gaxios 7.3 drops rimraf.
+  "rimraf@5>glob": ^13.0.7
   # drizzle-kit still declares @esbuild-kit/esm-loader, but its bundled CLI never loads it. This
   # only clears the alert on the esbuild 0.18 that it drags in.
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
