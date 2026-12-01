@@ -53,3 +53,22 @@ allowBuilds:
   # in scripts/install-yt-dlp.mjs, and CI does it with a token, so neither script is wanted.
   # Leaving this off is also what removes Python from the local setup requirements.
   youtube-dl-exec: false
+
+# Security fixes that the parent package's own range cannot reach yet. Remove each one once
+# the parent ships a release that pulls in the fixed version itself.
+#
+# Related pin with no room for a comment in package.json: applicationinsights is held at exactly
+# 3.17.0 because 3.17.1 requires Node ^24.22.1, and engineStrict above turns that into a failed
+# install on any earlier Node 24. Lift the pin once the team's minimum Node 24 is 24.22.1 or later.
+overrides:
+  # @azure/monitor-opentelemetry (via applicationinsights) still declares ^0.221, and the fix for
+  # logging sensitive request data is in 0.222.0.
+  "@opentelemetry/instrumentation-http@<0.222.0": ^0.222.0
+  # glob@10 (^9), @electron/universal (^9) and app-builder-lib (^10) all resolve to a minimatch
+  # with the globparts DoS, which is only fixed in 11.0.1. glob@10 also ships in the app, through
+  # googleapis > gaxios > rimraf, although gaxios never calls rimraf. Every consumer only uses
+  # named exports that 11 still provides.
+  "minimatch@>=7.0.0 <11.0.1": ^11.0.1
+  # drizzle-kit still declares @esbuild-kit/esm-loader, but its bundled CLI never loads it. This
+  # only clears the alert on the esbuild 0.18 that it drags in.
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
