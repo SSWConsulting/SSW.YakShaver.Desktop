@@ -59,13 +59,13 @@ overrides:
   # @azure/monitor-opentelemetry (via applicationinsights) still declares ^0.221, and the fix for
   # logging sensitive request data is in 0.222.0.
   "@opentelemetry/instrumentation-http@<0.222.0": ^0.222.0
-  # @electron/universal (^9), app-builder-lib (^10) and glob@13 (^10) all resolve to a minimatch
+  # @electron/universal (^9) and app-builder-lib (^10) both resolve to a minimatch
   # with the globparts DoS, which is only fixed in 11.0.1. Every consumer only uses named exports
   # that 11 still provides.
   "minimatch@>=7.0.0 <11.0.1": ^11.0.1
   # gaxios 7.1.3 is the only 7.x that declares rimraf@5, which pulls glob ^10 with the AbortSignal
-  # traversal bypass fixed in 13.0.7, and the unbounded `ignore` brace expansion fixed in 14.0.6.
-  # The latest googleapis-common@8 and gcp-metadata@8 patches pin gaxios to exactly 7.1.3, so an
+  # traversal bypass fixed in 13.0.7. The floor is 14.0.6 because 13.0.5 to 14.0.5 expand braces in
+  # `ignore` patterns without a limit. The latest googleapis-common@8 and gcp-metadata@8 patches pin gaxios to exactly 7.1.3, so an
   # in-range gaxios bump would only last until they refresh. gaxios never imports rimraf, so this
   # only clears the alerts. rimraf uses glob's named glob/globSync exports, which 14 still
   # provides. Remove it once `pnpm why rimraf` shows no rimraf@5, which needs googleapis-common 9
