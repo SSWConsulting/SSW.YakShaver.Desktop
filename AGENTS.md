@@ -146,6 +146,8 @@ SSW.YakShaver.Desktop/
 ├── docs/adr/                          # Architecture Decision Records
 ├── .github/workflows/                 # CI/CD (biome-check, release, build)
 ├── package.json                       # Root config & scripts
+├── pnpm-workspace.yaml                # Security overrides and patchedDependencies, each commented
+├── patches/                           # pnpm patches of dependencies (see pnpm-workspace.yaml)
 ├── tsconfig.json                      # Backend TypeScript config
 ├── biome.json                         # Linting/formatting (2-space, 100 width)
 ├── drizzle.config.ts                  # DB migration config
