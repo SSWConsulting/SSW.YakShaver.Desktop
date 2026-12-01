@@ -150,12 +150,12 @@ describe("MicrosoftAuthService", () => {
 
       // 2. Mock Silent Failure
       mocks.mockPCA.acquireTokenSilent.mockRejectedValue(
-        new InteractionRequiredAuthError("Interaction required"),
+        new InteractionRequiredAuthError("interaction_required", "test-correlation-id"),
       );
 
       // 3. Mock Interactive Failure
       mocks.mockPCA.acquireTokenInteractive.mockRejectedValue(
-        new InteractionRequiredAuthError("Interaction required"),
+        new InteractionRequiredAuthError("interaction_required", "test-correlation-id"),
       );
 
       const state = await service.getAuthState();

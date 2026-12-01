@@ -48,7 +48,7 @@
     "@ai-sdk/mcp": "^1.0.107",
     "@ai-sdk/openai": "^3.0.147",
     "@ai-sdk/provider": "^3.0.19",
-    "@azure/msal-node": "^5.0.2",
+    "@azure/msal-node": "^7.2.3",
     "@azure/openai": "^2.0.0",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@microsoft/microsoft-graph-client": "^3.0.7",
