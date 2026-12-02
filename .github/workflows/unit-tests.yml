@@ -38,7 +38,12 @@ jobs:
         # and its path.txt. Since Electron 42 the package has no install script and downloads
         # them on the first require instead. Doing it once here keeps parallel vitest workers
         # from each starting the same download.
-        run: pnpm exec install-electron
+        #
+        # This step and the test step call node_modules/.bin directly, not `pnpm exec`. With the
+        # tar override and the node-gyp patch in pnpm-workspace.yaml, pnpm 12.3.1 on Linux treats
+        # the fresh install as stale, so every `pnpm exec` reinstalls first. That reinstall runs
+        # postinstall, which rebuilds better-sqlite3 for Electron and undoes the step above.
+        run: ./node_modules/.bin/install-electron
       - name: Install ffmpeg
         # ffmpeg-service.test spawns the ffmpeg binary, which isn't on the runner by default.
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -46,4 +51,4 @@ jobs:
         # Exclude src/ui — those are renderer tests with their own aliases (@/@shared)
         # and run under src/ui's vitest config (the UI component-tests job), not the
         # node-env root config.
-        run: pnpm exec vitest run --reporter=verbose --exclude 'src/ui/**'
+        run: ./node_modules/.bin/vitest run --reporter=verbose --exclude 'src/ui/**'

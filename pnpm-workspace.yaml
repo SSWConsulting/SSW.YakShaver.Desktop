@@ -59,17 +59,31 @@ overrides:
   # @azure/monitor-opentelemetry (via applicationinsights) still declares ^0.221, and the fix for
   # logging sensitive request data is in 0.222.0.
   "@opentelemetry/instrumentation-http@<0.222.0": ^0.222.0
-  # @electron/universal (^9), app-builder-lib (^10) and glob@13 (^10) all resolve to a minimatch
-  # with the globparts DoS, which is only fixed in 11.0.1. Every consumer only uses named exports
-  # that 11 still provides.
+  # @electron/universal (^9) and app-builder-lib (^10) both resolve to a minimatch with the
+  # globparts DoS, which is only fixed in 11.0.1. Every consumer only uses named exports that 11
+  # still provides.
   "minimatch@>=7.0.0 <11.0.1": ^11.0.1
   # gaxios 7.1.3 is the only 7.x that declares rimraf@5, which pulls glob ^10 with the AbortSignal
-  # traversal bypass fixed in 13.0.7. The latest googleapis-common@8 and gcp-metadata@8 patches
-  # pin gaxios to exactly 7.1.3, so an in-range gaxios bump would only last until they refresh.
-  # gaxios never imports rimraf, so this only clears the alert. rimraf uses glob's named
-  # glob/globSync exports, which 13 still provides. Remove it once `pnpm why rimraf` shows no
+  # traversal bypass fixed in 13.0.7. The floor is 14.0.6 because 13.0.5 to 14.0.5 expand braces
+  # in `ignore` patterns without a limit. The latest googleapis-common@8 and gcp-metadata@8
+  # patches pin gaxios to exactly 7.1.3, so an in-range gaxios bump would only last until they
+  # refresh. gaxios never imports rimraf, so this only clears the alerts. rimraf uses glob's named
+  # glob/globSync exports, which 14 still provides. Remove it once `pnpm why rimraf` shows no
   # rimraf@5, which needs googleapis-common 9 and google-auth-library 11.
-  "rimraf@5>glob": ^13.0.7
+  "rimraf@5>glob": ^14.0.6
+  # tar 7.5.22 and later hang UnpackSync after a failing entry, and only 8.0.0 fixes it, while
+  # node-gyp (^7.5.4) and app-builder-lib (^7.5.7) both still declare 7. tar 8 drops Node streams,
+  # which breaks node-gyp's header download, so patchedDependencies below rewrites that one call to
+  # tar 8's `input` option. app-builder-lib calls tar to unpack its .tar.gz build toolsets, such as
+  # 7zip and the icons bundle, and for tar.* targets this app does not build. The options it passes
+  # all exist in tar 8. Remove this and the patch once node-gyp declares tar 8 or drops tar
+  # (nodejs/node-gyp PR 3353).
+  "tar@>=7.5.22 <8.0.0": ^8.0.0
   # drizzle-kit still declares @esbuild-kit/esm-loader, but its bundled CLI never loads it. This
   # only clears the alert on the esbuild 0.18 that it drags in.
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
+
+# See the tar override above. If @electron/rebuild moves to another node-gyp, the install fails
+# here until the patch is regenerated with `pnpm patch` or dropped.
+patchedDependencies:
+  node-gyp@12.3.0: patches/node-gyp@12.3.0.patch

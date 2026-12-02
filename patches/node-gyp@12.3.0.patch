@@ -1,0 +1,37 @@
+diff --git a/lib/install.js b/lib/install.js
+index 3580cdd003b210dd1a93baa759c7cddb05e8c79d..a42f9432779f048d0667cdb72a990270cc150cc9 100644
+--- a/lib/install.js	
++++ b/lib/install.js	
+@@ -223,21 +223,23 @@ async function install (gyp, argv) {
+               throw new Error(`${res.status} response downloading ${release.tarballUrl}`)
+             }
+ 
+-            await pipeline(
+-              res.body,
+-              // content checksum
+-              new ShaSum((_, checksum) => {
+-                const filename = path.basename(release.tarballUrl).trim()
+-                contentShasums[filename] = checksum
+-                log.verbose('content checksum', filename, checksum)
+-              }),
++            // content checksum
++            const checksummed = new ShaSum((_, checksum) => {
++              const filename = path.basename(release.tarballUrl).trim()
++              contentShasums[filename] = checksum
++              log.verbose('content checksum', filename, checksum)
++            })
++            // tar 8 extract() is not a writable stream; it reads the archive from `input`.
++            await Promise.all([
++              pipeline(res.body, checksummed),
+               tar.extract({
++                input: checksummed,
+                 strip: 1,
+                 cwd: tarExtractDir,
+                 filter: isValid,
+                 onwarn
+               })
+-            )
++            ])
+           } catch (err) {
+           // something went wrong downloading the tarball?
+             if (err.code === 'ENOTFOUND') {
