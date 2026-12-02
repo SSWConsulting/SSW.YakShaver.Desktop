@@ -187,7 +187,7 @@ function extractLinksFromStructuredData(raw: string): LinkCandidate[] {
 function deriveLabelFromUrl(url: string): string {
   try {
     const { hostname, pathname } = new URL(url);
-    if (hostname.includes("github.com")) {
+    if (hostname === "github.com") {
       const parts = pathname.split("/").filter(Boolean);
       const issueNumber = parts[3];
       if (parts[2] === "issues" && issueNumber) {
