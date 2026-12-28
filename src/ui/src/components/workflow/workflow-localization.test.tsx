@@ -250,6 +250,23 @@ describe("dialogs in Chinese", () => {
     );
   });
 
+  it("shows a failure that is already in Chinese as it is", async () => {
+    ipc.mcp.addToolToWhitelist.mockResolvedValue({ success: false });
+    render(
+      <ApprovalDialog
+        request={{
+          requestId: "r1",
+          type: "tool_approval",
+          payload: { toolName: "GitHub__issue_write", args: {} },
+        }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "始终允许" }));
+
+    expect(await screen.findByText("无法将工具加入白名单。")).toBeInTheDocument();
+  });
+
   it("asks to confirm the project", () => {
     const project = { id: "p1", name: "Website", source: "local" as const, reason: "Best match" };
     render(

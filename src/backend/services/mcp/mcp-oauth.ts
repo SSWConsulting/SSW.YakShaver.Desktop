@@ -275,7 +275,8 @@ function createOAuthNetworkError(request: "Start" | "Result", cause: unknown): E
     return withCause(new AppError(`mcp.oauth${request}TimedOut`), cause);
   }
   if (errorName === "AbortError") {
-    return new Error(`Cancelled the MCP OAuth ${request.toLowerCase()} request.`, { cause });
+    const action = request === "Start" ? "start MCP OAuth" : "retrieve the MCP OAuth result";
+    return new Error(`Cancelled while trying to ${action}.`, { cause });
   }
 
   return withCause(new AppError(`mcp.oauth${request}Unreachable`), cause);

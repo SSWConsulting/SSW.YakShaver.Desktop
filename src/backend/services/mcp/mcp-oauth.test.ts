@@ -259,6 +259,29 @@ describe("authorizeWithBackend — OAuth result recovery (#771)", () => {
     expect(error.message).not.toContain("SSL certificate");
   });
 
+  it("keeps the wording for a cancelled start request", async () => {
+    const abortError = new Error("The operation was aborted due to timeout");
+    abortError.name = "AbortError";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(abortError));
+    const { storage } = createTokenStorage();
+
+    const error = await authorizeWithBackend(
+      storage,
+      "https://api.githubcopilot.com/mcp/",
+      "server-1",
+      {
+        provider: "github",
+      },
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    if (!(error instanceof Error)) {
+      throw new Error("Expected OAuth start to reject with an Error");
+    }
+    expect(error.message).toContain("Cancelled while trying to start MCP OAuth.");
+    expect(error.message).not.toContain("SSL certificate");
+  });
+
   it("defaults legacy deep-link-only OAuth waits to 60 seconds", async () => {
     vi.useFakeTimers();
     vi.stubGlobal(
