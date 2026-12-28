@@ -55,7 +55,7 @@
     "notConfigured": "尚未配置语言模型，请在设置中配置",
     "requestFailed": "调用语言模型失败：{{detail}}",
     "transcriptionNotConfigured": "尚未配置转录模型，请在设置中配置",
-    "transcriptionUnsupported": "{{provider}} 不支持转录，请在设置中选择其他提供商"
+    "transcriptionUnsupported": "YakShaver 暂不支持使用 {{provider}} 转录，请在设置中选择其他提供商。"
   },
   "mcp": {
     "duplicateName": "已存在名为“{{name}}”的服务器",
@@ -66,9 +66,9 @@
     "urlInvalid": "服务器“{{name}}”的 URL“{{url}}”无效",
     "commandRequired": "使用 stdio 传输方式的服务器必须填写命令",
     "noServers": "没有可用的 MCP 服务器，请在设置中连接并启用服务器。",
-    "noSelectedServers": "所选的 MCP 服务器均不可用：{{servers}}。请在设置中检查连接。",
-    "noTools": "没有可用的工具。服务器共 {{total}} 个，成功 {{succeeded}} 个，失败 {{failed}} 个。",
-    "noSelectedTools": "所选服务器没有可用的工具：{{servers}}。服务器共 {{total}} 个，成功 {{succeeded}} 个，失败 {{failed}} 个。",
+    "noSelectedServers": "所选的 MCP 服务器均不可用：{{servers}}。请在设置中检查它们是否已启用并连接。",
+    "noTools": "没有可用的工具。已连接 {{total}} 个服务器，其中 {{succeeded}} 个成功获取工具列表，{{failed}} 个失败。",
+    "noSelectedTools": "所选服务器没有可用的工具：{{servers}}。已连接 {{total}} 个服务器，其中 {{succeeded}} 个成功获取工具列表，{{failed}} 个失败。",
     "signInRequired": "请先登录 YakShaver，再连接 MCP 服务器",
     "oauthTimedOut": "MCP 授权超时，请重新连接 MCP 服务器。",
     "oauthSessionExpired": "MCP 授权会话已过期或已被使用，请重新连接 MCP 服务器。",

@@ -82,17 +82,17 @@
       "description": "功能使用次数和应用版本信息"
     },
     "dialogTitle": "帮助我们改进 YakShaver",
-    "collected": "我们收集的内容：",
+    "collected": "我们会收集以下数据：",
     "decline": "拒绝",
-    "accept": "接受并继续",
+    "accept": "同意并继续",
     "loadFailed": "无法加载遥测设置",
     "loadFailedWithReason": "无法加载遥测设置：{{error}}",
     "updateFailed": "无法更新遥测设置",
     "updateFailedWithReason": "无法更新遥测设置：{{error}}",
-    "consentFailed": "无法保存你的同意",
-    "consentFailedWithReason": "无法保存你的同意：{{error}}",
-    "preferenceFailed": "无法保存偏好",
-    "preferenceFailedWithReason": "无法保存偏好：{{error}}",
+    "consentFailed": "无法保存你的选择",
+    "consentFailedWithReason": "无法保存你的选择：{{error}}",
+    "preferenceFailed": "无法保存偏好设置",
+    "preferenceFailedWithReason": "无法保存偏好设置：{{error}}",
     "updated": "遥测设置已更新",
     "enabled": "谢谢！遥测已启用",
     "disabled": "遥测已停用"
@@ -141,7 +141,7 @@
     "enabled": "YakShaver 将在你登录系统时启动",
     "disabled": "YakShaver 将不再自动启动",
     "updateFailed": "无法更新启动设置：{{error}}",
-    "title": "开机启动",
+    "title": "登录时自动启动",
     "label": "登录电脑时启动 YakShaver"
   },
   "toolApproval": {
