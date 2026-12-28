@@ -1,4 +1,3 @@
-import type { BackendMessageCode } from "../../../shared/types/backend-message";
 import { AppError } from "../../../shared/utils/app-error";
 import type { MCPTerminationReason } from "../mcp/mcp-orchestrator";
 
@@ -36,12 +35,5 @@ export function createNoWorkItemError(
   reason: MCPTerminationReason,
   options: NoWorkItemOptions = {},
 ) {
-  return new AppError(getNoWorkItemCode(reason, options) satisfies BackendMessageCode);
-}
-
-export function formatNoWorkItemError(
-  reason: MCPTerminationReason,
-  options: NoWorkItemOptions = {},
-): string {
-  return createNoWorkItemError(reason, options).message;
+  return new AppError(getNoWorkItemCode(reason, options));
 }

@@ -341,7 +341,6 @@
       "milliseconds": "{{value}} ms",
       "env": "Environment"
     },
-    "disabled": "Disabled",
     "connected": "{{name}} connected!",
     "connectedNext": "Next to configure your Custom Prompt to include {{name}} projects.",
     "serverConnectFailed": "Failed to connect {{name}}",

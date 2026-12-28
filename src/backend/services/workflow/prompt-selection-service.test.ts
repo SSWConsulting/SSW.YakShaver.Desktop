@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LanguageModelProvider } from "../mcp/language-model-provider";
 import { PromptSelectionService } from "./prompt-selection-service";
-import {
-  WORKFLOW_STOPPED_BY_USER_MESSAGE,
-  WorkflowCancelledError,
-} from "./workflow-cancelled-error";
+import { WorkflowCancelledError } from "./workflow-cancelled-error";
 
 const requestProjectSelection = vi.fn();
 
@@ -55,7 +52,7 @@ describe("PromptSelectionService stop handling", () => {
         makeModelProvider(),
         "a transcript",
       ),
-    ).rejects.toThrow(WORKFLOW_STOPPED_BY_USER_MESSAGE);
+    ).rejects.toThrow(new WorkflowCancelledError().message);
   });
 
   it("still returns the confirmed prompt when the user selects one", async () => {

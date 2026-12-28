@@ -3,7 +3,7 @@ import { Terminal } from "lucide-react";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { i18n } from "@/i18n";
-import { describeError, resultError } from "@/utils/backend-message";
+import { describeError, TranslatedError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
 import { parseToolName, splitToolName } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
@@ -105,11 +105,11 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
       try {
         if (action.kind === "approve" && action.whitelist) {
           if (!toolName) {
-            throw resultError(undefined, i18n.t("workflow:approval.toolNameMissing"));
+            throw new TranslatedError(i18n.t("workflow:approval.toolNameMissing"));
           }
           const whitelistResponse = await ipcClient.mcp.addToolToWhitelist(toolName);
           if (!whitelistResponse?.success) {
-            throw resultError(undefined, i18n.t("workflow:approval.whitelistFailed"));
+            throw new TranslatedError(i18n.t("workflow:approval.whitelistFailed"));
           }
         }
 
@@ -117,7 +117,7 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
           if (action.kind === "request_changes") {
             const trimmed = action.feedback.trim();
             if (!trimmed) {
-              throw resultError(undefined, i18n.t("workflow:approval.correctionRequired"));
+              throw new TranslatedError(i18n.t("workflow:approval.correctionRequired"));
             }
             return { kind: action.kind, feedback: trimmed } as const;
           }

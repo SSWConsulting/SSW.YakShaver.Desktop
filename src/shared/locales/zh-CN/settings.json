@@ -339,7 +339,6 @@
       "milliseconds": "{{value}} 毫秒",
       "env": "环境变量"
     },
-    "disabled": "已停用",
     "connected": "{{name}} 已连接！",
     "connectedNext": "接下来请配置自定义提示词，加入 {{name}} 项目。",
     "serverConnectFailed": "无法连接 {{name}}",

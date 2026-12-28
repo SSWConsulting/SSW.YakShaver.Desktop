@@ -84,9 +84,7 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
           break;
         case "warning":
           setReleases(response.releases);
-          toast.warning(
-            translateMessage(response.warning, response.messageCode, response.messageParams),
-          );
+          toast.warning(translateMessage(response.warning, response));
           break;
         case "error":
           // Clear previously loaded releases so the dropdown matches the latest API result.
@@ -156,11 +154,7 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
           break;
         }
         case "warning": {
-          const warning = translateMessage(
-            result.warning,
-            result.messageCode,
-            result.messageParams,
-          );
+          const warning = translateMessage(result.warning, result);
           setUpdateStatus(warning);
           toast.warning(warning);
           break;

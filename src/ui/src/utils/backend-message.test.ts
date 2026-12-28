@@ -46,11 +46,14 @@ describe("backend messages in Chinese", () => {
 
   it("translates a status message by its code", async () => {
     await i18n.changeLanguage("zh-CN");
-    expect(translateMessage("Healthy - 3 tools available", "health.tools", { count: 3 })).toBe(
-      "正常 - 3 个可用工具",
-    );
-    expect(translateMessage("Healthy - x")).toBe("Healthy - x");
-    expect(translateMessage(undefined)).toBeUndefined();
+    expect(
+      translateMessage("Healthy - 3 tools available", {
+        messageCode: "health.tools",
+        messageParams: { count: 3 },
+      }),
+    ).toBe("正常 - 3 个可用工具");
+    expect(translateMessage("Healthy - x", {})).toBe("Healthy - x");
+    expect(translateMessage(undefined, {})).toBeUndefined();
   });
 });
 

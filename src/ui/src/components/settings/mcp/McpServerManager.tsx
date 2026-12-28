@@ -82,7 +82,6 @@ export function McpSettingsPanel({
         [server.id as string]: {
           isHealthy: false,
           isChecking: false,
-          successMessage: i18n.t("settings:mcp.disabled"),
         },
       }));
       return;
@@ -147,7 +146,6 @@ export function McpSettingsPanel({
             initialStatus[server.id] = {
               isHealthy: false,
               isChecking: false,
-              successMessage: i18n.t("settings:mcp.disabled"),
             };
           }
         });

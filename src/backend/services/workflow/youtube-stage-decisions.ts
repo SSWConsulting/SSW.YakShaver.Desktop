@@ -31,7 +31,7 @@ export function uploadSucceeded(result: VideoUploadResult): boolean {
 
 /**
  * #672: the message to show when the upload stage fails. Prefer the concrete error
- * surfaced by the client (e.g. the no-channel copy from describeYouTubeUploadError),
+ * surfaced by the client (e.g. the no-channel copy from toYouTubeUploadAppError),
  * falling back to a generic message so the stage never fails silently.
  */
 export function resolveUploadFailureMessage(result: VideoUploadResult): string {

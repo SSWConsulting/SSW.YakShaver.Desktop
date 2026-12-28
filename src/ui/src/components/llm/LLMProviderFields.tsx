@@ -111,11 +111,7 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
                   <HealthStatus
                     isChecking={healthStatus.isChecking ?? false}
                     isHealthy={healthStatus.isHealthy ?? false}
-                    successMessage={translateMessage(
-                      healthStatus.successMessage,
-                      healthStatus.messageCode,
-                      healthStatus.messageParams,
-                    )}
+                    successMessage={translateMessage(healthStatus.successMessage, healthStatus)}
                     error={translateError(healthStatus)}
                     isDisabled={false}
                   />

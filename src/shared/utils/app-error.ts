@@ -23,11 +23,15 @@ export function formatBackendMessage<Code extends BackendMessageCode>(
   return render(code, params ?? {});
 }
 
-/** The code fields to send next to a message that isn't an error. */
-export function messageCode<Code extends BackendMessageCode>(
+/** A message that isn't an error: its English text and the code that lets the UI translate it. */
+export function codedMessage<Code extends BackendMessageCode>(
   ...[code, params]: BackendMessageArgs<Code>
-): MessageCodeFields {
-  return params ? { messageCode: code, messageParams: params } : { messageCode: code };
+): MessageCodeFields & { message: string } {
+  return {
+    message: render(code, params ?? {}),
+    messageCode: code,
+    ...(params ? { messageParams: params } : {}),
+  };
 }
 
 /** An error the UI can translate. Its message is the English text. */

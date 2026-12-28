@@ -9,6 +9,7 @@ import { AppError, toErrorInfo } from "../../shared/utils/app-error";
 import { LanguageManager } from "../services/i18n/language-manager";
 import { HotkeyManager } from "../services/settings/hotkey-manager";
 import { applyOpenAtLoginSetting } from "../services/settings/login-item";
+import { applySettingsSideEffectsAsync } from "../services/settings/settings-side-effects";
 import { UserSettingsStorage } from "../services/storage/user-settings-storage";
 import type { TrayManager } from "../services/tray/tray-manager";
 import { IPC_CHANNELS } from "./channels";
@@ -99,16 +100,6 @@ export class UserSettingsIPCHandlers {
     return { success: true };
   }
 
-  /** Applies settings that change something beyond the stored file. Call only after saving. */
-  private async applySideEffectsAsync(patch: PartialUserSettings): Promise<void> {
-    if (patch.openAtLogin !== undefined) {
-      applyOpenAtLoginSetting(patch.openAtLogin);
-    }
-    if (patch.language !== undefined) {
-      await LanguageManager.getInstance().applyPreferenceAsync(patch.language);
-    }
-  }
-
   private registerHandlers(): void {
     ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
       return await this.storage.getSettingsAsync();
@@ -143,12 +134,12 @@ export class UserSettingsIPCHandlers {
           // Save remaining settings
           if (Object.keys(restOfPatch).length > 0) {
             await this.storage.updateSettingsAsync(restOfPatch);
-            await this.applySideEffectsAsync(restOfPatch);
+            await applySettingsSideEffectsAsync(restOfPatch);
           }
         } else {
           // No hotkeys, just save and apply side effects
           await this.storage.updateSettingsAsync(validPatch);
-          await this.applySideEffectsAsync(validPatch);
+          await applySettingsSideEffectsAsync(validPatch);
         }
 
         return { success: true };

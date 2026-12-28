@@ -24,18 +24,9 @@ interface OrchestratorBackendSettingProps {
   isActive: boolean;
 }
 
-interface BackendOption {
-  id: OrchestrationBackend;
-  title: string;
-}
+const BACKENDS: readonly OrchestrationBackend[] = ["openai", "local-claude", "cloud-360"];
 
 /** Product names, so they aren't translated. */
-const BACKEND_OPTIONS: readonly BackendOption[] = [
-  { id: "openai", title: "OpenAI" },
-  { id: "local-claude", title: "Claude Code" },
-  { id: "cloud-360", title: "YakShaver Anywhere" },
-];
-
 const BACKEND_LABELS: Record<OrchestrationBackend, string> = {
   openai: "OpenAI",
   "local-claude": "Claude Code",
@@ -44,7 +35,7 @@ const BACKEND_LABELS: Record<OrchestrationBackend, string> = {
 
 /** Narrows a raw Select value to a known backend, so `onValueChange` doesn't rely on a bare cast. */
 function isOrchestrationBackend(value: string): value is OrchestrationBackend {
-  return BACKEND_OPTIONS.some((option) => option.id === value);
+  return BACKENDS.some((backend) => backend === value);
 }
 
 export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSettingProps) {
@@ -181,9 +172,9 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
           <SelectValue placeholder={t("orchestrator.placeholder")} />
         </SelectTrigger>
         <SelectContent>
-          {BACKEND_OPTIONS.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.title}
+          {BACKENDS.map((backend) => (
+            <SelectItem key={backend} value={backend}>
+              {BACKEND_LABELS[backend]}
             </SelectItem>
           ))}
         </SelectContent>
@@ -208,7 +199,7 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
             </Button>
           }
         >
-          {translateMessage(readiness.message, readiness.messageCode, readiness.messageParams)}
+          {translateMessage(readiness.message, readiness)}
         </SettingsWarningBanner>
       )}
     </SettingsSection>

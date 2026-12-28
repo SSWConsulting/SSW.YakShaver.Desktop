@@ -76,7 +76,3 @@ function getYouTubeAuthErrorCode(reason: YouTubeAuthErrorReason) {
       return "youtube.authIncomplete";
   }
 }
-
-export function describeYouTubeAuthError(reason: YouTubeAuthErrorReason): string {
-  return toYouTubeAuthAppError(reason).message;
-}

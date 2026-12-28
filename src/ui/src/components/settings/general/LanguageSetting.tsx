@@ -1,4 +1,4 @@
-import type { LanguagePreference } from "@shared/types/language";
+import { type LanguagePreference, LanguagePreferenceSchema } from "@shared/types/language";
 import { DEFAULT_USER_SETTINGS } from "@shared/types/user-settings";
 import { Languages } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -14,8 +14,6 @@ import { SettingsSection } from "../SettingsSection";
 interface LanguageSettingProps {
   isActive: boolean;
 }
-
-const LANGUAGE_PREFERENCES: readonly LanguagePreference[] = ["system", "en", "zh-CN"];
 
 /** Each language is named in itself, so users can find theirs whatever the app is showing. */
 const LANGUAGE_NAMES: Record<Exclude<LanguagePreference, "system">, string> = {
@@ -101,7 +99,7 @@ export function LanguageSetting({ isActive }: LanguageSettingProps) {
       description={t("language.description")}
     >
       <div className="grid gap-2 md:grid-cols-3">
-        {LANGUAGE_PREFERENCES.map((preference) => {
+        {LanguagePreferenceSchema.options.map((preference) => {
           const isSelected = preference === currentPreference;
           return (
             <button

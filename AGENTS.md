@@ -491,7 +491,8 @@ same keys, and the English one is what logs, telemetry and the CLI see.
   and `errorParams` next to the English `error`.
 - **Handlers that throw**: wrap them in `withErrorCode()` (`src/backend/ipc/coded-handler.ts`).
   Electron only passes on an error's message; `ipcClient` restores the `AppError`.
-- **Other texts** (health, warnings, workflow steps): spread `...messageCode(code, params)`.
+- **Other texts** (health, warnings, workflow steps): spread `...codedMessage(code, params)`,
+  which gives the English `message` and its code.
 - **In the UI**: use `translateError`, `translateMessage`, `describeError` and `resultError` from
   `@/utils/backend-message`. Compare `error.code`, never the text.
 - Internal errors need no code. The UI shows their English text.

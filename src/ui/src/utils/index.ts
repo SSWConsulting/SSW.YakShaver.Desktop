@@ -4,10 +4,10 @@ import {
   type WorkflowState,
   type WorkflowStep,
 } from "@shared/types/workflow";
-import { AppError } from "@shared/utils/app-error";
+import { AppError, toErrorInfo } from "@shared/utils/app-error";
 import { i18n } from "@/i18n";
 import { type MCPStep, MCPStepType } from "@/types";
-import { describeError, translateMessage } from "./backend-message";
+import { describeError, translateError } from "./backend-message";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -202,7 +202,7 @@ export const deepParseJson = (obj: unknown): unknown => {
  */
 export function formatErrorMessage(error: unknown): string {
   if (error instanceof AppError) {
-    return translateMessage(error.message, error.code, error.params);
+    return translateError(toErrorInfo(error));
   }
   return error instanceof Error ? error.message : String(error);
 }

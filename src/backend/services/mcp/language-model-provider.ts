@@ -3,12 +3,7 @@ import { BrowserWindow } from "electron";
 import type { ZodType, z } from "zod";
 import { LLM_PROVIDER_CONFIGS } from "../../../shared/llm/llm-providers";
 import type { LLMConfig } from "../../../shared/types/llm";
-import {
-  AppError,
-  formatBackendMessage,
-  messageCode,
-  toErrorInfo,
-} from "../../../shared/utils/app-error";
+import { AppError, codedMessage, toErrorInfo } from "../../../shared/utils/app-error";
 import type { HealthStatusInfo } from "../../types";
 import { formatAndReportError } from "../../utils/error-utils";
 import { LlmStorage } from "../storage/llm-storage";
@@ -181,10 +176,13 @@ export class LanguageModelProvider {
 
       console.log("[LanguageModelProvider]: Health check response:", response);
 
+      const { message: successMessage, ...code } = codedMessage("health.model", {
+        model: response,
+      });
       return {
         isHealthy: true,
-        successMessage: formatBackendMessage("health.model", { model: response }),
-        ...messageCode("health.model", { model: response }),
+        successMessage,
+        ...code,
         isChecking: false,
       };
     } catch (err) {

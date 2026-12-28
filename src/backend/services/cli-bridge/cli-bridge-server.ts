@@ -11,10 +11,9 @@ import {
   CLI_BRIDGE_TOKEN_FILE,
   type CliBridgeTokenFile,
 } from "../../../shared/cli-bridge/protocol";
-import { LanguageManager } from "../i18n/language-manager";
 import { MCPServerManager } from "../mcp/mcp-server-manager";
 import { McpToolBridge } from "../mcp/mcp-tool-bridge";
-import { applyOpenAtLoginSetting } from "../settings/login-item";
+import { applySettingsSideEffectsAsync } from "../settings/settings-side-effects";
 import { LlmStorage } from "../storage/llm-storage";
 import { UserSettingsStorage } from "../storage/user-settings-storage";
 import { type BridgeServices, routeRequest } from "./bridge-router";
@@ -302,15 +301,7 @@ export function createDefaultServices(): BridgeServices {
       getSettingsAsync: () => UserSettingsStorage.getInstance().getSettingsAsync(),
       async updateSettingsAsync(patch) {
         await UserSettingsStorage.getInstance().updateSettingsAsync(patch);
-        // Apply the same OS-level side effect the Settings IPC handler applies,
-        // so a CLI-driven openAtLogin change actually registers/unregisters the
-        // login item instead of only being persisted.
-        if (patch.openAtLogin !== undefined) {
-          applyOpenAtLoginSetting(patch.openAtLogin);
-        }
-        if (patch.language !== undefined) {
-          await LanguageManager.getInstance().applyPreferenceAsync(patch.language);
-        }
+        await applySettingsSideEffectsAsync(patch);
       },
     },
     tools: {

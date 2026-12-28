@@ -1,12 +1,7 @@
 import type { ReleaseListResult, ReleaseUpdateCheckResult } from "@shared/types/release-channel";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { autoUpdater } from "electron-updater";
-import {
-  AppError,
-  formatBackendMessage,
-  messageCode,
-  toErrorInfo,
-} from "../../shared/utils/app-error";
+import { AppError, codedMessage, toErrorInfo } from "../../shared/utils/app-error";
 import { config } from "../config/env";
 import { setIsQuitting } from "../index";
 import type {
@@ -210,11 +205,12 @@ export class ReleaseChannelIPCHandlers {
 
   private getRateLimitFallback(): ReleaseListResult {
     if (this.releasesCache?.releases.length) {
+      const { message: warning, ...code } = codedMessage("releases.rateLimitedCached");
       return {
         status: "warning",
         releases: processReleases(this.releasesCache.releases),
-        warning: formatBackendMessage("releases.rateLimitedCached"),
-        ...messageCode("releases.rateLimitedCached"),
+        warning,
+        ...code,
       };
     }
 

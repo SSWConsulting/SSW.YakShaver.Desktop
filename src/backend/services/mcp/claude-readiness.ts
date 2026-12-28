@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { OrchestratorReadiness } from "../../../shared/types/llm";
-import { formatBackendMessage, messageCode } from "../../../shared/utils/app-error";
+import { codedMessage } from "../../../shared/utils/app-error";
 import type { IProcessSpawner } from "../process/process-spawner";
 
 export type { OrchestratorReadiness } from "../../../shared/types/llm";
@@ -126,8 +126,7 @@ export async function checkClaudeReadiness(
       authenticated: false,
       ready: false,
       state: "not-installed",
-      message: formatBackendMessage("claude.notInstalled"),
-      ...messageCode("claude.notInstalled"),
+      ...codedMessage("claude.notInstalled"),
     };
   }
 
@@ -138,8 +137,7 @@ export async function checkClaudeReadiness(
       authenticated: false,
       ready: false,
       state: "not-authenticated",
-      message: formatBackendMessage("claude.notSignedIn"),
-      ...messageCode("claude.notSignedIn"),
+      ...codedMessage("claude.notSignedIn"),
     };
   }
 

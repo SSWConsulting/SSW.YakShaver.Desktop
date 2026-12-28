@@ -1,6 +1,7 @@
 import {
   type ErrorCodeFields,
   isBackendMessageCode,
+  type MessageCodeFields,
   type SerializedParams,
 } from "@shared/types/backend-message";
 import { AppError, fromErrorInfo } from "@shared/utils/app-error";
@@ -13,10 +14,10 @@ interface FailedResult extends ErrorCodeFields {
 }
 
 /** An error whose message is already in the app's language. */
-class TranslatedError extends Error {}
+export class TranslatedError extends Error {}
 
 /** Translates a backend text by its code. Without a known code the text stays as it is. */
-export function translateMessage<Text extends string | undefined>(
+function translateByCode<Text extends string | undefined>(
   text: Text,
   code?: string,
   params?: SerializedParams,
@@ -24,16 +25,24 @@ export function translateMessage<Text extends string | undefined>(
   return isBackendMessageCode(code) ? i18n.t(`backend:${code}`, { ...params }) : text;
 }
 
+/** Translates a text that isn't an error. The second argument is the object that carries its code. */
+export function translateMessage<Text extends string | undefined>(
+  text: Text,
+  { messageCode, messageParams }: MessageCodeFields,
+): Text | string {
+  return translateByCode(text, messageCode, messageParams);
+}
+
 /** Translates the text of a workflow step. */
 export function getStepMessage(step: MCPStep): string | undefined {
-  return translateMessage(step.message, step.messageCode, step.messageParams);
+  return translateMessage(step.message, step);
 }
 
 /** Translates a failed result's error, to put inside a sentence that already says what failed. */
 export function translateError<Result extends FailedResult>(
   result: Result,
 ): Result["error"] | string {
-  return translateMessage(result.error, result.errorCode, result.errorParams);
+  return translateByCode(result.error, result.errorCode, result.errorParams);
 }
 
 /** Turns a failed result into an error to throw. The fallback must already be translated. */
@@ -49,7 +58,7 @@ export function resultError(result: FailedResult | null | undefined, fallback: s
  */
 export function describeError(error: unknown): string {
   if (error instanceof AppError) {
-    return translateMessage(error.message, error.code, error.params);
+    return translateByCode(error.message, error.code, error.params);
   }
   if (error instanceof TranslatedError) return error.message;
   if (error instanceof Error) {

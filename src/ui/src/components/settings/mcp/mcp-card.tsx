@@ -1,4 +1,8 @@
-import { PRESET_MCP_SERVERS, PRESET_SERVER_IDS } from "@shared/mcp/preset-servers";
+import {
+  AZURE_DEVOPS_PRESET_CONFIG,
+  GITHUB_PRESET_CONFIG,
+  JIRA_PRESET_CONFIG,
+} from "@shared/mcp/preset-servers";
 import type { TFunction } from "i18next";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,18 +14,17 @@ import { translateError, translateMessage } from "@/utils/backend-message";
 import { type MCPServerConfig, McpServerFormWrapper } from "./McpServerForm";
 
 /** Presets are stored with an English description, which is translated only while unedited. */
-const PRESET_DESCRIPTION_KEYS = {
-  [PRESET_SERVER_IDS.GITHUB]: "mcp.presets.github",
-  [PRESET_SERVER_IDS.AZURE_DEVOPS]: "mcp.presets.azureDevOps",
-  [PRESET_SERVER_IDS.JIRA]: "mcp.presets.jira",
-} as const;
+const PRESET_DESCRIPTIONS = [
+  { preset: GITHUB_PRESET_CONFIG, key: "mcp.presets.github" },
+  { preset: AZURE_DEVOPS_PRESET_CONFIG, key: "mcp.presets.azureDevOps" },
+  { preset: JIRA_PRESET_CONFIG, key: "mcp.presets.jira" },
+] as const;
 
 function getDescription(config: MCPServerConfig, t: TFunction<"settings">): string | undefined {
-  const preset = PRESET_MCP_SERVERS.find(
-    ({ id, description }) => id === config.id && description === config.description,
+  const match = PRESET_DESCRIPTIONS.find(
+    ({ preset }) => preset.id === config.id && preset.description === config.description,
   );
-  const key = Object.entries(PRESET_DESCRIPTION_KEYS).find(([id]) => id === preset?.id)?.[1];
-  return key ? t(key) : config.description;
+  return match ? t(match.key) : config.description;
 }
 
 interface McpCardProps {
@@ -95,11 +98,7 @@ export function McpCard({
                   isChecking={healthInfo.isChecking}
                   isDisabled={!config.enabled}
                   isHealthy={healthInfo.isHealthy}
-                  successMessage={translateMessage(
-                    healthInfo.successMessage,
-                    healthInfo.messageCode,
-                    healthInfo.messageParams,
-                  )}
+                  successMessage={translateMessage(healthInfo.successMessage, healthInfo)}
                   authFailed={healthInfo.authFailed}
                   error={translateError(healthInfo)}
                   className="mr-4"

@@ -3,12 +3,7 @@ import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ToolSet } from "ai";
 import { PRESET_MCP_SERVERS } from "../../../shared/mcp/preset-servers";
 import type { MessageCodeFields } from "../../../shared/types/backend-message";
-import {
-  AppError,
-  formatBackendMessage,
-  messageCode,
-  toErrorInfo,
-} from "../../../shared/utils/app-error";
+import { AppError, codedMessage, toErrorInfo } from "../../../shared/utils/app-error";
 import type { HealthStatusInfo } from "../../types/index.js";
 import { McpOAuthTokenStorage } from "../storage/mcp-oauth-token-storage";
 import { McpStorage } from "../storage/mcp-storage";
@@ -36,12 +31,9 @@ function hasDuplicateServerName(
 function describeHealthy(
   toolCount: number,
 ): Pick<HealthStatusInfo, "successMessage"> & MessageCodeFields {
-  return toolCount > 0
-    ? {
-        successMessage: formatBackendMessage("health.tools", { count: toolCount }),
-        ...messageCode("health.tools", { count: toolCount }),
-      }
-    : { successMessage: formatBackendMessage("health.ok"), ...messageCode("health.ok") };
+  const { message: successMessage, ...code } =
+    toolCount > 0 ? codedMessage("health.tools", { count: toolCount }) : codedMessage("health.ok");
+  return { successMessage, ...code };
 }
 
 export class MCPServerManager {

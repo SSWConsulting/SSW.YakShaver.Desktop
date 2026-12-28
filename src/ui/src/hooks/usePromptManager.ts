@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { i18n } from "@/i18n";
 import type { CustomPrompt, PromptFormData } from "@/types";
+import { formatErrorMessage } from "@/utils";
 import { ipcClient } from "../services/ipc-client";
 
 export function usePromptManager() {
@@ -20,7 +21,7 @@ export function usePromptManager() {
     } catch (e) {
       toast.error(
         i18n.t("settings:prompts.loadFailed", {
-          error: e instanceof Error ? e.message : String(e),
+          error: formatErrorMessage(e),
         }),
       );
     }
@@ -41,7 +42,7 @@ export function usePromptManager() {
     } catch (e) {
       toast.error(
         i18n.t("settings:prompts.saveFailed", {
-          error: e instanceof Error ? e.message : String(e),
+          error: formatErrorMessage(e),
         }),
       );
       return false;
@@ -65,7 +66,7 @@ export function usePromptManager() {
     } catch (e) {
       toast.error(
         i18n.t("settings:prompts.saveFailed", {
-          error: e instanceof Error ? e.message : String(e),
+          error: formatErrorMessage(e),
         }),
       );
       return false;
@@ -88,7 +89,7 @@ export function usePromptManager() {
     } catch (e) {
       toast.error(
         i18n.t("settings:prompts.deleteFailed", {
-          error: e instanceof Error ? e.message : String(e),
+          error: formatErrorMessage(e),
         }),
       );
       return false;
