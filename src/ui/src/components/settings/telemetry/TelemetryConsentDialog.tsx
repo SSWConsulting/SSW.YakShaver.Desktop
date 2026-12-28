@@ -1,5 +1,6 @@
 import { Activity, BarChart3, Bug } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -30,6 +31,7 @@ export function TelemetryConsentDialog({
   onAccept,
   onDecline,
 }: TelemetryConsentDialogProps) {
+  const { t } = useTranslation("settings");
   const [allowErrorReporting, setAllowErrorReporting] = useState(true);
   const [allowWorkflowTracking, setAllowWorkflowTracking] = useState(true);
   const [allowUsageMetrics, setAllowUsageMetrics] = useState(true);
@@ -48,17 +50,14 @@ export function TelemetryConsentDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <img src={yakShaverLogo} alt="" className="h-5 w-5" />
-            Help Us Improve YakShaver
+            {t("telemetry.dialogTitle")}
           </DialogTitle>
-          <DialogDescription className="pt-2">
-            We'd like to collect anonymous usage data to help improve YakShaver. Your privacy is
-            important to us - no personal information or video content is ever collected.
-          </DialogDescription>
+          <DialogDescription className="pt-2">{t("telemetry.intro")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">What we collect:</h4>
+            <h4 className="text-sm font-medium">{t("telemetry.collected")}</h4>
 
             <div className="flex items-start space-x-3">
               <div className="flex items-center min-h-11">
@@ -75,11 +74,11 @@ export function TelemetryConsentDialog({
                     htmlFor="error-reporting"
                     className="text-sm self-stretch flex items-center cursor-pointer"
                   >
-                    Error reports
+                    {t("telemetry.errorReports.title")}
                   </Label>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 ml-6">
-                  Stack traces and error messages to help us fix bugs
+                  {t("telemetry.errorReports.description")}
                 </p>
               </div>
             </div>
@@ -99,11 +98,11 @@ export function TelemetryConsentDialog({
                     htmlFor="workflow-tracking"
                     className="text-sm self-stretch flex items-center cursor-pointer"
                   >
-                    Workflow performance
+                    {t("telemetry.workflow.title")}
                   </Label>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 ml-6">
-                  How long processing stages take (transcription, analysis, etc.)
+                  {t("telemetry.workflow.description")}
                 </p>
               </div>
             </div>
@@ -123,11 +122,11 @@ export function TelemetryConsentDialog({
                     htmlFor="usage-metrics"
                     className="text-sm self-stretch flex items-center cursor-pointer"
                   >
-                    Usage metrics
+                    {t("telemetry.usage.title")}
                   </Label>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 ml-6">
-                  Feature usage counts and app version information
+                  {t("telemetry.usage.description")}
                 </p>
               </div>
             </div>
@@ -136,10 +135,10 @@ export function TelemetryConsentDialog({
 
         <DialogFooter className="flex-col sm:flex-row gap-2">
           <Button variant="outline" onClick={onDecline} className="w-full sm:w-auto">
-            Decline
+            {t("telemetry.decline")}
           </Button>
           <Button onClick={handleAccept} className="w-full sm:w-auto">
-            Accept & Continue
+            {t("telemetry.accept")}
           </Button>
         </DialogFooter>
       </DialogContent>

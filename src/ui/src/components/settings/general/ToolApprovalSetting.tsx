@@ -2,7 +2,9 @@ import type { ToolApprovalMode } from "@shared/types/user-settings";
 import { DEFAULT_USER_SETTINGS } from "@shared/types/user-settings";
 import { TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
@@ -12,38 +14,10 @@ interface ToolApprovalSettingProps {
   isActive: boolean;
 }
 
-interface ModeOption {
-  id: ToolApprovalMode;
-  title: string;
-  description: string;
-}
-
-const MODE_OPTIONS: readonly ModeOption[] = [
-  {
-    id: "ask",
-    title: "Ask",
-    description:
-      "Pause for your approval before the agent runs MCP tools that are not whitelisted.",
-  },
-  {
-    id: "wait",
-    title: "Wait",
-    description: "Show the approval dialog for 15 seconds, then approve automatically.",
-  },
-  {
-    id: "yolo",
-    title: "YOLO",
-    description: "Run every MCP tool immediately. Use only with trusted servers.",
-  },
-];
-
-const MODE_LABELS: Record<ToolApprovalMode, string> = {
-  yolo: "YOLO",
-  wait: "Wait",
-  ask: "Ask",
-};
+const MODES: readonly ToolApprovalMode[] = ["ask", "wait", "yolo"];
 
 export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
+  const { t } = useTranslation("settings");
   const [currentMode, setCurrentMode] = useState<ToolApprovalMode>(
     DEFAULT_USER_SETTINGS.toolApprovalMode,
   );
@@ -65,7 +39,9 @@ export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
         }
       } catch (error) {
         console.error("Failed to load tool approval settings", error);
-        toast.error(`Failed to load tool approval settings: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:toolApproval.loadFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -89,14 +65,20 @@ export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
       try {
         const result = await ipcClient.userSettings.update({ toolApprovalMode: mode });
         if (!result.success) {
-          throw new Error(result.error ?? "Failed to update tool approval mode");
+          throw new Error(result.error ?? i18n.t("settings:toolApproval.updateFailedNoReason"));
         }
 
         setCurrentMode(mode);
-        toast.success(`${MODE_LABELS[mode]} mode enabled`);
+        toast.success(
+          i18n.t("settings:toolApproval.enabled", {
+            mode: i18n.t(`settings:toolApproval.${mode}.title`),
+          }),
+        );
       } catch (error) {
         console.error("Failed to update tool approval mode", error);
-        toast.error(`Failed to update tool approval mode: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:toolApproval.updateFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         setPendingMode(null);
       }
@@ -105,21 +87,18 @@ export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
   );
 
   return (
-    <SettingsSection
-      title="Tool Approval"
-      description="Choose how YakShaver handles MCP tool approval prompts."
-    >
+    <SettingsSection title={t("toolApproval.title")} description={t("toolApproval.description")}>
       <div className="grid gap-2 md:grid-cols-3">
-        {MODE_OPTIONS.map((mode) => {
-          const isSelected = mode.id === currentMode;
-          const isYolo = mode.id === "yolo";
-          const isDisabled = isLoading || (!!pendingMode && pendingMode !== mode.id);
+        {MODES.map((mode) => {
+          const isSelected = mode === currentMode;
+          const isYolo = mode === "yolo";
+          const isDisabled = isLoading || (!!pendingMode && pendingMode !== mode);
 
           return (
             <button
-              key={mode.id}
+              key={mode}
               type="button"
-              onClick={() => void handleModeSelect(mode.id)}
+              onClick={() => void handleModeSelect(mode)}
               disabled={isDisabled}
               aria-pressed={isSelected}
               className={cn(
@@ -135,12 +114,12 @@ export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
             >
               <span className="flex items-center gap-2">
                 <span className={cn("text-sm font-medium", isYolo && "text-red-400")}>
-                  {mode.title}
+                  {t(`toolApproval.${mode}.title`)}
                 </span>
                 {isYolo && <TriangleAlert className="h-4 w-4 text-red-400" />}
               </span>
               <span className="text-xs leading-relaxed text-muted-foreground">
-                {mode.description}
+                {t(`toolApproval.${mode}.description`)}
               </span>
             </button>
           );

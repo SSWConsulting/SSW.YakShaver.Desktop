@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { ProviderOption } from "@/components/llm/LLMProviderFields";
+import { i18n } from "@/i18n";
 import { formatErrorMessage } from "@/utils";
 import { LLM_PROVIDER_CONFIGS } from "../../../../../shared/llm/llm-providers";
 import { ipcClient } from "../../../services/ipc-client";
@@ -115,15 +116,11 @@ export function BaseModelKeyManager({
               ? "DeepSeek"
               : "Azure OpenAI";
 
-        toast.success(
-          `${providerName} ${
-            modelType === "transcriptionModel" ? "transcription " : ""
-          }configuration saved`,
-        );
+        toast.success(i18n.t(`settings:llm.${modelType}.saved`, { provider: providerName }));
         await refreshStatus();
         await checkHealth();
       } catch (e) {
-        toast.error(`Failed to save configuration: ${formatErrorMessage(e)}`);
+        toast.error(i18n.t("settings:llm.saveFailed", { error: formatErrorMessage(e) }));
       } finally {
         setIsLoading(false);
       }
@@ -138,7 +135,7 @@ export function BaseModelKeyManager({
       const configToSave = buildConfigWithClearedModel(freshConfig, modelType);
       await ipcClient.llm.setConfig(configToSave);
 
-      toast.success("LLM configuration cleared");
+      toast.success(i18n.t("settings:llm.cleared"));
       setHealthStatus(null);
       setHasConfig(false);
       form.reset({
@@ -147,7 +144,7 @@ export function BaseModelKeyManager({
       });
       await refreshStatus();
     } catch (e) {
-      toast.error(`Failed to clear configuration: ${formatErrorMessage(e)}`);
+      toast.error(i18n.t("settings:llm.clearFailed", { error: formatErrorMessage(e) }));
     } finally {
       setIsLoading(false);
     }

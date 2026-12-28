@@ -6,5 +6,421 @@
     "updated": "语言已更新",
     "loadFailed": "无法加载语言设置：{{error}}",
     "updateFailed": "无法更新语言：{{error}}"
+  },
+  "health": {
+    "noApiKey": "尚未配置语言模型的 API Key。",
+    "claudeNotFound": "未找到 Claude Code CLI。",
+    "claudeSignedOut": "尚未登录 Claude Code。",
+    "providersDisconnected_other": "{{names}} 已断开连接。重新连接之前无法创建新的工作项。",
+    "issue": "配置问题：{{message}}"
+  },
+  "tabs": {
+    "general": "通用",
+    "videoHost": "视频平台",
+    "llm": "模型设置",
+    "mcp": "MCP 设置",
+    "prompts": "自定义提示词",
+    "advanced": "高级",
+    "account": "账户",
+    "release": "版本"
+  },
+  "dialog": {
+    "open": "打开设置",
+    "titleWithTab": "设置 — {{tab}}",
+    "title": "设置",
+    "description": "配置 YakShaver 的偏好和集成。",
+    "sections": "设置分类"
+  },
+  "account": {
+    "description": "管理你的 YakShaver 账户设置和偏好。"
+  },
+  "reset": {
+    "succeeded": "账户已重置。所有服务均已退出登录，自定义提示词已清除，工具审批模式已设为“询问”。正在重启应用……",
+    "failed": "无法重置账户，部分服务可能仍处于连接状态。",
+    "inProgress": "正在重置……",
+    "title": "重置账户",
+    "description": "退出所有服务并清除全部配置。此操作无法撤销。",
+    "button": "将账户恢复为默认设置",
+    "confirmTitle": "确定要重置吗？",
+    "confirmIntro": "此操作将会：",
+    "youtube": "退出 YouTube",
+    "microsoft": "退出 Microsoft 服务",
+    "mcp": "移除所有 MCP 服务器配置",
+    "apiKeys": "清除你的 LLM API Key",
+    "prompts": "清除你的自定义提示词",
+    "toolApproval": "将工具审批模式重置为“询问”",
+    "onboarding": "重置新手引导",
+    "irreversible": "此操作无法撤销。"
+  },
+  "wizard": {
+    "restarting": "设置向导将在下次启动时打开。正在重启应用……",
+    "openFailed": "无法打开设置向导",
+    "title": "设置向导",
+    "description": "重新运行初始设置向导，再次配置你的服务。",
+    "open": "打开向导",
+    "confirmTitle": "打开设置向导？",
+    "confirmRestart": "此操作会重启应用。",
+    "confirmQuestion": "要继续吗？"
+  },
+  "telemetry": {
+    "enableFirst": "请先启用遥测",
+    "title": "遥测和使用数据",
+    "loading": "正在加载设置……",
+    "intro": "我们希望收集匿名使用数据来改进 YakShaver。你的隐私对我们很重要：我们绝不会收集个人信息或视频内容。",
+    "prompt": "分享匿名使用数据，帮助我们改进 YakShaver。我们绝不会收集个人信息或视频内容。",
+    "enable": "启用遥测",
+    "errorReports": {
+      "title": "错误报告",
+      "description": "堆栈跟踪和错误消息，帮助我们修复问题"
+    },
+    "workflow": {
+      "title": "工作流性能",
+      "description": "各处理阶段（转录、分析等）的耗时"
+    },
+    "usage": {
+      "title": "使用指标",
+      "description": "功能使用次数和应用版本信息"
+    },
+    "dialogTitle": "帮助我们改进 YakShaver",
+    "collected": "我们收集的内容：",
+    "decline": "拒绝",
+    "accept": "接受并继续",
+    "loadFailed": "无法加载遥测设置",
+    "loadFailedWithReason": "无法加载遥测设置：{{error}}",
+    "updateFailed": "无法更新遥测设置",
+    "updateFailedWithReason": "无法更新遥测设置：{{error}}",
+    "consentFailed": "无法保存你的同意",
+    "consentFailedWithReason": "无法保存你的同意：{{error}}",
+    "preferenceFailed": "无法保存偏好",
+    "preferenceFailedWithReason": "无法保存偏好：{{error}}",
+    "updated": "遥测设置已更新",
+    "enabled": "谢谢！遥测已启用",
+    "disabled": "遥测已停用"
+  },
+  "advanced": {
+    "title": "高级设置",
+    "description": "开关实验性工作流和高级选项。这些设置会影响主界面中控件的显示方式。",
+    "youtubeUrl": {
+      "title": "YouTube 链接工作流",
+      "description": "在录制控件旁添加上传按钮。点击后可在对话框中粘贴已有的 YouTube 链接进行处理，无需录制新视频。"
+    }
+  },
+  "videoHost": {
+    "description": "选择用于托管视频的平台。"
+  },
+  "general": {
+    "description": "配置应用的通用设置。"
+  },
+  "taskTimeout": {
+    "loadFailed": "无法加载超时设置：{{error}}",
+    "updateFailed": "无法更新超时设置：{{error}}",
+    "updateFailedNoReason": "无法更新超时设置",
+    "title": "执行任务超时时间",
+    "description": "AI 智能体处理单个任务的最长时间。超过后任务会被视为卡住，以超时错误结束，并可重试。",
+    "inputLabel": "执行任务超时时间（分钟）",
+    "minutes": "分钟"
+  },
+  "shortcut": {
+    "loadFailed": "无法加载快捷键设置：{{error}}",
+    "empty": "快捷键不能为空",
+    "registerFailed": "无法注册快捷键",
+    "updated": "录制快捷键已更新为 {{shortcut}}",
+    "updateFailed": "无法更新录制快捷键：{{error}}",
+    "resetInUse": "无法恢复默认快捷键 {{shortcut}}，它可能正被其他应用使用。",
+    "resetDone": "录制快捷键已恢复为默认值：{{shortcut}}",
+    "resetFailed": "无法重置快捷键：{{error}}",
+    "title": "快捷键",
+    "description": "设置用于开始 YakShaver 录制的全局快捷键。",
+    "record": "录制快捷键",
+    "placeholder": "请按下组合键……",
+    "hint": "请按下组合键，例如 Ctrl+F12 或 Ctrl+Shift+R。"
+  },
+  "startup": {
+    "loadFailed": "无法加载启动设置：{{error}}",
+    "updateFailedNoReason": "无法更新启动设置",
+    "enabled": "YakShaver 将在你登录系统时启动",
+    "disabled": "YakShaver 将不再自动启动",
+    "updateFailed": "无法更新启动设置：{{error}}",
+    "title": "开机启动",
+    "label": "登录电脑时启动 YakShaver"
+  },
+  "toolApproval": {
+    "ask": {
+      "title": "询问",
+      "description": "智能体运行不在白名单中的 MCP 工具前，会暂停并等待你批准。"
+    },
+    "wait": {
+      "title": "等待",
+      "description": "显示审批对话框 15 秒，之后自动批准。"
+    },
+    "yolo": {
+      "title": "YOLO",
+      "description": "立即运行所有 MCP 工具。仅在使用可信服务器时选择。"
+    },
+    "loadFailed": "无法加载工具审批设置：{{error}}",
+    "updateFailedNoReason": "无法更新工具审批模式",
+    "updateFailed": "无法更新工具审批模式：{{error}}",
+    "enabled": "已启用“{{mode}}”模式",
+    "title": "工具审批",
+    "description": "选择 YakShaver 如何处理 MCP 工具的审批提示。"
+  },
+  "closeBehavior": {
+    "minimize-to-tray": {
+      "title": "最小化到托盘",
+      "description": "让 YakShaver 在后台继续运行，可从托盘图标打开。"
+    },
+    "quit": {
+      "title": "退出应用",
+      "description": "完全退出 YakShaver 并移除托盘图标。"
+    },
+    "loadFailed": "无法加载关闭行为设置：{{error}}",
+    "updateFailedNoReason": "无法更新关闭行为",
+    "updateFailed": "无法更新关闭行为：{{error}}",
+    "updated": "关闭窗口时：{{behavior}}",
+    "title": "关闭窗口时",
+    "description": "选择关闭 YakShaver 窗口时执行的操作。"
+  },
+  "llm": {
+    "description": "为语言模型和转录模型配置提供商的 API Key。",
+    "languageModel": {
+      "title": "语言模型",
+      "description": "语言模型用于驱动 YakShaver 的各项功能",
+      "saved": "{{provider}} 配置已保存"
+    },
+    "transcriptionModel": {
+      "title": "转录模型",
+      "description": "转录模型用于将音频输入转换为文本。",
+      "saved": "{{provider}} 转录配置已保存"
+    },
+    "saveFailed": "无法保存配置：{{error}}",
+    "cleared": "LLM 配置已清除",
+    "clearFailed": "无法清除配置：{{error}}",
+    "keyStorage": "安全存储在此设备上。",
+    "azureKeyPlaceholder": "Azure OpenAI API Key",
+    "resourceName": "资源名称",
+    "clearConfig": "清除配置",
+    "clearTitle": "清除模型配置",
+    "clearMessage": "这会移除为该提供商保存的 API Key 和模型配置。再次使用该模型时需要重新输入。",
+    "provider": "提供商",
+    "apiKey": "API Key",
+    "selectProvider": "选择提供商"
+  },
+  "orchestrator": {
+    "descriptions": {
+      "openai": "使用内置的语言模型流程创建工作项。（默认）",
+      "local-claude": "使用本地无界面的 `claude` 进程创建工作项。需要安装 `claude` CLI 并将其加入 PATH，还需要配置 OpenAI/Azure 语言模型来验证结果。在“询问”审批模式下只会运行白名单中的工具（运行时不会弹出审批提示），且无法使用 YakShaver 内置的截图工具。",
+      "cloud-360": "在云端沙盒中处理录制内容（无需本地 Claude CLI）。需要先登录，并在录制前选择 GitHub 项目。"
+    },
+    "loadFailed": "无法加载编排器设置：{{error}}",
+    "updateFailedNoReason": "无法更新编排器后端",
+    "updated": "编排器已设为 {{backend}}",
+    "updateFailed": "无法更新编排器：{{error}}",
+    "title": "编排器",
+    "description": "选择用于创建工作项的后端。Claude Code 需要安装 <code>claude</code> CLI，并使用你的 Claude Code 登录信息，而不是 Anthropic API Key。",
+    "selectLabel": "编排器后端",
+    "placeholder": "选择编排器",
+    "recheck": "重新检查"
+  },
+  "prompts": {
+    "nameRequired": "请输入提示词名称",
+    "nameTooLong": "名称不能超过 {{max}} 个字符",
+    "descriptionTooLong": "描述不能超过 {{max}} 个字符",
+    "contentRequired": "请输入提示词内容",
+    "noServers": "尚未配置 MCP 服务器。请在“MCP 设置”中添加服务器。",
+    "serverRequired": "请至少选择一个 MCP 服务器（不含内置服务器）。",
+    "name": "提示词名称 *",
+    "namePlaceholder": "例如：文档撰写、代码审查",
+    "descriptionLabel": "描述",
+    "descriptionPlaceholder": "简要说明此提示词的用途",
+    "instructions": "提示词内容 *",
+    "templateAppended": "已追加模板",
+    "insertTemplate": "插入模板",
+    "instructionsPlaceholder": "在此输入自定义指令……",
+    "replaceFields": "使用此提示词前，请替换高亮显示的字段",
+    "servers": "MCP 服务器 *",
+    "serversDescription": "选择执行此提示词时可以使用哪些 MCP 服务器的工具",
+    "selected": "已选择：",
+    "noneSelected": "无",
+    "builtIn": "（内置）",
+    "notConnected": "（未连接）",
+    "serversDisconnected": "部分所选服务器未连接。请在“MCP 设置”中连接，以便使用它们的工具。",
+    "noExternalServers": "尚未配置外部 MCP 服务器。你可以在“MCP 设置”中添加更多 MCP 服务器。",
+    "useTemplate": "使用模板",
+    "view": "查看",
+    "use": "使用",
+    "empty": "暂无提示词",
+    "builtInTemplate": {
+      "name": "创建 Issue 模板",
+      "description": "根据视频录制内容创建 Issue 的模板"
+    },
+    "search": "搜索提示词……",
+    "new": "新建",
+    "template": "模板",
+    "mine": "我的提示词",
+    "noMatches": "没有找到匹配的提示词",
+    "none": "还没有提示词。创建你的第一个提示词吧。",
+    "description": "管理你的自定义提示词。可以使用模板快速开始，也可以创建自己的提示词。",
+    "deleteTitle": "删除提示词",
+    "deleteMessage": "确定要删除提示词“{{name}}”吗？",
+    "loadFailed": "无法加载提示词：{{error}}",
+    "saveFailed": "无法保存：{{error}}",
+    "deleteFailed": "无法删除：{{error}}",
+    "created": "提示词已创建",
+    "updated": "提示词已更新",
+    "deleted": "提示词已删除",
+    "cannotDeleteDefault": "无法删除默认提示词"
+  },
+  "mcp": {
+    "reauthorizeFailed": "无法重新授权：{{error}}",
+    "connectFailed": "无法连接：{{error}}",
+    "validation": {
+      "nameRequired": "请输入名称",
+      "nameCharacters": "只能使用字母、数字、下划线、连字符和点（不能有空格）",
+      "nameDoubleUnderscore": "不能使用双下划线（__）",
+      "urlInvalid": "必须是有效的 URL",
+      "timeoutPositive": "超时时间必须大于零",
+      "commandRequired": "使用 stdio 传输方式时必须填写命令",
+      "urlRequired": "使用 HTTP 传输方式时必须填写 URL",
+      "jsonFormat": "JSON 格式无效",
+      "jsonObject": "JSON 对象无效",
+      "headers": "请求头必须是值为字符串的 JSON 对象",
+      "env": "环境变量必须是值为字符串的 JSON 对象",
+      "jsonArray": "JSON 数组无效",
+      "args": "参数 JSON 必须是字符串数组",
+      "serverObject": "服务器配置必须是 JSON 对象",
+      "commandOrUrl": "服务器“{{name}}”必须提供命令或 URL",
+      "serverError": "服务器“{{name}}”：{{message}}",
+      "unknownSyntaxError": "未知语法错误",
+      "invalidJson": "JSON 无效：{{detail}}",
+      "configObject": "MCP 配置必须是 JSON 对象",
+      "serversObject": "服务器集合必须是 JSON 对象",
+      "noServers": "JSON 中没有找到 MCP 服务器",
+      "uniqueNames": "MCP 服务器名称不能重复",
+      "fieldError": "{{field}}：{{message}}"
+    },
+    "form": {
+      "transportHttp": "HTTP（streamableHttp）",
+      "transportStdio": "STDIO（本地进程）",
+      "example": "例如：{{example}}",
+      "advanced": "高级选项",
+      "headersHelp": "JSON 格式，例如 Authorization 请求头",
+      "timeoutMs": "超时时间（毫秒）",
+      "argsHelp": "每行一个参数，或提供 JSON 数组，例如 {{example}}",
+      "env": "环境变量",
+      "envHelp": "变量名到值的 JSON 对象",
+      "cwdPlaceholder": "可选的工作目录",
+      "stderr": "stderr 处理方式",
+      "stderrInherit": "inherit（默认）",
+      "manyOnlyWhenAdding": "只能在“添加服务器”表单中导入多个 MCP 服务器",
+      "editTitle": "编辑服务器",
+      "addTitle": "添加新服务器",
+      "mode": "服务器配置方式",
+      "modeForm": "表单",
+      "json": "MCP 服务器 JSON",
+      "jsonHelp": "请使用扁平的服务器对象，包含 name、transport，以及 url 或 command。",
+      "save": "保存服务器"
+    },
+    "field": {
+      "name": "名称",
+      "transport": "传输方式",
+      "command": "命令",
+      "description": "描述",
+      "headers": "请求头",
+      "version": "版本",
+      "args": "参数",
+      "cwd": "工作目录"
+    },
+    "deleteServer": "删除服务器",
+    "import": {
+      "hidden": "值已隐藏",
+      "title_other": "导入预览（{{count}} 个服务器）",
+      "serverLabel": "{{name}} 的导入预览",
+      "timeout": "超时时间",
+      "milliseconds": "{{value}} 毫秒",
+      "env": "环境变量"
+    },
+    "disabled": "已停用",
+    "connected": "{{name}} 已连接！",
+    "connectedNext": "接下来请配置自定义提示词，加入 {{name}} 项目。",
+    "serverConnectFailed": "无法连接 {{name}}",
+    "serverConnectFailedReason": "无法连接 {{name}}：{{error}}",
+    "loadFailed": "无法加载服务器：{{error}}",
+    "removed": "服务器“{{name}}”已移除",
+    "updated": "服务器“{{name}}”已更新",
+    "added": "服务器“{{name}}”已添加",
+    "removeFailed": "无法移除：{{error}}",
+    "saveFailed": "无法保存：{{error}}",
+    "nameExists": "名为“{{name}}”的服务器已存在",
+    "manyAdded": "已添加 {{total}} 个 MCP 服务器",
+    "importFailed": "无法导入服务器：{{error}}",
+    "description": "连接用于创建工作项的平台和内置工具。",
+    "or": "或",
+    "addCustom": "+ 添加自定义 MCP 服务器",
+    "deleteTitle": "删除 {{name}}",
+    "deleteMessage": "确定要移除服务器“{{name}}”吗？此操作无法撤销。",
+    "tools": {
+      "loadFailed": "无法加载工具：{{error}}",
+      "saveFailed": "无法保存白名单：{{error}}",
+      "updated": "“{{name}}”的白名单已更新",
+      "title": "MCP 工具",
+      "description": "在服务器“{{name}}”的白名单中添加或移除工具。",
+      "loading": "正在加载工具……",
+      "none": "没有可用的工具"
+    },
+    "card": {
+      "tools": "工具",
+      "reauthorizing": "正在重新授权……",
+      "reauthorize": "重新授权",
+      "logo": "{{name}} 徽标"
+    },
+    "presets": {
+      "github": "GitHub MCP 服务器",
+      "azureDevOps": "Azure DevOps MCP 服务器",
+      "jira": "Atlassian MCP 服务器"
+    },
+    "jira": {
+      "domainCopied": "域名已复制到剪贴板",
+      "title": "连接前需要完成一次性设置",
+      "instructions": "在 <admin>Atlassian 管理后台 <icon/></admin>中信任 YakShaver。前往 <path>Apps › AI Settings › Rovo MCP server › Your domains</path>，然后添加：",
+      "copyDomain": "复制域名",
+      "setUp": "设置"
+    }
+  },
+  "releases": {
+    "description": "选择最新稳定版或公开的 PR 预发布版本。",
+    "bump": {
+      "major": "主要更新",
+      "minor": "次要更新",
+      "patch": "补丁更新",
+      "prerelease": "预发布更新",
+      "downgrade": "降级版本",
+      "unknown": "更新"
+    },
+    "latest": "最新稳定版",
+    "prPrerelease": "PR 预发布版本：{{channel}}",
+    "channelLoadFailed": "无法加载发布渠道设置：{{error}}",
+    "loadFailed": "无法加载版本列表：{{error}}",
+    "versionLoadFailed": "无法加载当前版本：{{error}}",
+    "checking": "正在检查更新……",
+    "checkingChannel": "正在检查{{channel}}……",
+    "error": "错误：{{error}}",
+    "checkError": "检查更新失败：{{error}}",
+    "availableStatus": "有可用的{{bump}}：{{current}} → {{next}}，将自动开始下载",
+    "available": "有可用的{{bump}}：{{current}} → {{next}}。将自动开始下载。",
+    "upToDateVersion": "你使用的已是最新版本（{{version}}）",
+    "upToDate": "你使用的已是最新版本",
+    "failed": "失败：{{error}}",
+    "checkFailed": "无法检查更新：{{error}}",
+    "channel": "发布渠道",
+    "channelDescription": "选择稳定版或 PR 预发布版本来测试更新。",
+    "select": "选择要测试的发布渠道",
+    "choose": "选择版本",
+    "latestStable": "最新稳定版（默认）",
+    "loading": "正在加载版本列表……",
+    "none": "没有可用的 PR 预发布版本",
+    "check": "检查更新",
+    "currentVersion": "当前版本",
+    "build": "构建 {{hash}}",
+    "newVersion": "有新版本可用"
   }
 }

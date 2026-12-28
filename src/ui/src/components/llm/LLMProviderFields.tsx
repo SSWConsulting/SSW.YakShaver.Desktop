@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { HealthStatus } from "@/components/health-status/health-status";
 import {
   FormControl,
@@ -51,9 +52,9 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
   apiKeyField,
   providerOptions,
   onProviderChange,
-  providerLabel = "Provider",
-  apiKeyLabel = "API Key",
-  selectPlaceholder = "Select provider",
+  providerLabel,
+  apiKeyLabel,
+  selectPlaceholder,
   apiKeyPlaceholder = "sk-...",
   apiKeyDescription,
   selectContentClassName = "z-[60]",
@@ -63,6 +64,7 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
   healthStatus,
   showHealthIndicator = true,
 }: LLMProviderFieldsProps<TFieldValues>) {
+  const { t } = useTranslation("settings");
   return (
     <>
       <FormField
@@ -70,7 +72,7 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
         name={providerField}
         render={({ field }) => (
           <FormItem>
-            <FormLabel className={labelClassName}>{providerLabel}</FormLabel>
+            <FormLabel className={labelClassName}>{providerLabel ?? t("llm.provider")}</FormLabel>
             <Select
               onValueChange={(value) => {
                 field.onChange(value);
@@ -80,7 +82,7 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
             >
               <FormControl>
                 <SelectTrigger className={selectTriggerClassName}>
-                  <SelectValue placeholder={selectPlaceholder} />
+                  <SelectValue placeholder={selectPlaceholder ?? t("llm.selectProvider")} />
                 </SelectTrigger>
               </FormControl>
               <SelectContent className={selectContentClassName}>
@@ -101,7 +103,7 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
         name={apiKeyField}
         render={({ field }) => (
           <FormItem>
-            <FormLabel className={labelClassName}>{apiKeyLabel}</FormLabel>
+            <FormLabel className={labelClassName}>{apiKeyLabel ?? t("llm.apiKey")}</FormLabel>
             <div className="relative">
               {showHealthIndicator && healthStatus && (
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10">

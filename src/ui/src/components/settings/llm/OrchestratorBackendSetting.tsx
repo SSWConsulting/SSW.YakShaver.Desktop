@@ -1,6 +1,7 @@
 import type { LLMConfigV2, OrchestrationBackend, OrchestratorReadiness } from "@shared/types/llm";
 import { DEFAULT_ORCHESTRATION_BACKEND } from "@shared/types/llm";
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { LoadingState } from "@/components/common/LoadingState";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 import { LLM_CONFIG_CHANGED_EVENT } from "../../../types";
@@ -24,27 +26,13 @@ interface OrchestratorBackendSettingProps {
 interface BackendOption {
   id: OrchestrationBackend;
   title: string;
-  description: string;
 }
 
+/** Product names, so they aren't translated. */
 const BACKEND_OPTIONS: readonly BackendOption[] = [
-  {
-    id: "openai",
-    title: "OpenAI",
-    description: "Drive backlog creation with the built-in language model loop. (Default)",
-  },
-  {
-    id: "local-claude",
-    title: "Claude Code",
-    description:
-      'Drive backlog creation with a local headless `claude` process. Requires the `claude` CLI installed and on PATH, and still needs a configured OpenAI/Azure language model to verify success. Under "ask" approval mode only whitelisted tools run (no runtime approval prompt), and YakShaver\'s built-in screenshot tools are unavailable.',
-  },
-  {
-    id: "cloud-360",
-    title: "YakShaver Anywhere",
-    description:
-      "Process recordings in a cloud sandbox (no local Claude CLI needed). Requires sign-in and a GitHub project selected before recording.",
-  },
+  { id: "openai", title: "OpenAI" },
+  { id: "local-claude", title: "Claude Code" },
+  { id: "cloud-360", title: "YakShaver Anywhere" },
 ];
 
 const BACKEND_LABELS: Record<OrchestrationBackend, string> = {
@@ -59,6 +47,7 @@ function isOrchestrationBackend(value: string): value is OrchestrationBackend {
 }
 
 export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSettingProps) {
+  const { t } = useTranslation("settings");
   const [currentBackend, setCurrentBackend] = useState<OrchestrationBackend>(
     DEFAULT_ORCHESTRATION_BACKEND,
   );
@@ -107,7 +96,9 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
         }
       } catch (error) {
         console.error("Failed to load orchestrator backend setting", error);
-        toast.error(`Failed to load orchestrator setting: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:orchestrator.loadFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -140,13 +131,15 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
         };
         const result = await ipcClient.llm.setConfig(next);
         if (!result.success) {
-          throw new Error("Failed to update orchestrator backend");
+          throw new Error(i18n.t("settings:orchestrator.updateFailedNoReason"));
         }
         setCurrentBackend(backend);
         // The recording page derives 360 mode from this config but isn't remounted when
         // the settings dialog closes; notify it so the switch takes effect immediately.
         window.dispatchEvent(new CustomEvent(LLM_CONFIG_CHANGED_EVENT));
-        toast.success(`Orchestrator set to ${BACKEND_LABELS[backend]}`);
+        toast.success(
+          i18n.t("settings:orchestrator.updated", { backend: BACKEND_LABELS[backend] }),
+        );
         // Surface readiness right after choosing Claude Code so the user learns immediately if the
         // CLI is missing or not signed in.
         if (backend === "local-claude") {
@@ -154,7 +147,9 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
         }
       } catch (error) {
         console.error("Failed to update orchestrator backend", error);
-        toast.error(`Failed to update orchestrator: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:orchestrator.updateFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         setPendingBackend(null);
       }
@@ -164,13 +159,13 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
 
   return (
     <SettingsSection
-      title="Orchestrator"
+      title={t("orchestrator.title")}
       description={
-        <>
-          Choose which backend drives backlog creation. Claude Code requires the{" "}
-          <code className="rounded bg-white/10 px-1 py-0.5 text-xs">claude</code> CLI installed, and
-          uses your Claude Code sign-in instead of an Anthropic API key.
-        </>
+        <Trans
+          t={t}
+          i18nKey="orchestrator.description"
+          components={{ code: <code className="rounded bg-white/10 px-1 py-0.5 text-xs" /> }}
+        />
       }
       contentClassName="flex flex-col gap-2"
     >
@@ -181,8 +176,8 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
         }}
         disabled={isLoading || pendingBackend !== null}
       >
-        <SelectTrigger className="w-full md:w-72" aria-label="Orchestrator backend">
-          <SelectValue placeholder="Select an orchestrator" />
+        <SelectTrigger className="w-full md:w-72" aria-label={t("orchestrator.selectLabel")}>
+          <SelectValue placeholder={t("orchestrator.placeholder")} />
         </SelectTrigger>
         <SelectContent>
           {BACKEND_OPTIONS.map((option) => (
@@ -193,7 +188,7 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
         </SelectContent>
       </Select>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {BACKEND_OPTIONS.find((o) => o.id === currentBackend)?.description}
+        {t(`orchestrator.descriptions.${currentBackend}`)}
       </p>
 
       {/* Claude Code readiness: warn + instruct when the backend is selected but the local CLI
@@ -208,7 +203,7 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
               disabled={isCheckingReadiness}
             >
               {isCheckingReadiness && <LoadingState inline className="mr-1.5 h-3 w-3" />}
-              Re-check
+              {t("orchestrator.recheck")}
             </Button>
           }
         >

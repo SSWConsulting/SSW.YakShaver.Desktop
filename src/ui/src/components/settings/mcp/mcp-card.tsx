@@ -1,10 +1,28 @@
+import { PRESET_MCP_SERVERS, PRESET_SERVER_IDS } from "@shared/mcp/preset-servers";
+import type { TFunction } from "i18next";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { LoadingState } from "@/components/common/LoadingState";
 import { HealthStatus } from "@/components/health-status/health-status";
 import { Button } from "@/components/ui/button";
 
 import type { HealthStatusInfo } from "@/types";
 import { type MCPServerConfig, McpServerFormWrapper } from "./McpServerForm";
+
+/** Presets are stored with an English description, which is translated only while unedited. */
+const PRESET_DESCRIPTION_KEYS = {
+  [PRESET_SERVER_IDS.GITHUB]: "mcp.presets.github",
+  [PRESET_SERVER_IDS.AZURE_DEVOPS]: "mcp.presets.azureDevOps",
+  [PRESET_SERVER_IDS.JIRA]: "mcp.presets.jira",
+} as const;
+
+function getDescription(config: MCPServerConfig, t: TFunction<"settings">): string | undefined {
+  const preset = PRESET_MCP_SERVERS.find(
+    ({ id, description }) => id === config.id && description === config.description,
+  );
+  const key = Object.entries(PRESET_DESCRIPTION_KEYS).find(([id]) => id === preset?.id)?.[1];
+  return key ? t(key) : config.description;
+}
 
 interface McpCardProps {
   icon: React.ReactElement;
@@ -40,6 +58,8 @@ export function McpCard({
   extraContent,
   renderConnectButton,
 }: McpCardProps) {
+  const { t } = useTranslation(["settings", "common"]);
+  const description = getDescription(config, t);
   const [showSettings, setShowSettings] = useState(false);
   const [isReauthorizing, setIsReauthorizing] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -84,22 +104,20 @@ export function McpCard({
               <span className="size-8 flex items-center justify-center">{icon}</span>
               <div className="flex flex-col ml-4">
                 <span className="text-base font-medium">{config.name}</span>
-                {config.description && (
-                  <span className="text-sm text-gray-400">{config.description}</span>
-                )}
+                {description && <span className="text-sm text-gray-400">{description}</span>}
               </div>
             </div>
 
             <div ref={actionsRef} className="flex items-center gap-2">
               {viewMode === "detailed" && onTools && (
                 <Button variant="outline" onClick={() => onTools()}>
-                  Tools
+                  {t("mcp.card.tools")}
                 </Button>
               )}
               {isReauthorizing ? (
                 <Button variant="warningOutline" className="min-w-28" disabled>
                   <LoadingState inline className="size-4 shrink-0" />
-                  Reauthorizing…
+                  {t("mcp.card.reauthorizing")}
                 </Button>
               ) : (
                 <>
@@ -113,7 +131,7 @@ export function McpCard({
                         onConnect?.();
                       }}
                     >
-                      Connect
+                      {t("common:connect")}
                     </Button>
                   )}
                   {config.enabled &&
@@ -126,7 +144,7 @@ export function McpCard({
                           void handleReauthorizeClick();
                         }}
                       >
-                        Reauthorize
+                        {t("mcp.card.reauthorize")}
                       </Button>
                     ) : (
                       <Button
@@ -137,7 +155,7 @@ export function McpCard({
                           onDisconnect?.();
                         }}
                       >
-                        Disconnect
+                        {t("common:disconnect")}
                       </Button>
                     ))}
                 </>

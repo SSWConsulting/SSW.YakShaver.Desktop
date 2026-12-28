@@ -1,11 +1,15 @@
 import { DEFAULT_NAMESPACE, resources } from "@shared/locales";
-import { type AppLanguage, DEFAULT_LANGUAGE } from "@shared/types/language";
+import { DEFAULT_LANGUAGE } from "@shared/types/language";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { ipcClient } from "@/services/ipc-client";
-import { formatErrorMessage } from "@/utils";
+import { z } from "zod";
 
 export const i18n = createInstance();
+
+// zod writes its own message wherever a schema doesn't set one.
+i18n.on("languageChanged", (language) => {
+  z.config(language === "zh-CN" ? z.locales.zhCN() : z.locales.en());
+});
 
 // The resources are bundled, so this finishes synchronously and t() works right after import.
 void i18n.use(initReactI18next).init({
@@ -17,27 +21,7 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-async function applyLanguageAsync(language: AppLanguage): Promise<void> {
-  await i18n.changeLanguage(language);
-  document.documentElement.lang = language;
-}
-
-/**
- * Matches this window to the main process's language and keeps following it. Never rejects:
- * if the main process can't be reached, the window still renders in English.
- */
-export async function syncLanguageWithMainAsync(): Promise<void> {
-  try {
-    // Subscribe before reading, so a change made during the read isn't missed or overwritten.
-    let hasNewerUpdate = false;
-    ipcClient.userSettings.onLanguageUpdate((language) => {
-      hasNewerUpdate = true;
-      void applyLanguageAsync(language);
-    });
-
-    const { language } = await ipcClient.userSettings.getLanguage();
-    if (!hasNewerUpdate) await applyLanguageAsync(language);
-  } catch (error) {
-    console.error("Failed to sync the app language:", formatErrorMessage(error));
-  }
+/** Locale for dates and numbers. English keeps the system's regional format, as it always has. */
+export function getFormatLocale(): string | undefined {
+  return i18n.language === DEFAULT_LANGUAGE ? undefined : i18n.language;
 }

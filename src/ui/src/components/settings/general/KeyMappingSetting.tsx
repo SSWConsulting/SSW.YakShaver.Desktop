@@ -2,10 +2,12 @@ import { DEFAULT_USER_SETTINGS } from "@shared/types/user-settings";
 import { Keyboard } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useCallback, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 import { SettingsSection } from "../SettingsSection";
@@ -17,6 +19,7 @@ interface KeyMappingSettingProps {
 }
 
 export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const inputId = useId();
   const [startRecording, setStartRecording] = useState<string>(
     DEFAULT_USER_SETTINGS.hotkeys.startRecording ?? "",
@@ -44,7 +47,7 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
         }
       } catch (error) {
         console.error("Failed to load keyboard shortcut settings", error);
-        toast.error(`Failed to load keyboard shortcut settings: ${formatErrorMessage(error)}`);
+        toast.error(i18n.t("settings:shortcut.loadFailed", { error: formatErrorMessage(error) }));
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -60,7 +63,7 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
 
   const handleShortcutSave = useCallback(async () => {
     if (!shortcutInput.trim()) {
-      toast.error("Shortcut cannot be empty");
+      toast.error(i18n.t("settings:shortcut.empty"));
       return;
     }
 
@@ -72,14 +75,14 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
         },
       });
       if (!result.success) {
-        throw new Error(result.error ?? "Failed to register shortcut");
+        throw new Error(result.error ?? i18n.t("settings:shortcut.registerFailed"));
       }
 
       setStartRecording(shortcutInput);
-      toast.success(`Record shortcut updated to ${shortcutInput}`);
+      toast.success(i18n.t("settings:shortcut.updated", { shortcut: shortcutInput }));
     } catch (error) {
       console.error("Failed to update record shortcut", error);
-      toast.error(`Failed to update record shortcut: ${formatErrorMessage(error)}`);
+      toast.error(i18n.t("settings:shortcut.updateFailed", { error: formatErrorMessage(error) }));
     } finally {
       setIsSaving(false);
     }
@@ -95,17 +98,16 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
       });
       if (!result.success) {
         throw new Error(
-          result.error ??
-            `Failed to reset shortcut to default: ${defaultShortcut}. Another application may be using it.`,
+          result.error ?? i18n.t("settings:shortcut.resetInUse", { shortcut: defaultShortcut }),
         );
       }
 
       setStartRecording(defaultShortcut);
       setShortcutInput(defaultShortcut);
-      toast.success(`Record shortcut reset to default: ${defaultShortcut}`);
+      toast.success(i18n.t("settings:shortcut.resetDone", { shortcut: defaultShortcut }));
     } catch (error) {
       console.error("Failed to reset shortcut", error);
-      toast.error(`Failed to reset shortcut: ${formatErrorMessage(error)}`);
+      toast.error(i18n.t("settings:shortcut.resetFailed", { error: formatErrorMessage(error) }));
     } finally {
       setIsSaving(false);
     }
@@ -152,14 +154,14 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
       title={
         <>
           <Keyboard className="h-4 w-4" />
-          Key Mapping
+          {t("shortcut.title")}
         </>
       }
-      description="Set the global shortcut used to start a YakShaver recording."
+      description={t("shortcut.description")}
     >
       <div className="grid gap-3 md:grid-cols-[130px_minmax(0,1fr)_auto] md:items-start">
         <Label htmlFor={inputId} className="pt-2 text-sm font-medium">
-          Record shortcut
+          {t("shortcut.record")}
         </Label>
         <div className="min-w-0 space-y-1">
           <Input
@@ -168,17 +170,13 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
             onKeyDown={handleKeyCapture}
             onFocus={handleInputFocus}
             onBlur={handleInputBlur}
-            placeholder={isCapturing ? "Press a key combination..." : defaultShortcut}
+            placeholder={isCapturing ? t("shortcut.placeholder") : defaultShortcut}
             disabled={isDisabled}
             className="font-mono"
             readOnly
           />
           <div className="h-5">
-            {isCapturing && (
-              <p className="text-xs text-muted-foreground">
-                Press a key combination, for example Ctrl+F12 or Ctrl+Shift+R.
-              </p>
-            )}
+            {isCapturing && <p className="text-xs text-muted-foreground">{t("shortcut.hint")}</p>}
           </div>
         </div>
         <div className="flex gap-2">
@@ -186,14 +184,14 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
             onClick={() => void handleShortcutSave()}
             disabled={isDisabled || !shortcutInput.trim() || shortcutInput === startRecording}
           >
-            Save
+            {t("common:save")}
           </Button>
           <Button
             variant="outline"
             onClick={() => void handleResetToDefault()}
             disabled={isDisabled || startRecording === defaultShortcut}
           >
-            Reset
+            {t("common:reset")}
           </Button>
         </div>
       </div>

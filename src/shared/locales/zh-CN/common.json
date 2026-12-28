@@ -1,0 +1,20 @@
+{
+  "listSeparator": "、",
+  "restartFailed": "无法重启应用，请手动重启。",
+  "cancel": "取消",
+  "continue": "继续",
+  "save": "保存",
+  "reset": "重置",
+  "copy": "复制",
+  "previousPage": "上一页",
+  "nextPage": "下一页",
+  "pageOf": "第 {{page}} 页，共 {{total}} 页",
+  "close": "关闭",
+  "delete": "删除",
+  "saving": "正在保存……",
+  "edit": "编辑",
+  "copied": "已复制到剪贴板",
+  "copyFailed": "复制失败",
+  "connect": "连接",
+  "disconnect": "断开连接"
+}

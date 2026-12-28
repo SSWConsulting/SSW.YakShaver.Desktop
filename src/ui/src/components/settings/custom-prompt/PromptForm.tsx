@@ -3,7 +3,9 @@ import { ensureBuiltinServerIds, getBuiltinServerIds } from "@shared/utils/mcp-u
 import { AlertTriangle, ChevronLeft, ChevronRight, Copy, FilePlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { useClipboard } from "../../../hooks/useClipboard";
 import { ipcClient } from "../../../services/ipc-client";
 import { Button } from "../../ui/button";
@@ -55,6 +57,7 @@ export function PromptForm({
   selectAllServersForNewPrompt = false,
   onDirtyChange,
 }: PromptFormProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const { copyToClipboard } = useClipboard();
   const [mcpServers, setMcpServers] = useState<MCPServerConfig[]>([]);
   const [serversLoaded, setServersLoaded] = useState(false);
@@ -178,7 +181,7 @@ export function PromptForm({
       if (nonBuiltinServers.length === 0) {
         form.setError("selectedMcpServerIds", {
           type: "manual",
-          message: "No MCP servers configured. Please add a server in the MCP settings tab.",
+          message: i18n.t("settings:prompts.noServers"),
         });
         return;
       }
@@ -190,7 +193,7 @@ export function PromptForm({
       if (selectedNonBuiltinIds.length === 0) {
         form.setError("selectedMcpServerIds", {
           type: "manual",
-          message: "Please select at least one MCP server (excluding built-in servers).",
+          message: i18n.t("settings:prompts.serverRequired"),
         });
         return;
       }
@@ -210,7 +213,7 @@ export function PromptForm({
           render={({ field }) => (
             <FormItem className="shrink-0">
               <div className="flex items-center justify-between">
-                <FormLabel>Prompt Name *</FormLabel>
+                <FormLabel>{t("prompts.name")}</FormLabel>
                 {!isTemplate && (
                   <span className="text-xs text-muted-foreground">
                     {(field.value ?? "").length}/{PROMPT_NAME_MAX}
@@ -220,7 +223,7 @@ export function PromptForm({
               <FormControl>
                 <Input
                   {...field}
-                  placeholder="e.g., Documentation Writer, Code Reviewer"
+                  placeholder={t("prompts.namePlaceholder")}
                   disabled={isTemplate}
                   maxLength={PROMPT_NAME_MAX}
                 />
@@ -236,7 +239,7 @@ export function PromptForm({
           render={({ field }) => (
             <FormItem className="shrink-0">
               <div className="flex items-center justify-between">
-                <FormLabel>Description</FormLabel>
+                <FormLabel>{t("prompts.descriptionLabel")}</FormLabel>
                 {!isTemplate && (
                   <span className="text-xs text-muted-foreground">
                     {(field.value ?? "").length}/{PROMPT_DESCRIPTION_MAX}
@@ -246,7 +249,7 @@ export function PromptForm({
               <FormControl>
                 <Input
                   {...field}
-                  placeholder="Brief description of what this prompt does"
+                  placeholder={t("prompts.descriptionPlaceholder")}
                   disabled={isTemplate}
                   maxLength={PROMPT_DESCRIPTION_MAX}
                 />
@@ -264,7 +267,9 @@ export function PromptForm({
             return (
               <FormItem className="flex flex-col shrink-0 max-w-full">
                 <div className="flex items-center justify-between flex-wrap gap-1">
-                  <FormLabel className="text-white/90 text-sm">Prompt Instructions *</FormLabel>
+                  <FormLabel className="text-white/90 text-sm">
+                    {t("prompts.instructions")}
+                  </FormLabel>
                   <div className="flex items-center gap-1">
                     {!isTemplate && templateContent && (
                       <Button
@@ -277,12 +282,12 @@ export function PromptForm({
                             ? `${current}\n\n---\n\n${templateContent}`
                             : templateContent;
                           form.setValue("content", appended, { shouldDirty: true });
-                          toast.success("Template appended");
+                          toast.success(i18n.t("settings:prompts.templateAppended"));
                         }}
                         className="cursor-pointer"
                       >
                         <FilePlus className="w-4 h-4" />
-                        Insert template
+                        {t("prompts.insertTemplate")}
                       </Button>
                     )}
                     <Button
@@ -293,14 +298,14 @@ export function PromptForm({
                       className="cursor-pointer"
                     >
                       <Copy className="w-4 h-4" />
-                      Copy
+                      {t("common:copy")}
                     </Button>
                   </div>
                 </div>
                 <FormControl>
                   <HighlightedTextarea
                     {...field}
-                    placeholder="Enter your custom instructions here..."
+                    placeholder={t("prompts.instructionsPlaceholder")}
                     disabled={isTemplate}
                     containerClassName="h-64"
                   />
@@ -308,7 +313,7 @@ export function PromptForm({
                 {hasPlaceholders && !isTemplate && (
                   <p className="text-xs text-warning flex items-center gap-1 mt-1">
                     <AlertTriangle className="w-3 h-3 shrink-0" />
-                    Replace the highlighted fields before using this prompt
+                    {t("prompts.replaceFields")}
                   </p>
                 )}
                 <FormMessage />
@@ -334,18 +339,16 @@ export function PromptForm({
 
               return (
                 <FormItem className="shrink-0">
-                  <FormLabel>MCP Servers *</FormLabel>
-                  <FormDescription>
-                    Select which MCP servers' tools can be used during this prompt's execution
-                  </FormDescription>
+                  <FormLabel>{t("prompts.servers")}</FormLabel>
+                  <FormDescription>{t("prompts.serversDescription")}</FormDescription>
 
                   {/* Summary of selected servers */}
                   <div className="text-xs text-white/70 mt-1">
-                    <span className="font-medium">Selected: </span>
+                    <span className="font-medium">{t("prompts.selected")} </span>
                     {selectedNames.length > 0 ? (
-                      <span>{selectedNames.join(", ")}</span>
+                      <span>{selectedNames.join(t("common:listSeparator"))}</span>
                     ) : (
-                      <span className="text-white/40 italic">None</span>
+                      <span className="text-white/40 italic">{t("prompts.noneSelected")}</span>
                     )}
                   </div>
 
@@ -389,10 +392,14 @@ export function PromptForm({
                           >
                             {server.name}
                             {isBuiltin && (
-                              <span className="ml-2 text-xs text-white/50">(Built-in)</span>
+                              <span className="ml-2 text-xs text-white/50">
+                                {t("prompts.builtIn")}
+                              </span>
                             )}
                             {isServerDisabled && (
-                              <span className="ml-2 text-xs text-warning/80">(Not connected)</span>
+                              <span className="ml-2 text-xs text-warning/80">
+                                {t("prompts.notConnected")}
+                              </span>
                             )}
                           </label>
                         </div>
@@ -411,10 +418,10 @@ export function PromptForm({
                           className="h-7 px-2 cursor-pointer"
                         >
                           <ChevronLeft className="h-4 w-4" />
-                          Prev
+                          {t("common:previousPage")}
                         </Button>
                         <span className="text-xs text-white/50">
-                          Page {serverPage + 1} of {totalPages}
+                          {t("common:pageOf", { page: serverPage + 1, total: totalPages })}
                         </span>
                         <Button
                           type="button"
@@ -424,7 +431,7 @@ export function PromptForm({
                           disabled={serverPage >= totalPages - 1}
                           className="h-7 px-2 cursor-pointer"
                         >
-                          Next
+                          {t("common:nextPage")}
                           <ChevronRight className="h-4 w-4" />
                         </Button>
                       </div>
@@ -432,8 +439,7 @@ export function PromptForm({
                   </div>
                   {hasDisconnectedSelection && (
                     <p className="text-xs text-warning/80 mt-1">
-                      Some selected servers are disconnected. Connect them in MCP settings tab to
-                      make their tools available.
+                      {t("prompts.serversDisconnected")}
                     </p>
                   )}
                   <FormMessage />
@@ -444,10 +450,7 @@ export function PromptForm({
         )}
 
         {serversLoaded && serversWithIds.length === 0 && (
-          <SettingsWarningBanner>
-            No external MCP servers configured. You can add additional MCP servers in the MCP
-            settings tab.
-          </SettingsWarningBanner>
+          <SettingsWarningBanner>{t("prompts.noExternalServers")}</SettingsWarningBanner>
         )}
 
         <div className="flex justify-between gap-2 shrink-0">
@@ -460,11 +463,11 @@ export function PromptForm({
                 onClick={onCancel}
                 className="cursor-pointer"
               >
-                Close
+                {t("common:close")}
               </Button>
               {onUseTemplate && (
                 <Button type="button" size="sm" onClick={onUseTemplate} className="cursor-pointer">
-                  Use Template
+                  {t("prompts.useTemplate")}
                 </Button>
               )}
             </div>
@@ -479,7 +482,7 @@ export function PromptForm({
                   disabled={loading}
                   className="cursor-pointer"
                 >
-                  Delete
+                  {t("common:delete")}
                 </Button>
               )}
               <div className="flex gap-2 ml-auto">
@@ -490,7 +493,7 @@ export function PromptForm({
                   onClick={onCancel}
                   className="cursor-pointer"
                 >
-                  Cancel
+                  {t("common:cancel")}
                 </Button>
                 <Button
                   type="button"
@@ -499,7 +502,7 @@ export function PromptForm({
                   size="sm"
                   className="cursor-pointer"
                 >
-                  {loading ? "Saving..." : "Save"}
+                  {loading ? t("common:saving") : t("common:save")}
                 </Button>
               </div>
             </>

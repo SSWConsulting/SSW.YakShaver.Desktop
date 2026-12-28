@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { CustomPrompt } from "@/types";
 import { PromptCard } from "./PromptCard";
 
@@ -7,13 +8,12 @@ interface PromptListViewProps {
   emptyMessage?: string;
 }
 
-export function PromptListView({
-  prompts,
-  onEdit,
-  emptyMessage = "No prompts available",
-}: PromptListViewProps) {
+export function PromptListView({ prompts, onEdit, emptyMessage }: PromptListViewProps) {
+  const { t } = useTranslation("settings");
   if (prompts.length === 0) {
-    return <p className="text-muted-foreground text-center py-8">{emptyMessage}</p>;
+    return (
+      <p className="text-muted-foreground text-center py-8">{emptyMessage ?? t("prompts.empty")}</p>
+    );
   }
   return (
     <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">

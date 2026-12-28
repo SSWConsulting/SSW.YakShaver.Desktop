@@ -1,4 +1,5 @@
 import { CircleUserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SettingsPageHeader } from "../SettingsPageHeader";
 import { ResetAccountSetting } from "./ResetAccountSetting";
 import { SetupWizardSetting } from "./SetupWizardSetting";
@@ -9,6 +10,7 @@ interface AccountSettingsPanelProps {
 }
 
 export function AccountSettingsPanel({ isActive }: AccountSettingsPanelProps) {
+  const { t } = useTranslation("settings");
   if (!isActive) {
     return null;
   }
@@ -17,8 +19,8 @@ export function AccountSettingsPanel({ isActive }: AccountSettingsPanelProps) {
     <div className="space-y-6">
       <SettingsPageHeader
         icon={CircleUserRound}
-        title="Account"
-        description="Manage your YakShaver account settings and preferences."
+        title={t("tabs.account")}
+        description={t("account.description")}
       />
 
       <TelemetryUsageDataSetting />

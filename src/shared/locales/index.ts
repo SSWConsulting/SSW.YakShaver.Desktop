@@ -1,6 +1,8 @@
 import type { AppLanguage } from "../types/language";
+import enCommon from "./en/common.json";
 import enNative from "./en/native.json";
 import enSettings from "./en/settings.json";
+import zhCnCommon from "./zh-CN/common.json";
 import zhCnNative from "./zh-CN/native.json";
 import zhCnSettings from "./zh-CN/settings.json";
 
@@ -8,6 +10,7 @@ import zhCnSettings from "./zh-CN/settings.json";
 // modules here can't resolve packages. Each process builds its own i18next instance from this.
 
 const english = {
+  common: enCommon,
   native: enNative,
   settings: enSettings,
 };
@@ -17,9 +20,16 @@ export type TranslationResources = typeof english;
 
 export const DEFAULT_NAMESPACE = "settings";
 
-export const resources: Record<AppLanguage, TranslationResources> = {
+/**
+ * Other languages have different plural forms, so only their namespaces are typed here;
+ * locales.test.ts checks their keys.
+ */
+type TranslatedResources = Record<keyof TranslationResources, object>;
+
+export const resources: Record<AppLanguage, TranslatedResources> = {
   en: english,
   "zh-CN": {
+    common: zhCnCommon,
     native: zhCnNative,
     settings: zhCnSettings,
   },

@@ -2,7 +2,9 @@ import type { CloseBehavior } from "@shared/types/user-settings";
 import { DEFAULT_USER_SETTINGS } from "@shared/types/user-settings";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
@@ -12,31 +14,10 @@ interface CloseBehaviorSettingProps {
   isActive: boolean;
 }
 
-interface CloseBehaviorOption {
-  id: CloseBehavior;
-  title: string;
-  description: string;
-}
-
-const CLOSE_BEHAVIOR_OPTIONS: readonly CloseBehaviorOption[] = [
-  {
-    id: "minimize-to-tray",
-    title: "Minimize to tray",
-    description: "Keep YakShaver running in the background and accessible from the tray icon.",
-  },
-  {
-    id: "quit",
-    title: "Quit application",
-    description: "Fully exit YakShaver and remove the tray icon.",
-  },
-];
-
-const CLOSE_BEHAVIOR_LABELS: Record<CloseBehavior, string> = {
-  "minimize-to-tray": "Minimize to tray",
-  quit: "Quit application",
-};
+const CLOSE_BEHAVIORS: readonly CloseBehavior[] = ["minimize-to-tray", "quit"];
 
 export function CloseBehaviorSetting({ isActive }: CloseBehaviorSettingProps) {
+  const { t } = useTranslation("settings");
   const [currentBehavior, setCurrentBehavior] = useState<CloseBehavior>(
     DEFAULT_USER_SETTINGS.closeBehavior,
   );
@@ -58,7 +39,9 @@ export function CloseBehaviorSetting({ isActive }: CloseBehaviorSettingProps) {
         }
       } catch (error) {
         console.error("Failed to load close behavior setting", error);
-        toast.error(`Failed to load close behavior setting: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:closeBehavior.loadFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -82,14 +65,20 @@ export function CloseBehaviorSetting({ isActive }: CloseBehaviorSettingProps) {
       try {
         const result = await ipcClient.userSettings.update({ closeBehavior: behavior });
         if (!result.success) {
-          throw new Error(result.error ?? "Failed to update close behavior");
+          throw new Error(result.error ?? i18n.t("settings:closeBehavior.updateFailedNoReason"));
         }
 
         setCurrentBehavior(behavior);
-        toast.success(`On close: ${CLOSE_BEHAVIOR_LABELS[behavior]}`);
+        toast.success(
+          i18n.t("settings:closeBehavior.updated", {
+            behavior: i18n.t(`settings:closeBehavior.${behavior}.title`),
+          }),
+        );
       } catch (error) {
         console.error("Failed to update close behavior", error);
-        toast.error(`Failed to update close behavior: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:closeBehavior.updateFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         setPendingBehavior(null);
       }
@@ -102,20 +91,20 @@ export function CloseBehaviorSetting({ isActive }: CloseBehaviorSettingProps) {
       title={
         <>
           <X className="h-4 w-4" />
-          On Close
+          {t("closeBehavior.title")}
         </>
       }
-      description="Choose what happens when you close the YakShaver window."
+      description={t("closeBehavior.description")}
     >
       <div className="grid gap-2 md:grid-cols-2">
-        {CLOSE_BEHAVIOR_OPTIONS.map((option) => {
-          const isSelected = option.id === currentBehavior;
+        {CLOSE_BEHAVIORS.map((option) => {
+          const isSelected = option === currentBehavior;
           const isDisabled = isLoading || pendingBehavior !== null;
           return (
             <button
-              key={option.id}
+              key={option}
               type="button"
-              onClick={() => void handleBehaviorSelect(option.id)}
+              onClick={() => void handleBehaviorSelect(option)}
               disabled={isDisabled}
               aria-pressed={isSelected}
               className={cn(
@@ -125,9 +114,9 @@ export function CloseBehaviorSetting({ isActive }: CloseBehaviorSettingProps) {
                 !isSelected && "border-white/10 hover:border-white/30 hover:bg-white/5",
               )}
             >
-              <span className="text-sm font-medium">{option.title}</span>
+              <span className="text-sm font-medium">{t(`closeBehavior.${option}.title`)}</span>
               <span className="text-xs leading-relaxed text-muted-foreground">
-                {option.description}
+                {t(`closeBehavior.${option}.description`)}
               </span>
             </button>
           );

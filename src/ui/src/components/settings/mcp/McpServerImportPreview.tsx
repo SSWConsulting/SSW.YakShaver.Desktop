@@ -1,4 +1,5 @@
 import type { MCPServerConfig } from "@shared/types/mcp";
+import { useTranslation } from "react-i18next";
 
 const MASKED_VALUE = "••••••••";
 
@@ -8,6 +9,7 @@ interface MaskedRecordProps {
 }
 
 function MaskedRecord({ label, values }: MaskedRecordProps) {
+  const { t } = useTranslation("settings");
   const keys = Object.keys(values);
   if (keys.length === 0) {
     return null;
@@ -21,7 +23,7 @@ function MaskedRecord({ label, values }: MaskedRecordProps) {
           {keys.map((key) => (
             <li key={key} className="break-all font-mono text-sm leading-5">
               {key}: <span aria-hidden="true">{MASKED_VALUE}</span>
-              <span className="sr-only"> value hidden</span>
+              <span className="sr-only"> {t("mcp.import.hidden")}</span>
             </li>
           ))}
         </ul>
@@ -35,44 +37,47 @@ interface McpServerImportPreviewProps {
 }
 
 export function McpServerImportPreview({ configs }: McpServerImportPreviewProps) {
+  const { t } = useTranslation("settings");
   return (
     <div className="rounded-md border border-border bg-card p-3">
       <h4 className="mb-2 text-sm font-medium">
-        Import preview ({configs.length} server{configs.length === 1 ? "" : "s"})
+        {t("mcp.import.title", { count: configs.length })}
       </h4>
       <div className="flex flex-col gap-3">
         {configs.map((config) => (
           <dl
             key={config.name}
-            aria-label={`Import preview for ${config.name}`}
+            aria-label={t("mcp.import.serverLabel", { name: config.name })}
             className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-border pt-2 text-sm first:border-t-0 first:pt-0"
           >
-            <dt className="text-muted-foreground">Name</dt>
+            <dt className="text-muted-foreground">{t("mcp.field.name")}</dt>
             <dd>{config.name}</dd>
             {config.description && (
               <>
-                <dt className="text-muted-foreground">Description</dt>
+                <dt className="text-muted-foreground">{t("mcp.field.description")}</dt>
                 <dd>{config.description}</dd>
               </>
             )}
-            <dt className="text-muted-foreground">Transport</dt>
+            <dt className="text-muted-foreground">{t("mcp.field.transport")}</dt>
             <dd>{config.transport}</dd>
 
             {config.transport === "streamableHttp" && (
               <>
                 <dt className="text-muted-foreground">URL</dt>
                 <dd className="break-all">{config.url}</dd>
-                {config.headers && <MaskedRecord label="Headers" values={config.headers} />}
+                {config.headers && (
+                  <MaskedRecord label={t("mcp.field.headers")} values={config.headers} />
+                )}
                 {config.version && (
                   <>
-                    <dt className="text-muted-foreground">Version</dt>
+                    <dt className="text-muted-foreground">{t("mcp.field.version")}</dt>
                     <dd>{config.version}</dd>
                   </>
                 )}
                 {config.timeoutMs !== undefined && (
                   <>
-                    <dt className="text-muted-foreground">Timeout</dt>
-                    <dd>{config.timeoutMs} ms</dd>
+                    <dt className="text-muted-foreground">{t("mcp.import.timeout")}</dt>
+                    <dd>{t("mcp.import.milliseconds", { value: config.timeoutMs })}</dd>
                   </>
                 )}
               </>
@@ -80,18 +85,18 @@ export function McpServerImportPreview({ configs }: McpServerImportPreviewProps)
 
             {config.transport === "stdio" && (
               <>
-                <dt className="text-muted-foreground">Command</dt>
+                <dt className="text-muted-foreground">{t("mcp.field.command")}</dt>
                 <dd className="break-all">{config.command}</dd>
                 {config.args && config.args.length > 0 && (
                   <>
-                    <dt className="text-muted-foreground">Arguments</dt>
+                    <dt className="text-muted-foreground">{t("mcp.field.args")}</dt>
                     <dd className="break-all font-mono text-xs">{config.args.join(" ")}</dd>
                   </>
                 )}
-                {config.env && <MaskedRecord label="Environment" values={config.env} />}
+                {config.env && <MaskedRecord label={t("mcp.import.env")} values={config.env} />}
                 {config.cwd && (
                   <>
-                    <dt className="text-muted-foreground">Working Directory</dt>
+                    <dt className="text-muted-foreground">{t("mcp.field.cwd")}</dt>
                     <dd className="break-all">{config.cwd}</dd>
                   </>
                 )}

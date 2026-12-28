@@ -2,6 +2,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { MCPServerConfig, Transport } from "@shared/types/mcp";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 import { type UseFormReturn, useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { i18n } from "@/i18n";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../../ui/accordion";
 import { Button } from "../../ui/button";
 import {
@@ -30,10 +32,10 @@ import {
 export type { MCPServerConfig, Transport };
 export { type MCPServerFormData, mcpServerSchema } from "./mcp-server-config";
 
-const TRANSPORT_OPTIONS: Array<{ value: Transport; label: string }> = [
-  { value: "streamableHttp", label: "HTTP (streamableHttp)" },
-  { value: "stdio", label: "STDIO (local process)" },
-];
+const TRANSPORT_OPTIONS = [
+  { value: "streamableHttp", labelKey: "mcp.form.transportHttp" },
+  { value: "stdio", labelKey: "mcp.form.transportStdio" },
+] as const satisfies ReadonlyArray<{ value: Transport; labelKey: string }>;
 
 type McpServerFormProps = {
   form: UseFormReturn<MCPServerFormData>;
@@ -50,6 +52,7 @@ export function McpServerForm({
   advancedOpen,
   onAdvancedOpenChange,
 }: McpServerFormProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const transport = form.watch("transport");
   const transportOptions = allowedTransports?.length
     ? TRANSPORT_OPTIONS.filter((option) => allowedTransports?.includes(option.value))
@@ -63,10 +66,14 @@ export function McpServerForm({
         render={({ field }) => (
           <FormItem>
             <FormLabel>
-              Name <span className="text-red-400">*</span>
+              {t("mcp.field.name")} <span className="text-red-400">*</span>
             </FormLabel>
             <FormControl>
-              <Input {...field} type="text" placeholder="e.g., GitHub" />
+              <Input
+                {...field}
+                type="text"
+                placeholder={t("mcp.form.example", { example: "GitHub" })}
+              />
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -78,9 +85,13 @@ export function McpServerForm({
         name="description"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Description</FormLabel>
+            <FormLabel>{t("mcp.field.description")}</FormLabel>
             <FormControl>
-              <Input {...field} type="text" placeholder="e.g., GitHub MCP Server" />
+              <Input
+                {...field}
+                type="text"
+                placeholder={t("mcp.form.example", { example: "GitHub MCP Server" })}
+              />
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -93,17 +104,17 @@ export function McpServerForm({
         render={({ field }) => (
           <FormItem>
             <FormLabel>
-              Transport <span className="text-red-400">*</span>
+              {t("mcp.field.transport")} <span className="text-red-400">*</span>
             </FormLabel>
             <FormControl>
               <Select onValueChange={field.onChange} value={field.value}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Transport" />
+                  <SelectValue placeholder={t("mcp.field.transport")} />
                 </SelectTrigger>
                 <SelectContent>
                   {transportOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                      {t(option.labelKey)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -127,7 +138,9 @@ export function McpServerForm({
                 <Input
                   {...field}
                   type="text"
-                  placeholder="e.g., https://api.githubcopilot.com/mcp/"
+                  placeholder={t("mcp.form.example", {
+                    example: "https://api.githubcopilot.com/mcp/",
+                  })}
                 />
               </FormControl>
               <FormMessage />
@@ -143,10 +156,14 @@ export function McpServerForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                Command <span className="text-red-400">*</span>
+                {t("mcp.field.command")} <span className="text-red-400">*</span>
               </FormLabel>
               <FormControl>
-                <Input {...field} type="text" placeholder="e.g., npx" />
+                <Input
+                  {...field}
+                  type="text"
+                  placeholder={t("mcp.form.example", { example: "npx" })}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -165,7 +182,7 @@ export function McpServerForm({
         >
           <AccordionItem value="advanced">
             <AccordionTrigger className="text-base font-medium text-white/90">
-              Advanced Options
+              {t("mcp.form.advanced")}
             </AccordionTrigger>
             <AccordionContent className="flex flex-col gap-4 pt-4">
               {transport === "streamableHttp" && (
@@ -175,7 +192,7 @@ export function McpServerForm({
                     name="headers"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Headers</FormLabel>
+                        <FormLabel>{t("mcp.field.headers")}</FormLabel>
                         <FormControl>
                           <Textarea
                             {...field}
@@ -184,7 +201,7 @@ export function McpServerForm({
                           />
                         </FormControl>
                         <FormDescription className="text-xs">
-                          JSON format, e.g., Authorization headers
+                          {t("mcp.form.headersHelp")}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -196,9 +213,13 @@ export function McpServerForm({
                     name="version"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Version</FormLabel>
+                        <FormLabel>{t("mcp.field.version")}</FormLabel>
                         <FormControl>
-                          <Input {...field} type="text" placeholder="e.g., 1.0.0" />
+                          <Input
+                            {...field}
+                            type="text"
+                            placeholder={t("mcp.form.example", { example: "1.0.0" })}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -210,7 +231,7 @@ export function McpServerForm({
                     name="timeoutMs"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Timeout (ms)</FormLabel>
+                        <FormLabel>{t("mcp.form.timeoutMs")}</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -236,7 +257,7 @@ export function McpServerForm({
                     name="args"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Arguments</FormLabel>
+                        <FormLabel>{t("mcp.field.args")}</FormLabel>
                         <FormControl>
                           <Textarea
                             {...field}
@@ -245,7 +266,7 @@ export function McpServerForm({
                           />
                         </FormControl>
                         <FormDescription className="text-xs">
-                          One flag per line, or provide a JSON array such as ["-y","package"]
+                          {t("mcp.form.argsHelp", { example: '["-y","package"]' })}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -257,12 +278,12 @@ export function McpServerForm({
                     name="env"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Environment Variables</FormLabel>
+                        <FormLabel>{t("mcp.form.env")}</FormLabel>
                         <FormControl>
                           <Textarea {...field} rows={4} placeholder='{"NODE_ENV": "production"}' />
                         </FormControl>
                         <FormDescription className="text-xs">
-                          JSON object mapping variable name to value
+                          {t("mcp.form.envHelp")}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -274,9 +295,13 @@ export function McpServerForm({
                     name="cwd"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Working Directory</FormLabel>
+                        <FormLabel>{t("mcp.field.cwd")}</FormLabel>
                         <FormControl>
-                          <Input {...field} type="text" placeholder="Optional working directory" />
+                          <Input
+                            {...field}
+                            type="text"
+                            placeholder={t("mcp.form.cwdPlaceholder")}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -288,14 +313,14 @@ export function McpServerForm({
                     name="stderr"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>stderr Handling</FormLabel>
+                        <FormLabel>{t("mcp.form.stderr")}</FormLabel>
                         <FormControl>
                           <Select onValueChange={field.onChange} value={field.value ?? "inherit"}>
                             <SelectTrigger>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="inherit">inherit (default)</SelectItem>
+                              <SelectItem value="inherit">{t("mcp.form.stderrInherit")}</SelectItem>
                               <SelectItem value="ignore">ignore</SelectItem>
                               <SelectItem value="pipe">pipe</SelectItem>
                             </SelectContent>
@@ -336,6 +361,7 @@ export function McpServerFormWrapper({
   hideDeleteServerButton,
   isLoading,
 }: McpServerFormWrapperProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const [mode, setMode] = useState<"form" | "json">("form");
   const [jsonError, setJsonError] = useState<string | null>(null);
   const preserveJsonDraftRef = useRef(false);
@@ -419,7 +445,7 @@ export function McpServerFormWrapper({
       return;
     }
     if (!onSubmitMany) {
-      setJsonError("Multiple MCP servers can only be imported from the Add Server form");
+      setJsonError(i18n.t("settings:mcp.form.manyOnlyWhenAdding"));
       return;
     }
     await onSubmitMany(parsedJson.configs);
@@ -428,11 +454,13 @@ export function McpServerFormWrapper({
   return (
     <FormProvider {...form}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
-        <h3 className="text-xl font-semibold">{isEditing ? "Edit Server" : "Add New Server"}</h3>
+        <h3 className="text-xl font-semibold">
+          {isEditing ? t("mcp.form.editTitle") : t("mcp.form.addTitle")}
+        </h3>
 
         {!isEditing && (
           <fieldset className="flex w-fit rounded-md border border-border p-1">
-            <legend className="sr-only">Server configuration mode</legend>
+            <legend className="sr-only">{t("mcp.form.mode")}</legend>
             <Button
               type="button"
               size="sm"
@@ -440,7 +468,7 @@ export function McpServerFormWrapper({
               aria-pressed={mode === "form"}
               onClick={() => handleModeChange("form")}
             >
-              Form
+              {t("mcp.form.modeForm")}
             </Button>
             <Button
               type="button"
@@ -460,7 +488,7 @@ export function McpServerFormWrapper({
           <div className="flex flex-col gap-3">
             <div>
               <label htmlFor="mcp-server-json" className="text-sm font-medium">
-                MCP server JSON
+                {t("mcp.form.json")}
               </label>
               <Textarea
                 id="mcp-server-json"
@@ -476,7 +504,7 @@ export function McpServerFormWrapper({
                 spellCheck={false}
               />
               <p id="mcp-server-json-help" className="mt-1 text-xs text-muted-foreground">
-                Use a flat server object with name, transport, and either url or command.
+                {t("mcp.form.jsonHelp")}
               </p>
               {jsonError && (
                 <p
@@ -497,7 +525,7 @@ export function McpServerFormWrapper({
           {onDelete && !hideDeleteServerButton && (
             <div className="flex flex-1 justify-start">
               <Button variant="destructiveOutline" onClick={onDelete}>
-                Delete Server
+                {t("mcp.deleteServer")}
               </Button>
             </div>
           )}
@@ -509,14 +537,14 @@ export function McpServerFormWrapper({
               onClick={onCancel}
               disabled={isLoading}
             >
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button
               type="submit"
               className="cursor-pointer"
               disabled={isLoading || (mode === "form" && !form.formState.isValid)}
             >
-              Save Server
+              {t("mcp.form.save")}
             </Button>
           </div>
         </div>

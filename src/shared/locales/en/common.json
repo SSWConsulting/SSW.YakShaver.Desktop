@@ -1,0 +1,20 @@
+{
+  "listSeparator": ", ",
+  "restartFailed": "Failed to restart app. Please restart manually.",
+  "cancel": "Cancel",
+  "continue": "Continue",
+  "save": "Save",
+  "reset": "Reset",
+  "copy": "Copy",
+  "previousPage": "Prev",
+  "nextPage": "Next",
+  "pageOf": "Page {{page}} of {{total}}",
+  "close": "Close",
+  "delete": "Delete",
+  "saving": "Saving...",
+  "edit": "Edit",
+  "copied": "Copied to clipboard",
+  "copyFailed": "Failed to copy",
+  "connect": "Connect",
+  "disconnect": "Disconnect"
+}

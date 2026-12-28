@@ -1,8 +1,10 @@
 import { Power } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 import { SettingsSection } from "../SettingsSection";
@@ -12,6 +14,7 @@ interface StartupSettingProps {
 }
 
 export function StartupSetting({ isActive }: StartupSettingProps) {
+  const { t } = useTranslation("settings");
   const inputId = useId();
   const [enabled, setEnabled] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -32,7 +35,7 @@ export function StartupSetting({ isActive }: StartupSettingProps) {
         }
       } catch (error) {
         console.error("Failed to load startup setting", error);
-        toast.error(`Failed to load startup setting: ${formatErrorMessage(error)}`);
+        toast.error(i18n.t("settings:startup.loadFailed", { error: formatErrorMessage(error) }));
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -51,18 +54,16 @@ export function StartupSetting({ isActive }: StartupSettingProps) {
     try {
       const result = await ipcClient.userSettings.update({ openAtLogin: checked });
       if (!result.success) {
-        throw new Error(result.error ?? "Failed to update startup setting");
+        throw new Error(result.error ?? i18n.t("settings:startup.updateFailedNoReason"));
       }
 
       setEnabled(checked);
       toast.success(
-        checked
-          ? "YakShaver will now start when you sign in"
-          : "YakShaver will no longer start automatically",
+        checked ? i18n.t("settings:startup.enabled") : i18n.t("settings:startup.disabled"),
       );
     } catch (error) {
       console.error("Failed to update startup setting", error);
-      toast.error(`Failed to update startup setting: ${formatErrorMessage(error)}`);
+      toast.error(i18n.t("settings:startup.updateFailed", { error: formatErrorMessage(error) }));
     } finally {
       setIsSaving(false);
     }
@@ -73,13 +74,13 @@ export function StartupSetting({ isActive }: StartupSettingProps) {
       title={
         <>
           <Power className="h-4 w-4" />
-          Launch at Login
+          {t("startup.title")}
         </>
       }
       contentClassName="flex items-center justify-between gap-4"
     >
       <Label htmlFor={inputId} className="cursor-pointer text-sm font-medium">
-        Start YakShaver when you sign in to your computer
+        {t("startup.label")}
       </Label>
       <Switch
         id={inputId}

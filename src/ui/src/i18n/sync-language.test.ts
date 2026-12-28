@@ -1,6 +1,7 @@
 import type { AppLanguage } from "@shared/types/language";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { i18n, syncLanguageWithMainAsync } from "./index";
+import { i18n } from "./index";
+import { syncLanguageWithMainAsync } from "./sync-language";
 
 const { getLanguage, onLanguageUpdate } = vi.hoisted(() => ({
   getLanguage: vi.fn(),

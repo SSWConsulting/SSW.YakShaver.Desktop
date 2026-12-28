@@ -4,7 +4,9 @@ import {
   MIN_EXECUTING_TASK_TIMEOUT_MS,
 } from "@shared/types/user-settings";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 import { SettingsSection } from "../SettingsSection";
@@ -23,6 +25,7 @@ const MAX_MINUTES = Math.floor(MAX_EXECUTING_TASK_TIMEOUT_MS / 60_000);
  * with no error and no way to retry.
  */
 export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSettingProps) {
+  const { t } = useTranslation("settings");
   const [minutes, setMinutes] = useState<number>(
     Math.round(DEFAULT_USER_SETTINGS.executingTaskTimeoutMs / 60_000),
   );
@@ -42,7 +45,9 @@ export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSe
         }
       } catch (error) {
         console.error("Failed to load Executing Task timeout setting", error);
-        toast.error(`Failed to load timeout setting: ${formatErrorMessage(error)}`);
+        toast.error(
+          i18n.t("settings:taskTimeout.loadFailed", { error: formatErrorMessage(error) }),
+        );
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -67,11 +72,13 @@ export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSe
         executingTaskTimeoutMs: clampedMinutes * 60_000,
       });
       if (!result.success) {
-        throw new Error(result.error ?? "Failed to update timeout setting");
+        throw new Error(result.error ?? i18n.t("settings:taskTimeout.updateFailedNoReason"));
       }
     } catch (error) {
       console.error("Failed to update Executing Task timeout setting", error);
-      toast.error(`Failed to update timeout setting: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:taskTimeout.updateFailed", { error: formatErrorMessage(error) }),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -79,8 +86,8 @@ export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSe
 
   return (
     <SettingsSection
-      title="Executing Task Timeout"
-      description="How long the AI agent can run on a single task before it's treated as stuck, fails with a timeout error, and offers a Retry."
+      title={t("taskTimeout.title")}
+      description={t("taskTimeout.description")}
       contentClassName="flex items-center gap-3"
     >
       <input
@@ -93,9 +100,9 @@ export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSe
         onChange={(e) => setMinutes(Number(e.target.value))}
         onBlur={(e) => void commitMinutes(Number(e.target.value))}
         className="h-9 w-20 rounded-md border border-white/15 bg-black/20 px-2 text-sm text-white/90 disabled:opacity-60"
-        aria-label="Executing Task timeout in minutes"
+        aria-label={t("taskTimeout.inputLabel")}
       />
-      <span className="text-sm text-muted-foreground">minutes</span>
+      <span className="text-sm text-muted-foreground">{t("taskTimeout.minutes")}</span>
     </SettingsSection>
   );
 }

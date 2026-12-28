@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import type { CustomPrompt, PromptFormData } from "@/types";
 import { ipcClient } from "../services/ipc-client";
 
@@ -17,7 +18,11 @@ export function usePromptManager() {
       setPrompts(allPrompts);
       setTemplates(allTemplates);
     } catch (e) {
-      toast.error(`Failed to load prompts: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(
+        i18n.t("settings:prompts.loadFailed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
     }
   }, []);
 
@@ -30,11 +35,15 @@ export function usePromptManager() {
         content: data.content,
         selectedMcpServerIds: data.selectedMcpServerIds,
       });
-      toast.success("Prompt created successfully");
+      toast.success(i18n.t("settings:prompts.created"));
       await loadPrompts();
       return true;
     } catch (e) {
-      toast.error(`Failed to save: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(
+        i18n.t("settings:prompts.saveFailed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
       return false;
     } finally {
       setLoading(false);
@@ -50,11 +59,15 @@ export function usePromptManager() {
         content: data.content,
         selectedMcpServerIds: data.selectedMcpServerIds,
       });
-      toast.success("Prompt updated successfully");
+      toast.success(i18n.t("settings:prompts.updated"));
       await loadPrompts();
       return true;
     } catch (e) {
-      toast.error(`Failed to save: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(
+        i18n.t("settings:prompts.saveFailed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
       return false;
     } finally {
       setLoading(false);
@@ -66,14 +79,18 @@ export function usePromptManager() {
     try {
       const success = await ipcClient.settings.deletePrompt(id);
       if (success) {
-        toast.success("Prompt deleted successfully");
+        toast.success(i18n.t("settings:prompts.deleted"));
         await loadPrompts();
         return true;
       }
-      toast.error("Cannot delete default prompt");
+      toast.error(i18n.t("settings:prompts.cannotDeleteDefault"));
       return false;
     } catch (e) {
-      toast.error(`Failed to delete: ${e instanceof Error ? e.message : String(e)}`);
+      toast.error(
+        i18n.t("settings:prompts.deleteFailed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
       return false;
     } finally {
       setLoading(false);

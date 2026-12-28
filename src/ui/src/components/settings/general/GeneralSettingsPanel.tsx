@@ -1,4 +1,5 @@
 import { Settings2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SettingsPageHeader } from "../SettingsPageHeader";
 import { CloseBehaviorSetting } from "./CloseBehaviorSetting";
 import { ExecutingTaskTimeoutSetting } from "./ExecutingTaskTimeoutSetting";
@@ -12,12 +13,13 @@ interface GeneralSettingsPanelProps {
 }
 
 export function GeneralSettingsPanel({ isActive }: GeneralSettingsPanelProps) {
+  const { t } = useTranslation("settings");
   return (
     <div className="space-y-6">
       <SettingsPageHeader
         icon={Settings2}
-        title="General"
-        description="Configure general application settings."
+        title={t("tabs.general")}
+        description={t("general.description")}
       />
 
       <ToolApprovalSetting isActive={isActive} />

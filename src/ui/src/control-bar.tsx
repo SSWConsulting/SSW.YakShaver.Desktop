@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import RecordingControlBar from "./components/recording/RecordingControlBar.tsx";
-import { syncLanguageWithMainAsync } from "./i18n";
+import { syncLanguageWithMainAsync } from "./i18n/sync-language";
 
 import "./App.css";
 
