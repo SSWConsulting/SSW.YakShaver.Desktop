@@ -1,0 +1,10 @@
+{
+  "language": {
+    "title": "Language",
+    "description": "Choose the language YakShaver uses.",
+    "system": "Match system",
+    "updated": "Language updated",
+    "loadFailed": "Failed to load language setting: {{error}}",
+    "updateFailed": "Failed to update language: {{error}}"
+  }
+}

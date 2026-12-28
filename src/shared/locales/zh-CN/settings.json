@@ -1,0 +1,10 @@
+{
+  "language": {
+    "title": "语言",
+    "description": "选择 YakShaver 的界面语言。",
+    "system": "跟随系统",
+    "updated": "语言已更新",
+    "loadFailed": "无法加载语言设置：{{error}}",
+    "updateFailed": "无法更新语言：{{error}}"
+  }
+}

@@ -100,6 +100,8 @@ export const IPC_CHANNELS = {
   // General Settings
   SETTINGS_GET: "settings:get",
   SETTINGS_UPDATE: "settings:update",
+  SETTINGS_GET_LANGUAGE: "settings:get-language",
+  SETTINGS_LANGUAGE_UPDATE: "settings:language-update",
 
   // App Control
   APP_RESTART: "app:restart",
