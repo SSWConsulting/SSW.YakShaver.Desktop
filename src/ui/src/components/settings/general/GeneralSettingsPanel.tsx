@@ -3,6 +3,7 @@ import { SettingsPageHeader } from "../SettingsPageHeader";
 import { CloseBehaviorSetting } from "./CloseBehaviorSetting";
 import { ExecutingTaskTimeoutSetting } from "./ExecutingTaskTimeoutSetting";
 import { KeyMappingSetting } from "./KeyMappingSetting";
+import { LanguageSetting } from "./LanguageSetting";
 import { StartupSetting } from "./StartupSetting";
 import { ToolApprovalSetting } from "./ToolApprovalSetting";
 
@@ -21,6 +22,7 @@ export function GeneralSettingsPanel({ isActive }: GeneralSettingsPanelProps) {
 
       <ToolApprovalSetting isActive={isActive} />
       <ExecutingTaskTimeoutSetting isActive={isActive} />
+      <LanguageSetting isActive={isActive} />
       <KeyMappingSetting isActive={isActive} />
       <StartupSetting isActive={isActive} />
       <CloseBehaviorSetting isActive={isActive} />
