@@ -1,7 +1,9 @@
 import { ProgressStage as WorkflowProgressStage, type WorkflowState } from "@shared/types/workflow";
 import { Copy, ExternalLink, RotateCcw, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import {
   formatErrorMessage,
   formatKeyAsTitle,
@@ -122,7 +124,7 @@ function JsonResultDisplay({ data }: { data: ParsedResult }) {
                 {Object.entries(nested).map(([nestedKey, nestedValue]) => (
                   <div key={nestedKey} className="flex gap-4 px-3 py-2">
                     <span className="text-xs text-white/50 min-w-[100px] shrink-0 pt-0.5">
-                      {formatKeyAsTitle(nestedKey)}
+                      {formatFieldName(nestedKey)}
                     </span>
                     <div className="flex-1 text-sm text-white/90 min-w-0">
                       <ValueRenderer value={nestedValue} onCopy={copyToClipboard} />
@@ -150,13 +152,14 @@ interface LinkActionButtonsProps {
 }
 
 function LinkActionButtons({ url, onCopy }: LinkActionButtonsProps) {
+  const { t } = useTranslation(["workflow", "common"]);
   return (
     <div className="flex items-center gap-1 shrink-0">
       <button
         type="button"
         onClick={() => onCopy(url)}
         className="p-1.5 rounded-md text-white/40 hover:text-white/80 hover:bg-white/10 transition-colors"
-        title="Copy to clipboard"
+        title={t("result.copyLink")}
       >
         <Copy className="w-3.5 h-3.5" />
       </button>
@@ -164,7 +167,7 @@ function LinkActionButtons({ url, onCopy }: LinkActionButtonsProps) {
         type="button"
         onClick={() => window.open(url, "_blank")}
         className="p-1.5 rounded-md text-white/40 hover:text-white/80 hover:bg-white/10 transition-colors"
-        title="Open in browser"
+        title={t("result.openLink")}
       >
         <ExternalLink className="w-3.5 h-3.5" />
       </button>
@@ -234,6 +237,30 @@ function UrlDisplay({ url, onCopy }: UrlDisplayProps) {
   );
 }
 
+/** Field names the final-output prompt asks for or commonly produces; others are model-made. */
+const KNOWN_RESULT_FIELDS = [
+  "Title",
+  "Name",
+  "Repository",
+  "Project",
+  "URL",
+  "Description",
+  "Details",
+  "Labels",
+  "Assignee",
+  "Type",
+  "Priority",
+  "Reason",
+  "Error",
+  "Message",
+  "Summary",
+] as const;
+
+function formatFieldName(key: string): string {
+  const known = KNOWN_RESULT_FIELDS.find((field) => field === key);
+  return known ? i18n.t(`workflow:result.fields.${known}`) : formatKeyAsTitle(key);
+}
+
 interface SectionHeaderProps {
   title: string;
 }
@@ -242,7 +269,7 @@ function SectionHeader({ title }: SectionHeaderProps) {
   return (
     <div className="flex items-baseline gap-3 mb-2">
       <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wide min-w-fit">
-        {formatKeyAsTitle(title)}
+        {formatFieldName(title)}
       </h3>
       <div className="h-px flex-1 bg-white/10 self-center" />
     </div>
@@ -349,28 +376,18 @@ interface StatusBadgeProps {
   status: "success" | "fail" | "warning";
 }
 
-const STATUS_BADGE_STYLES: Record<
-  StatusBadgeProps["status"],
-  { className: string; label: string }
-> = {
-  success: {
-    className: "bg-green-500/20 text-green-400 border border-green-500/30",
-    label: "Success",
-  },
-  warning: {
-    className: "bg-amber-500/20 text-amber-300 border border-amber-500/30",
-    label: "Completed with a warning",
-  },
-  fail: {
-    className: "bg-red-500/20 text-red-400 border border-red-500/30",
-    label: "Failed",
-  },
+const STATUS_BADGE_STYLES: Record<StatusBadgeProps["status"], string> = {
+  success: "bg-green-500/20 text-green-400 border border-green-500/30",
+  warning: "bg-amber-500/20 text-amber-300 border border-amber-500/30",
+  fail: "bg-red-500/20 text-red-400 border border-red-500/30",
 };
 
 function StatusBadge({ status }: StatusBadgeProps) {
-  const { className, label } = STATUS_BADGE_STYLES[status];
+  const { t } = useTranslation(["workflow", "common"]);
   return (
-    <span className={`text-sm font-medium px-3 py-1.5 rounded-full ${className}`}>{label}</span>
+    <span className={`text-sm font-medium px-3 py-1.5 rounded-full ${STATUS_BADGE_STYLES[status]}`}>
+      {t(`result.status.${status}`)}
+    </span>
   );
 }
 
@@ -393,24 +410,7 @@ const parseFinalOutput = (
 
 const STEP_SUMMARY_CHAR_LIMIT = 1200;
 const MERGED_INSTRUCTION_HEADER = "\n\n### Operator correction\n";
-const REPROCESS_MODES = {
-  original: {
-    title: "Reprocess this yakshave",
-    description:
-      "Provide corrective instructions for YakShaver, then submit to rerun the MCP workflow.",
-    placeholder:
-      "Explain what needs to change. e.g. Wrong repo, please redo in xyz repo and use branch main.",
-    success: "Reprocess request finished. Review the refreshed workflow output.",
-  },
-  undo: {
-    title: "Rerun undo workflow",
-    description: "Add guidance for YakShaver before it attempts to undo the previous run again.",
-    placeholder: "Explain what went wrong when undoing. e.g. Close issue instead of deleting.",
-    success: "Undo reprocess request finished. Review the undo panel for updates.",
-  },
-} as const;
-
-type ReprocessMode = keyof typeof REPROCESS_MODES;
+type ReprocessMode = "original" | "undo";
 
 const truncateText = (text: string, limit = STEP_SUMMARY_CHAR_LIMIT) => {
   if (text.length <= limit) {
@@ -615,6 +615,7 @@ interface FinalResultPanelProps {
 }
 
 export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}) {
+  const { t } = useTranslation(["workflow", "common"]);
   const [finalOutput, setFinalOutput] = useState<string | undefined>();
   const [intermediateOutput, setIntermediateOutput] = useState<string | undefined>();
   const [shaveId, setShaveId] = useState<string | undefined>(selectedShaveId);
@@ -629,10 +630,6 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
   const [undoError, setUndoError] = useState<string | null>(null);
   const [hasUndoCompleted, setHasUndoCompleted] = useState(false);
   const [lastUndoPrompt, setLastUndoPrompt] = useState<string | null>(null);
-  // #861: a post-creation stage (e.g. Updating Metadata) can fail after the work item was
-  // created. The AI's Status still reads "success", so surface the failure as a warning
-  // instead of letting the panel claim everything is "all good".
-  const [stageWarning, setStageWarning] = useState<string | null>(null);
   // #861 AC#3: retain the latest workflow state so the final badge can reflect a failed
   // post-creation stage (upload/metadata) rather than blindly trusting the AI's "success".
   const [workflowState, setWorkflowState] = useState<WorkflowState | null>(null);
@@ -655,10 +652,10 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
 
       const portalResult = await ipcClient.portal.cancelWorkItem(portalWorkItemId);
       if (!portalResult.success) {
-        throw new Error(portalResult.error ?? "Portal cancel failed");
+        throw new Error(portalResult.error ?? i18n.t("workflow:result.portalCancelFailedReason"));
       }
     } catch (error) {
-      toast.error("Failed to mark portal work item as cancelled", {
+      toast.error(i18n.t("workflow:result.portalCancelFailed"), {
         description: formatErrorMessage(error),
       });
     }
@@ -671,7 +668,6 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
     setUndoError(null);
     setHasUndoCompleted(false);
     setLastUndoPrompt(null);
-    setStageWarning(null);
     setWorkflowState(null);
     emitUndoEvent("reset");
   }, []);
@@ -781,7 +777,6 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       // Derive the warning TOTALLY from the current state on every broadcast (and clear it when
       // neither stage is failed) so a successful metadata-only retry — which never re-enters the
       // EXECUTING_TASK stage that resetForNewRun keys off — doesn't leave a stale warning behind.
-      setStageWarning(deriveStageWarning(state));
       setWorkflowState(state);
 
       stageRef.current = currentStage;
@@ -825,12 +820,12 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       const result = await ipcClient.pipelines.rerunTask(mergedOutput, uploadResult, shaveId);
 
       if (!result?.success) {
-        throw new Error(result?.error ?? "Reprocess failed");
+        throw new Error(result?.error ?? i18n.t("workflow:reprocess.failed"));
       }
 
       setIntermediateOutput(mergedOutput);
       setReprocessDialogOpen(false);
-      toast.success("Reprocess request sent. Watch the workflow panel for updates.");
+      toast.success(i18n.t("workflow:reprocess.sent"));
     } catch (error) {
       setReprocessError(formatErrorMessage(error));
     } finally {
@@ -840,7 +835,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
 
   const handleReprocessUndo = useCallback(async () => {
     if (!lastUndoPrompt) {
-      setReprocessError("Undo history not available yet.");
+      setReprocessError(i18n.t("workflow:reprocess.noUndoHistory"));
       return;
     }
     setReprocessLoading(true);
@@ -854,7 +849,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       setLastUndoPrompt(mergedPrompt);
       await markCancelled();
       setReprocessDialogOpen(false);
-      toast.success("Undo reprocess request sent. Monitor the purple undo panel.");
+      toast.success(i18n.t("workflow:reprocess.undoSent"));
     } catch (error) {
       emitUndoEvent("error");
       setReprocessError(formatErrorMessage(error));
@@ -879,7 +874,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       emitUndoEvent("complete");
       setHasUndoCompleted(true);
       await markCancelled();
-      toast.success("Undo workflow running. Check the purple undo panel.");
+      toast.success(i18n.t("workflow:undo.running"));
     } catch (error) {
       emitUndoEvent("error");
       setUndoError(formatErrorMessage(error));
@@ -903,25 +898,27 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
   // #861 AC#3: a failed post-creation stage downgrades the AI's "success" to a "warning"
   // badge so the panel never claims a plain success while the upload/metadata stage failed.
   const status = resolveDisplayStatus(aiStatus, workflowState);
+  // The AI's Status still reads "success" when a post-creation stage failed, so surface that
+  // failure as a warning instead of claiming everything is "all good" (#861).
+  const stageWarning = workflowState ? deriveStageWarning(workflowState) : null;
   const showActions = Boolean(finalOutput);
   const canReprocessOriginal = showActions && Boolean(intermediateOutput && uploadResult);
   const canReprocessUndo = hasUndoCompleted && Boolean(lastUndoPrompt);
   const canUndo = showActions && !hasUndoCompleted && mcpSteps.length > 0;
-  const dialogCopy = REPROCESS_MODES[reprocessMode];
 
   return (
     <div className="w-[500px] mx-auto my-4">
       <Card className="bg-black/30 backdrop-blur-sm border-white/20 shadow-xl">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-semibold">Final Result</CardTitle>
+            <CardTitle className="text-2xl font-semibold">{t("result.title")}</CardTitle>
             {status && <StatusBadge status={status} />}
           </div>
         </CardHeader>
         <CardContent className="pt-2 space-y-6">
           {stageWarning && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-              <p className="font-medium text-amber-300">⚠ Completed with a warning</p>
+              <p className="font-medium text-amber-300">⚠ {t("result.status.warning")}</p>
               <p className="mt-1 text-xs whitespace-pre-wrap break-words text-white/70">
                 {stageWarning}
               </p>
@@ -947,7 +944,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
                   ) : (
                     <RotateCcw className="h-4 w-4" />
                   )}
-                  {hasUndoCompleted ? "Reprocess original shave" : "Reprocess"}
+                  {hasUndoCompleted ? t("reprocess.originalButton") : t("reprocess.button")}
                 </Button>
 
                 {hasUndoCompleted ? (
@@ -962,7 +959,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
                     ) : (
                       <RotateCcw className="h-4 w-4" />
                     )}
-                    Reprocess undo
+                    {t("reprocess.undoButton")}
                   </Button>
                 ) : (
                   <Button
@@ -972,26 +969,28 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
                     className="flex-1"
                   >
                     {undoLoading ? <LoadingState inline /> : <Undo2 className="h-4 w-4" />}
-                    Undo
+                    {t("undo.button")}
                   </Button>
                 )}
               </div>
               <Dialog open={reprocessDialogOpen} onOpenChange={handleReprocessDialogChange}>
                 <DialogContent className="bg-black/95 border-white/20 text-white">
                   <DialogHeader>
-                    <DialogTitle className="text-white">{dialogCopy.title}</DialogTitle>
+                    <DialogTitle className="text-white">
+                      {t(`reprocess.${reprocessMode}.title`)}
+                    </DialogTitle>
                     <DialogDescription className="text-white/70">
-                      {dialogCopy.description}
+                      {t(`reprocess.${reprocessMode}.description`)}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-2">
                     <Label htmlFor="reprocess-instructions" className="text-white/80">
-                      Additional instructions
+                      {t("reprocess.instructions")}
                     </Label>
                     <Textarea
                       value={reprocessInstructions}
                       onChange={(event) => setReprocessInstructions(event.target.value)}
-                      placeholder={dialogCopy.placeholder}
+                      placeholder={t(`reprocess.${reprocessMode}.placeholder`)}
                       disabled={reprocessLoading}
                       className="text-white placeholder:text-white/40 border-white/20 bg-white/5"
                     />
@@ -1005,11 +1004,11 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
                       disabled={reprocessLoading}
                       className="text-white hover:text-white hover:bg-white/10"
                     >
-                      Cancel
+                      {t("common:cancel")}
                     </Button>
                     <Button type="button" onClick={handleReprocess} disabled={reprocessLoading}>
                       {reprocessLoading && <LoadingState inline />}
-                      Run reprocess
+                      {t("reprocess.run")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -1017,9 +1016,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
 
               {undoError && <p className="text-sm text-red-400">{undoError}</p>}
               {!canUndo && showActions && !hasUndoCompleted && (
-                <p className="text-xs text-white/50">
-                  Undo becomes available after YakShaver logs the tool calls for this run.
-                </p>
+                <p className="text-xs text-white/50">{t("undo.unavailable")}</p>
               )}
             </div>
           )}

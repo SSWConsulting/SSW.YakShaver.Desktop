@@ -1,7 +1,9 @@
-import { AlertTriangle, Check, ChevronRight, Play, Wrench, X } from "lucide-react";
+import { AlertTriangle, Check, Play, Wrench, X } from "lucide-react";
 import type React from "react";
+import { useTranslation } from "react-i18next";
 import { type MCPStep, MCPStepType, type MetadataPreview, type VideoChapter } from "../../types";
-import { deepParseJson, formatToolName, isErrorStep } from "../../utils";
+import { formatToolName, isErrorStep } from "../../utils";
+import { JsonDetails } from "./JsonDetails";
 import { ReasoningStep } from "./ReasoningStep";
 
 interface StageWithContentProps {
@@ -53,58 +55,48 @@ function VideoUrlContent({ url }: { url: string }) {
   );
 }
 
-const handleDetailsToggle = (data: unknown) => (e: React.SyntheticEvent<HTMLDetailsElement>) => {
-  const details = e.currentTarget;
-  if (details.open) {
-    const pre = details.querySelector("pre");
-    if (pre && !pre.dataset.parsed) {
-      pre.textContent = JSON.stringify(deepParseJson(data), null, 2);
-      pre.dataset.parsed = "true";
-    }
-  }
-};
-
 function ToolResultError({ error }: { error: string }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="text-red-400 flex items-center gap-1">
       <X className="w-3 h-3" />
-      Error: {error}
+      {t("steps.error", { error })}
     </div>
   );
 }
 
 function ToolResultSuccess({ result }: { result: unknown }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="space-y-1">
       {result !== undefined && result !== null && (
-        <details className="text-xs group" onToggle={handleDetailsToggle(result)}>
-          <summary className="flex items-center gap-2 text-zinc-400 cursor-pointer hover:text-zinc-400/80 list-none [&::-webkit-details-marker]:hidden">
-            <span>Result</span>
-            <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-          </summary>
-          <pre className="mt-1 p-2 bg-black rounded text-zinc-400 overflow-x-auto max-h-[200px] overflow-y-auto whitespace-pre-wrap break-all">
-            Loading...
-          </pre>
-        </details>
+        <JsonDetails
+          label={t("steps.result")}
+          data={result}
+          summaryClassName="text-zinc-400 hover:text-zinc-400/80"
+          contentClassName="text-zinc-400 max-h-[200px] overflow-y-auto whitespace-pre-wrap break-all"
+        />
       )}
     </div>
   );
 }
 
 function ToolDeniedNotice({ message }: { message?: string }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="text-red-400 flex items-center gap-2">
       <X className="w-3 h-3" />
-      <span className="whitespace-pre-line">{message ?? "Tool execution denied"}</span>
+      <span className="whitespace-pre-line">{message ?? t("steps.denied")}</span>
     </div>
   );
 }
 
 function MetadataPreviewCard({ preview, error }: { preview?: MetadataPreview; error?: string }) {
+  const { t } = useTranslation("workflow");
   if (error) {
     return (
       <div className="p-3 bg-black/30 border border-white/10 rounded-md text-white/80 text-sm">
-        Failed to update metadata: {error}. Skipping metadata update step.
+        {t("metadata.failed", { error })}
       </div>
     );
   }
@@ -112,23 +104,23 @@ function MetadataPreviewCard({ preview, error }: { preview?: MetadataPreview; er
   if (!preview) {
     return (
       <div className="p-3 bg-black/30 border border-white/10 rounded-md text-white/80 text-sm">
-        Generating YouTube title, description, and chapters...
+        {t("metadata.generating")}
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <MetadataField label="Title">
+      <MetadataField label={t("metadata.title")}>
         <p className="text-white font-semibold">{preview.title}</p>
       </MetadataField>
-      <MetadataField label="Description">
+      <MetadataField label={t("metadata.description")}>
         <pre className="text-sm text-white/80 whitespace-pre-wrap break-words font-sans overflow-hidden">
           {preview.description}
         </pre>
       </MetadataField>
       {preview.tags && preview.tags.length > 0 && (
-        <MetadataField label="Tags">
+        <MetadataField label={t("metadata.tags")}>
           <div className="flex flex-wrap gap-2">
             {preview.tags.map((tag) => (
               <span
@@ -142,7 +134,7 @@ function MetadataPreviewCard({ preview, error }: { preview?: MetadataPreview; er
         </MetadataField>
       )}
       {preview.chapters && preview.chapters.length > 0 && (
-        <MetadataField label="Chapters">
+        <MetadataField label={t("metadata.chapters")}>
           <div className="space-y-1">
             {preview.chapters.map((chapter) => (
               <ChapterRow key={`${chapter.timestamp}-${chapter.label}`} chapter={chapter} />
@@ -174,6 +166,7 @@ function ChapterRow({ chapter }: { chapter: VideoChapter }) {
 }
 
 function ToolCallStep({ toolName, args }: { toolName?: string; args?: unknown }) {
+  const { t } = useTranslation("workflow");
   const hasArgs =
     typeof args === "object" &&
     args !== null &&
@@ -184,24 +177,23 @@ function ToolCallStep({ toolName, args }: { toolName?: string; args?: unknown })
     <div className="space-y-1">
       <div className="font-medium flex items-center gap-2">
         <Wrench className="w-4 h-4" />
-        {toolName ? formatToolName(toolName) : "Unknown tool"}
+        {toolName ? formatToolName(toolName) : t("steps.unknownTool")}
       </div>
       {hasArgs && (
-        <details className="ml-4 text-xs group" onToggle={handleDetailsToggle(args)}>
-          <summary className="flex items-center gap-2 text-zinc-400 cursor-pointer hover:text-zinc-400/80 list-none [&::-webkit-details-marker]:hidden">
-            <span>Arguments</span>
-            <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-          </summary>
-          <pre className="mt-1 p-2 bg-black rounded text-zinc-400 overflow-x-auto whitespace-pre-wrap break-all">
-            Loading...
-          </pre>
-        </details>
+        <JsonDetails
+          label={t("steps.arguments")}
+          data={args}
+          className="ml-4"
+          summaryClassName="text-zinc-400 hover:text-zinc-400/80"
+          contentClassName="text-zinc-400 whitespace-pre-wrap break-all"
+        />
       )}
     </div>
   );
 }
 
 export function StageWithContent({ stage, payload }: StageWithContentProps) {
+  const { t } = useTranslation("workflow");
   // If no payload or empty object, nothing to render
   if (!payload) return null;
 
@@ -221,10 +213,7 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
         {errorSteps.length > 0 && (
           <div className="flex items-start gap-2 p-2 bg-amber-500/5 border border-amber-500/20 rounded text-amber-400/80 text-sm">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>
-              {errorSteps.length} error{errorSteps.length > 1 ? "s" : ""} occurred during task
-              execution
-            </span>
+            <span>{t("steps.errorCount", { count: errorSteps.length })}</span>
           </div>
         )}
         {mcpSteps.map((step, idx) => {
@@ -242,7 +231,7 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
               {step.type === MCPStepType.START && (
                 <div className="font-medium flex items-center gap-2">
                   <Play className="w-4 h-4" />
-                  {step.message || "Start task execution"}
+                  {step.message || t("steps.started")}
                 </div>
               )}
               {step.type === MCPStepType.REASONING && step.reasoning && (
@@ -268,7 +257,7 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
               {step.type === MCPStepType.FINAL_RESULT && (
                 <div className="font-medium flex items-center gap-2">
                   <Check className="w-4 h-4" />
-                  {step.message || "Generated final result"}
+                  {step.message || t("steps.finished")}
                 </div>
               )}
             </div>
@@ -286,10 +275,12 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
     };
     return (
       <div className="space-y-2">
-        <div className="font-medium text-sm">{name || "Unknown Project"}</div>
+        <div className="font-medium text-sm">{name || t("steps.unknownProject")}</div>
         {description && <div className="text-xs text-white/70">{description}</div>}
         {selectionReason && (
-          <div className="text-xs text-white/50 italic">Reason: {selectionReason}</div>
+          <div className="text-xs text-white/50 italic">
+            {t("steps.reason", { reason: selectionReason })}
+          </div>
         )}
       </div>
     );

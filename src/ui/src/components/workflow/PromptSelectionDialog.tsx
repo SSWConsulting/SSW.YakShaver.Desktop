@@ -5,6 +5,7 @@ import type {
 } from "@shared/types/user-interaction";
 import { ChevronRight, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatErrorMessage } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
 import {
@@ -32,6 +33,7 @@ export function PromptSelectionDialog({
   onSubmit,
   error: pError,
 }: PromptSelectionDialogProps) {
+  const { t } = useTranslation(["workflow", "common"]);
   const payload = request.payload as ProjectSelectionPayload;
   const { selectedProject: initialProject, allProjects } = payload;
   const autoApproveAt = request.autoApproveAt;
@@ -151,17 +153,19 @@ export function PromptSelectionDialog({
         {view === "confirm" ? (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>Do you want to proceed with the project?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Review the selected project below before continuing.
-              </AlertDialogDescription>
+              <AlertDialogTitle>{t("project.confirmTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("project.confirmDescription")}</AlertDialogDescription>
             </AlertDialogHeader>
 
             <div className="bg-secondary/20 p-4 rounded-md space-y-2 mt-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-medium text-lg text-primary">{initialProject.name}</h3>
                 <Badge variant="outline">
-                  {initialProject.source === "local" ? "local" : "portal"}
+                  {t(
+                    initialProject.source === "local"
+                      ? "project.source.local"
+                      : "project.source.portal",
+                  )}
                 </Badge>
               </div>
               {initialProject.description && (
@@ -170,7 +174,7 @@ export function PromptSelectionDialog({
               <details className="group pt-2 border-t border-border/50">
                 <summary className="flex items-center gap-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground list-none [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" />
-                  Why this project?
+                  {t("project.why")}
                 </summary>
                 <p className="text-sm italic text-foreground/80 mt-1 ml-4">
                   {initialProject.reason}
@@ -180,7 +184,7 @@ export function PromptSelectionDialog({
 
             {autoApprovalCountdown !== null && (
               <p className="text-xs text-yellow-500 font-medium">
-                Auto-continuing in {autoApprovalCountdown}s...
+                {t("project.autoContinuing", { seconds: autoApprovalCountdown })}
               </p>
             )}
 
@@ -200,10 +204,10 @@ export function PromptSelectionDialog({
                 {pendingAction === "stop" ? (
                   <>
                     <LoadingState inline />
-                    Stopping...
+                    {t("stopping")}
                   </>
                 ) : (
-                  "Stop"
+                  t("stop")
                 )}
               </Button>
               <Button
@@ -214,7 +218,7 @@ export function PromptSelectionDialog({
                   setView("select");
                 }}
               >
-                Change
+                {t("project.change")}
               </Button>
               <AlertDialogAction
                 disabled={submitting}
@@ -226,10 +230,10 @@ export function PromptSelectionDialog({
                 {pendingAction === "select" ? (
                   <>
                     <LoadingState inline />
-                    Continuing...
+                    {t("project.continuing")}
                   </>
                 ) : (
-                  "Continue"
+                  t("common:continue")
                 )}
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -237,14 +241,10 @@ export function PromptSelectionDialog({
         ) : (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>Select a Prompt</AlertDialogTitle>
+              <AlertDialogTitle>{t("project.selectTitle")}</AlertDialogTitle>
               <AlertDialogDescription>
-                Prompts are templates that control how YakShaver writes your issue. Select the one
-                that best fits your project.{" "}
-                <span className="text-foreground/60">
-                  Local prompts are saved on your device; portal prompts are synced from YakShaver
-                  Portal.
-                </span>
+                {t("project.selectDescription")}{" "}
+                <span className="text-foreground/60">{t("project.sourceHint")}</span>
               </AlertDialogDescription>
             </AlertDialogHeader>
 
@@ -252,7 +252,7 @@ export function PromptSelectionDialog({
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search prompts..."
+                  placeholder={t("project.search")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8"
@@ -263,7 +263,7 @@ export function PromptSelectionDialog({
               <ScrollArea className="h-50 rounded-md border p-2">
                 {filteredProjects.length === 0 ? (
                   <p className="text-center text-sm text-muted-foreground py-4">
-                    No prompts found.
+                    {t("project.noneFound")}
                   </p>
                 ) : (
                   <div className="space-y-1">
@@ -288,7 +288,11 @@ export function PromptSelectionDialog({
                                 : undefined
                             }
                           >
-                            {project.source === "local" ? "local" : "portal"}
+                            {t(
+                              project.source === "local"
+                                ? "project.source.local"
+                                : "project.source.portal",
+                            )}
                           </Badge>
                         </div>
                         {project.description && (
@@ -323,7 +327,7 @@ export function PromptSelectionDialog({
                   setTempSelectedProjectId(null);
                 }}
               >
-                Cancel
+                {t("common:cancel")}
               </Button>
               <Button
                 disabled={submitting || !tempSelectedProjectId}
@@ -337,10 +341,10 @@ export function PromptSelectionDialog({
                 {pendingAction === "select" ? (
                   <>
                     <LoadingState inline />
-                    Selecting...
+                    {t("project.selecting")}
                   </>
                 ) : (
-                  "Select Prompt"
+                  t("project.select")
                 )}
               </Button>
             </AlertDialogFooter>

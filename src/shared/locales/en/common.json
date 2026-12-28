@@ -16,5 +16,14 @@
   "copied": "Copied to clipboard",
   "copyFailed": "Failed to copy",
   "connect": "Connect",
-  "disconnect": "Disconnect"
+  "disconnect": "Disconnect",
+  "downloadingUpdate": "Downloading update...",
+  "search": "Search...",
+  "deleteItemTitle": "Delete Item",
+  "deleteItemMessage": "Are you sure you want to delete this item?",
+  "unsavedTitle": "Unsaved Changes",
+  "unsavedMessage": "You have unsaved changes. Are you sure you want to discard them?",
+  "keepEditing": "Keep Editing",
+  "discardChanges": "Discard Changes",
+  "loading": "Loading..."
 }

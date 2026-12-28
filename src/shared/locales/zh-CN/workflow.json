@@ -1,0 +1,204 @@
+{
+  "health": {
+    "disabled": "MCP 服务器已停用",
+    "checkingLabel": "正在检查状态",
+    "checking": "正在检查……",
+    "tokenValid": "令牌有效",
+    "user": "用户：",
+    "scopes": "权限范围：",
+    "rateLimit": "剩余请求次数：",
+    "authFailed": "身份验证失败",
+    "unhealthyWithError": "异常：{{error}}",
+    "unhealthy": "异常"
+  },
+  "interactionExpired": "此请求已失效或已被处理。",
+  "pageTitle": "工作流进度",
+  "approval": {
+    "captureFramePurpose": "YakShaver 想从你的录制中截取一帧画面，以便看到你所指的内容。",
+    "toolNameMissing": "白名单请求缺少工具名称。",
+    "whitelistFailed": "无法将工具加入白名单。",
+    "correctionRequired": "重试工具前，请先说明需要修改什么。",
+    "titleForTool": "是否允许 YakShaver 使用“{{tool}}”？",
+    "title": "是否允许 YakShaver 执行此操作？",
+    "descriptionForTool": "YakShaver 需要使用工具“{{tool}}”（来自 {{server}}）",
+    "description": "YakShaver 需要执行一项操作才能继续。",
+    "moreInfo": "更多信息……",
+    "options": {
+      "allow": "<name>允许</name>——仅本次使用。",
+      "allowAlways": "<name>始终允许</name>——立即使用，以后不再询问。",
+      "review": "<name>审阅……</name>——先不运行。告诉 YakShaver 需要修改什么，或停止此步骤。",
+      "stop": "<name>停止</name>——立即中止整个运行，不会再创建任何内容。"
+    },
+    "autoApproving": "如无操作，将在 {{seconds}} 秒后自动批准。",
+    "shareCorrections": "提供修改意见",
+    "correctionPlaceholder": "说明此工具再次运行前需要修改什么……",
+    "correctionHint": "你的说明会加入对话，供 AI 修正工具的输入。",
+    "cancelling": "正在取消……",
+    "dontAllow": "不允许",
+    "sending": "正在发送……",
+    "sendCorrection": "发送修改意见",
+    "review": "审阅……",
+    "allowAlways": "始终允许",
+    "processing": "正在处理……",
+    "allow": "允许"
+  },
+  "stopping": "正在停止……",
+  "stop": "停止",
+  "project": {
+    "confirmTitle": "要继续使用这个项目吗？",
+    "confirmDescription": "继续前，请先查看下面选定的项目。",
+    "source": {
+      "local": "本地",
+      "portal": "门户"
+    },
+    "why": "为什么选择这个项目？",
+    "autoContinuing": "将在 {{seconds}} 秒后自动继续……",
+    "change": "更改",
+    "continuing": "正在继续……",
+    "selectTitle": "选择提示词",
+    "selectDescription": "提示词是控制 YakShaver 如何撰写 issue 的模板。请选择最适合你项目的一个。",
+    "sourceHint": "本地提示词保存在你的设备上；门户提示词从 YakShaver Portal 同步。",
+    "search": "搜索提示词……",
+    "noneFound": "未找到提示词。",
+    "selecting": "正在选择……",
+    "select": "选择提示词"
+  },
+  "steps": {
+    "reasoning": "AI 推理与计划",
+    "error": "错误：{{error}}",
+    "unknownTool": "未知工具",
+    "result": "结果",
+    "arguments": "参数",
+    "denied": "工具执行被拒绝",
+    "errorCount_other": "执行任务时发生 {{count}} 个错误",
+    "started": "开始执行任务",
+    "finished": "已生成最终结果",
+    "unknownProject": "未知项目",
+    "reason": "原因：{{reason}}"
+  },
+  "outcome": {
+    "notFound": "未找到该 Shave",
+    "loadFailed": "无法加载该 Shave",
+    "untitled": "未命名的 Shave",
+    "failed": "该 Shave 失败",
+    "code": "错误代码：{{code}}",
+    "running": "该 Shave 仍在运行",
+    "runningHint": "本次应用会话中无法显示各阶段的实时进度，请在该 Shave 完成后再查看。",
+    "openWorkItem": "打开工作项",
+    "viewRecording": "查看录制"
+  },
+  "shaveStatus": {
+    "Unknown": "未知",
+    "Pending": "等待中",
+    "Processing": "处理中",
+    "Completed": "已完成",
+    "Cancelled": "已取消",
+    "Failed": "失败"
+  },
+  "metadata": {
+    "failed": "无法更新元数据：{{error}}。将跳过元数据更新步骤。",
+    "generating": "正在生成 YouTube 标题、说明和章节……",
+    "title": "标题",
+    "description": "说明",
+    "tags": "标签",
+    "chapters": "章节"
+  },
+  "undo": {
+    "title": "撤销工作流",
+    "starting": "正在启动撤销……",
+    "started": "撤销工作流已开始",
+    "completed": "撤销已完成",
+    "running": "撤销工作流正在运行，请查看紫色的撤销面板。",
+    "button": "撤销",
+    "unavailable": "YakShaver 记录本次运行的工具调用后，即可撤销。"
+  },
+  "stages": {
+    "uploading_video": "上传视频",
+    "downloading_video": "下载视频",
+    "converting_audio": "转换音频",
+    "transcribing": "转录",
+    "optimizing_transcript": "优化转录文本",
+    "analyzing_transcript": "分析转录文本",
+    "selecting_prompt": "选择提示词",
+    "executing_task": "执行任务",
+    "updating_metadata": "更新元数据"
+  },
+  "progress": {
+    "loadFailed": "无法加载工作流进度",
+    "title": "AI 工作流进度",
+    "stopped": "你在“{{stage}}”阶段停止了本次运行。可以重试该步骤，从那里继续；也可以清除本次运行，重新开始。",
+    "retryStage": "重试{{stage}}",
+    "clearStopped": "清除已停止的工作流",
+    "clearFailed": "清除失败的工作流",
+    "clear": "清除",
+    "failed": "处理失败。可以重试上面的某个步骤，也可以清除本次运行，重新开始。"
+  },
+  "retryFailed": "重试失败",
+  "card": {
+    "claudeOrchestrator": "由本机的 Claude Code CLI 编排——使用你的 Claude Code 登录，而不是 Anthropic API Key",
+    "openaiOrchestrator": "OpenAI 编排器",
+    "stopped": "已停止。",
+    "errorExpand": "出错。展开可查看详情。",
+    "error": "出错。",
+    "retrying": "正在重试{{stage}}",
+    "retry": "重试",
+    "retryWithPrompt": "使用自定义提示词重试",
+    "retryPlaceholder": "可选：为重试添加说明",
+    "stoppedDetail": "你停止了此步骤。重试即可从这里继续。",
+    "errorDetail": "发生错误，请查看下面的详情。"
+  },
+  "postCreation": {
+    "uploading_video": "工作项已创建，但视频上传到 YouTube 失败。",
+    "updating_metadata": "工作项已创建，但 YouTube 视频元数据更新失败。"
+  },
+  "result": {
+    "copyLink": "复制到剪贴板",
+    "openLink": "在浏览器中打开",
+    "status": {
+      "success": "成功",
+      "warning": "已完成，但有警告",
+      "fail": "失败"
+    },
+    "portalCancelFailed": "无法将门户工作项标记为已取消",
+    "portalCancelFailedReason": "门户取消失败",
+    "title": "最终结果",
+    "fields": {
+      "Title": "标题",
+      "Name": "名称",
+      "Repository": "仓库",
+      "Project": "项目",
+      "URL": "链接",
+      "Description": "说明",
+      "Details": "详情",
+      "Labels": "标签",
+      "Assignee": "负责人",
+      "Type": "类型",
+      "Priority": "优先级",
+      "Reason": "原因",
+      "Error": "错误",
+      "Message": "消息",
+      "Summary": "摘要"
+    }
+  },
+  "reprocess": {
+    "original": {
+      "title": "重新处理这个 Shave",
+      "description": "为 YakShaver 提供修正说明，提交后会重新运行 MCP 工作流。",
+      "placeholder": "说明需要修改什么。例如：仓库选错了，请在 xyz 仓库中重做，并使用 main 分支。"
+    },
+    "undo": {
+      "title": "重新运行撤销工作流",
+      "description": "在 YakShaver 再次尝试撤销上一次运行之前，为它补充说明。",
+      "placeholder": "说明撤销时出了什么问题。例如：应关闭 issue，而不是删除。"
+    },
+    "failed": "重新处理失败",
+    "sent": "重新处理请求已发送，请在工作流面板中查看进展。",
+    "noUndoHistory": "尚无撤销记录。",
+    "undoSent": "重新撤销请求已发送，请在紫色的撤销面板中查看进展。",
+    "originalButton": "重新处理原 Shave",
+    "button": "重新处理",
+    "undoButton": "重新撤销",
+    "instructions": "补充说明",
+    "run": "开始重新处理"
+  }
+}

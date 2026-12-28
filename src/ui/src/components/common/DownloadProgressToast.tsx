@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Progress } from "../ui/progress";
 
 export function DownloadProgressToast() {
+  const { t } = useTranslation("common");
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function DownloadProgressToast() {
   return (
     <Card className="fixed bottom-6 right-6 z-[100] w-80 bg-black/30 border-white/20 shadow-2xl animate-in slide-in-from-bottom-5">
       <CardHeader className="flex justify-between items-center">
-        <CardTitle>Downloading update...</CardTitle>
+        <CardTitle>{t("downloadingUpdate")}</CardTitle>
         <span className="text-sm text-white/70">{downloadProgress}%</span>
       </CardHeader>
       <CardContent className="space-y-3">

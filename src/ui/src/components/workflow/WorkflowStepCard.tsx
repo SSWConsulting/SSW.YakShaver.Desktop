@@ -10,7 +10,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { formatErrorMessage, isErrorStep } from "@/utils";
 import { ipcClient } from "../../services/ipc-client";
@@ -36,12 +38,13 @@ function getOrchestratorBackend(stage: string, parsed: unknown): OrchestratorBac
  * so the user clearly sees it even when Claude's live reasoning is terse.
  */
 function OrchestratorBadge({ backend }: { backend: OrchestratorBackend }) {
+  const { t } = useTranslation("workflow");
   if (backend === "claude-code") {
     return (
       <Badge
         variant="outline"
         className="border-amber-400/40 bg-amber-400/10 text-amber-300"
-        title="Orchestrated by the Claude Code CLI on this machine — uses your Claude Code sign-in instead of an Anthropic API key"
+        title={t("card.claudeOrchestrator")}
       >
         <Sparkles className="size-3" />
         Claude Code
@@ -52,7 +55,7 @@ function OrchestratorBadge({ backend }: { backend: OrchestratorBackend }) {
     <Badge
       variant="outline"
       className="border-white/15 bg-white/5 text-white/50"
-      title="OpenAI orchestrator"
+      title={t("card.openaiOrchestrator")}
     >
       OpenAI
     </Badge>
@@ -155,6 +158,7 @@ interface WorkflowStepCardProps {
 }
 
 export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps) {
+  const { t } = useTranslation("workflow");
   const [isExpanded, setIsExpanded] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
   // #698: only the Executing Task stage can usefully take a custom retry prompt — it's the
@@ -247,12 +251,12 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
         isExecutingTaskStage ? customPrompt.trim() || undefined : undefined,
       );
       if (!result?.success) {
-        throw new Error(result?.error || "Retry failed");
+        throw new Error(result?.error || i18n.t("workflow:retryFailed"));
       }
       setShowPromptInput(false);
       setCustomPrompt("");
     } catch (error) {
-      toast.error("Retry failed", {
+      toast.error(i18n.t("workflow:retryFailed"), {
         description: formatErrorMessage(error),
       });
     } finally {
@@ -283,14 +287,18 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
               {/* Keep the visual affordance out of the accessible label. */}
               {isExpandable && (
                 <span aria-hidden="true" className={config.textClass}>
-                  &hellip;
+                  …
                 </span>
               )}
             </span>
             {orchestratorBackend && <OrchestratorBadge backend={orchestratorBackend} />}
             {isFailed && (
               <span className="sr-only">
-                {wasStopped ? "Stopped." : hasErrorDetail ? "Error. Expand for details." : "Error."}
+                {wasStopped
+                  ? t("card.stopped")
+                  : hasErrorDetail
+                    ? t("card.errorExpand")
+                    : t("card.error")}
               </span>
             )}
           </div>
@@ -310,7 +318,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             variant="ghost"
             disabled={isRetrying}
             onClick={handleRetry}
-            aria-label={isRetrying ? `Retrying ${label}` : undefined}
+            aria-label={isRetrying ? t("card.retrying", { stage: label }) : undefined}
             className="bg-white/[0.08] border border-white/[0.15] hover:bg-white/[0.12] text-white/80 shrink-0"
           >
             {isRetrying ? (
@@ -318,7 +326,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             ) : (
               <>
                 <RefreshCw className="size-3.5 mr-1.5" />
-                Retry
+                {t("card.retry")}
               </>
             )}
           </Button>
@@ -330,7 +338,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             disabled={isRetrying}
             onClick={() => setShowPromptInput(true)}
             className="bg-white/[0.08] border border-white/[0.15] hover:bg-white/[0.12] text-white/60 shrink-0"
-            title="Retry with a custom prompt"
+            title={t("card.retryWithPrompt")}
           >
             <Sparkles className="size-3.5" />
           </Button>
@@ -346,7 +354,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             type="text"
             value={customPrompt}
             onChange={(e) => setCustomPrompt(e.target.value)}
-            placeholder="Optional: add instructions for the retry"
+            placeholder={t("card.retryPlaceholder")}
             disabled={isRetrying}
             className="h-8 flex-1 min-w-0 rounded border border-white/[0.15] bg-black/20 px-2 text-sm text-white/90 placeholder:text-white/30 focus:outline-none focus:border-white/30"
             onKeyDown={(e) => {
@@ -358,7 +366,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             variant="ghost"
             disabled={isRetrying}
             onClick={handleRetry}
-            aria-label={isRetrying ? `Retrying ${label}` : undefined}
+            aria-label={isRetrying ? t("card.retrying", { stage: label }) : undefined}
             className="bg-white/[0.08] border border-white/[0.15] hover:bg-white/[0.12] text-white/80 shrink-0"
           >
             {isRetrying ? (
@@ -366,7 +374,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             ) : (
               <>
                 <RefreshCw className="size-3.5 mr-1.5" />
-                Retry
+                {t("card.retry")}
               </>
             )}
           </Button>
@@ -391,9 +399,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
         <CardContent className="p-0 pt-2">
           <div className="rounded bg-black/20 p-3 text-sm">
             <p className={wasStopped ? "text-white/80" : "text-red-400"}>
-              {wasStopped
-                ? "You stopped this step. Retry it to pick up from here."
-                : "An error occurred. Please check the details below."}
+              {wasStopped ? t("card.stoppedDetail") : t("card.errorDetail")}
             </p>
             <p className="mt-1 text-xs text-white/50 whitespace-pre-wrap break-all">
               {errorMessage}

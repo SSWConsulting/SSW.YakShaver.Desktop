@@ -4,6 +4,7 @@ import {
   type WorkflowState,
   type WorkflowStep,
 } from "@shared/types/workflow";
+import { i18n } from "@/i18n";
 import { type MCPStep, MCPStepType } from "@/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,29 +66,22 @@ export function isWorkflowReadyForFinalOutput(state: WorkflowState): boolean {
  * are non-failed — so any warning self-clears once a retry brings them back to a good state.
  * Upload failure takes precedence because it skips the metadata stage.
  */
-const REQUIRED_POST_CREATION_STAGE_MESSAGES: ReadonlyArray<{
-  stage: ProgressStage;
-  defaultMessage: string;
-}> = [
-  {
-    stage: ProgressStage.UPLOADING_VIDEO,
-    defaultMessage: "The work item was created, but uploading the video to YouTube failed.",
-  },
-  {
-    stage: ProgressStage.UPDATING_METADATA,
-    defaultMessage: "The work item was created, but updating the YouTube video metadata failed.",
-  },
-];
+const REQUIRED_POST_CREATION_STAGES = [
+  ProgressStage.UPLOADING_VIDEO,
+  ProgressStage.UPDATING_METADATA,
+] as const;
 
 export function requiredPostCreationStageFailure(
   state: WorkflowState,
 ): { stage: ProgressStage; error: string } | null {
-  for (const { stage, defaultMessage } of REQUIRED_POST_CREATION_STAGE_MESSAGES) {
+  for (const stage of REQUIRED_POST_CREATION_STAGES) {
     const step = state[stage];
     if (step?.status === "failed") {
       return {
         stage,
-        error: getStringValue(parseWorkflowStepPayload(step), "error") || defaultMessage,
+        error:
+          getStringValue(parseWorkflowStepPayload(step), "error") ||
+          i18n.t(`workflow:postCreation.${stage}`),
       };
     }
   }

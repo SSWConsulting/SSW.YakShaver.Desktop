@@ -1,7 +1,9 @@
 import { WORKFLOW_STAGE_ORDER, type WorkflowState } from "@shared/types/workflow";
 import { AlertTriangle, CircleStop, RefreshCw, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import {
   findStoppedStage,
@@ -15,18 +17,6 @@ import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { WorkflowStepCard } from "./WorkflowStepCard";
 
-const STEP_LABELS: Record<keyof WorkflowState, string> = {
-  uploading_video: "Uploading Video",
-  downloading_video: "Downloading Video",
-  converting_audio: "Converting Audio",
-  transcribing: "Transcribing",
-  optimizing_transcript: "Optimizing Transcript",
-  analyzing_transcript: "Analyzing Transcript",
-  selecting_prompt: "Selecting Prompt",
-  executing_task: "Executing Task",
-  updating_metadata: "Updating Metadata",
-};
-
 type WorkflowProgressPanelProps =
   | { mode?: "live"; shaveId?: never; hydratedState?: never }
   | {
@@ -38,6 +28,7 @@ type WorkflowProgressPanelProps =
   | { mode: "hydrated"; shaveId?: string; hydratedState: WorkflowState };
 
 export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode: "live" }) {
+  const { t } = useTranslation("workflow");
   const [liveState, setLiveState] = useState<WorkflowState | null>(null);
   const [liveShaveId, setLiveShaveId] = useState<string | undefined>();
   const [isRetrying, setIsRetrying] = useState(false);
@@ -90,12 +81,12 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
           if (!result.success && result.reason === "not_found") {
             notifyAvailability(false);
           } else if (!result.success) {
-            toast.error("Failed to load workflow progress", { description: result.error });
+            toast.error(i18n.t("workflow:progress.loadFailed"), { description: result.error });
           }
         })
         .catch((error) => {
           if (!cancelled && !receivedLiveUpdate) {
-            toast.error("Failed to load workflow progress", {
+            toast.error(i18n.t("workflow:progress.loadFailed"), {
               description: formatErrorMessage(error),
             });
           }
@@ -134,10 +125,10 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
       try {
         const result = await ipcClient.workflow.retryFromStage(stoppedStage, shaveId);
         if (!result?.success) {
-          throw new Error(result?.error || "Retry failed");
+          throw new Error(result?.error || i18n.t("workflow:retryFailed"));
         }
       } catch (error) {
-        toast.error("Retry failed", { description: formatErrorMessage(error) });
+        toast.error(i18n.t("workflow:retryFailed"), { description: formatErrorMessage(error) });
       } finally {
         setIsRetrying(false);
       }
@@ -147,14 +138,14 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
       <div className="w-[500px] mx-auto my-4">
         <Card className="bg-black/20 backdrop-blur-md border-white/10">
           <CardHeader>
-            <CardTitle className="text-xl">AI Workflow Progress</CardTitle>
+            <CardTitle className="text-xl">{t("progress.title")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {WORKFLOW_STAGE_ORDER.map((stepKey) => (
               <WorkflowStepCard
                 key={stepKey}
                 step={state[stepKey]}
-                label={STEP_LABELS[stepKey]}
+                label={t(`stages.${stepKey}`)}
                 shaveId={shaveId}
               />
             ))}
@@ -163,10 +154,7 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
               <div className="mt-4 flex flex-col gap-3 rounded-lg border border-white/15 bg-white/5 p-3">
                 <div className="flex items-start gap-2 text-sm text-white/80">
                   <CircleStop className="size-4 mt-0.5 shrink-0 text-danger" />
-                  <span>
-                    You stopped this run at &ldquo;{STEP_LABELS[stoppedStage]}&rdquo;. Retry that
-                    step to pick up from there, or clear this run to start fresh.
-                  </span>
+                  <span>{t("progress.stopped", { stage: t(`stages.${stoppedStage}`) })}</span>
                 </div>
                 <div className="flex gap-2">
                   {shaveId && (
@@ -174,24 +162,24 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
                       size="sm"
                       disabled={isRetrying}
                       onClick={handleRetryStoppedStage}
-                      aria-label={`Retry ${STEP_LABELS[stoppedStage]}`}
+                      aria-label={t("progress.retryStage", { stage: t(`stages.${stoppedStage}`) })}
                     >
                       {isRetrying ? (
                         <LoadingState inline className="size-3.5" />
                       ) : (
                         <RefreshCw className="size-4" />
                       )}
-                      Retry {STEP_LABELS[stoppedStage]}
+                      {t("progress.retryStage", { stage: t(`stages.${stoppedStage}`) })}
                     </Button>
                   )}
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handleClear}
-                    aria-label="Clear stopped workflow"
+                    aria-label={t("progress.clearStopped")}
                   >
                     <X className="size-4" />
-                    Clear
+                    {t("progress.clear")}
                   </Button>
                 </div>
               </div>
@@ -201,19 +189,17 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
               <div className="mt-4 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
                 <div className="flex items-start gap-2 text-sm text-red-400/90">
                   <AlertTriangle className="size-4 mt-0.5 shrink-0" />
-                  <span>
-                    Processing failed. Retry a step above, or clear this run to start fresh.
-                  </span>
+                  <span>{t("progress.failed")}</span>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleClear}
                   className="self-start"
-                  aria-label="Clear failed workflow"
+                  aria-label={t("progress.clearFailed")}
                 >
                   <X className="size-4" />
-                  Clear
+                  {t("progress.clear")}
                 </Button>
               </div>
             )}

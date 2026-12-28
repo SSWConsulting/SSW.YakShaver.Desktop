@@ -7,12 +7,18 @@ const SOURCE_ROOT = path.resolve(__dirname, "..");
 
 /** Everything here must be fully translated. Add a path when its text has been moved to locales. */
 const TRANSLATED_PATHS: readonly string[] = [
+  "components/common",
+  "components/dialogs",
+  "components/health-status",
   "components/llm",
   "components/settings",
+  "components/user-interaction",
+  "components/workflow",
   "hooks/useClipboard.ts",
   "hooks/useMcpCardActions.ts",
   "hooks/usePromptManager.ts",
   "hooks/useTelemetryConsent.ts",
+  "pages/WorkflowPage.tsx",
 ];
 
 function listSourceFiles(target: string): string[] {

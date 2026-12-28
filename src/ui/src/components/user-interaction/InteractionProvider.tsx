@@ -1,6 +1,7 @@
 import type { InteractionRequest } from "@shared/types/user-interaction";
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
+import { i18n } from "@/i18n";
 import { ipcClient } from "../../services/ipc-client";
 
 interface InteractionContextType {
@@ -56,7 +57,7 @@ export const InteractionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setSubmitError(null);
       } else {
         console.error("Interaction request no longer valid or already handled");
-        setSubmitError("This request is no longer valid or has already been handled.");
+        setSubmitError(i18n.t("workflow:interactionExpired"));
       }
     } catch (error) {
       console.error("Failed to submit interaction response:", error);

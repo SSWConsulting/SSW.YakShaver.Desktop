@@ -1,6 +1,8 @@
 import type { InteractionRequest, ToolApprovalPayload } from "@shared/types/user-interaction";
 import { Terminal } from "lucide-react";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { i18n } from "@/i18n";
 import { ipcClient } from "../../services/ipc-client";
 import { formatErrorMessage, parseToolName, splitToolName } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
@@ -53,11 +55,14 @@ function getServiceIcon(serverName: string | null): ReactElement {
 function getToolPurpose(rawToolName: string): string | null {
   switch (splitToolName(rawToolName).tool) {
     case "capture_video_frame":
-      return "YakShaver wants to grab a frame from your recording, so it can see what you're pointing at.";
+      return i18n.t("workflow:approval.captureFramePurpose");
     default:
       return null;
   }
 }
+
+/** The dialog's buttons, in the order the "More info" list explains them. */
+const APPROVAL_OPTIONS = ["allow", "allowAlways", "review", "stop"] as const;
 
 type ApprovalAction =
   | { kind: "approve"; whitelist?: boolean }
@@ -67,6 +72,7 @@ type ApprovalAction =
 type ApprovalActionKind = ApprovalAction["kind"];
 
 export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDialogProps) {
+  const { t } = useTranslation(["workflow", "common"]);
   const payload = request.payload as ToolApprovalPayload;
   const { toolName } = payload;
   const autoApproveAt = request.autoApproveAt;
@@ -98,11 +104,11 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
       try {
         if (action.kind === "approve" && action.whitelist) {
           if (!toolName) {
-            throw new Error("Tool name missing for whitelist request.");
+            throw new Error(i18n.t("workflow:approval.toolNameMissing"));
           }
           const whitelistResponse = await ipcClient.mcp.addToolToWhitelist(toolName);
           if (!whitelistResponse?.success) {
-            throw new Error("Failed to add tool to whitelist.");
+            throw new Error(i18n.t("workflow:approval.whitelistFailed"));
           }
         }
 
@@ -110,7 +116,7 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
           if (action.kind === "request_changes") {
             const trimmed = action.feedback.trim();
             if (!trimmed) {
-              throw new Error("Please describe what needs to change before retrying the tool.");
+              throw new Error(i18n.t("workflow:approval.correctionRequired"));
             }
             return { kind: action.kind, feedback: trimmed } as const;
           }
@@ -162,8 +168,8 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
 
   const readableToolInfo = toolName ? parseToolName(toolName) : null;
   const dialogTitle = readableToolInfo
-    ? `Can YakShaver use "${readableToolInfo.tool}"?`
-    : "Can YakShaver perform this action?";
+    ? t("approval.titleForTool", { tool: readableToolInfo.tool })
+    : t("approval.title");
 
   // Some tools have a clear, user-facing purpose that non-technical users benefit
   // from understanding (issue #783 AC2, shortened further per #968). Keyed on the raw,
@@ -173,8 +179,11 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
   const dialogDescription =
     toolPurpose ??
     (readableToolInfo?.server
-      ? `YakShaver needs to use this tool: "${readableToolInfo.tool}" (from ${readableToolInfo.server})`
-      : `YakShaver needs to perform an action to keep going.`);
+      ? t("approval.descriptionForTool", {
+          tool: readableToolInfo.tool,
+          server: readableToolInfo.server,
+        })
+      : t("approval.description"));
 
   return (
     <AlertDialog open={isOpen}>
@@ -192,26 +201,19 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
           <Accordion type="single" collapsible>
             <AccordionItem value="more-info">
               <AccordionTrigger className="flex-row-reverse justify-end gap-1.5 text-sm font-normal text-white/70">
-                More info&hellip;
+                {t("approval.moreInfo")}
               </AccordionTrigger>
               <AccordionContent className="pt-1 pb-1">
                 <ul className="space-y-1.5 text-sm text-white/70">
-                  <li>
-                    <span className="font-medium text-white/90">Allow</span> &mdash; use it this
-                    once.
-                  </li>
-                  <li>
-                    <span className="font-medium text-white/90">Allow Always</span> &mdash; use it
-                    now and don't ask again.
-                  </li>
-                  <li>
-                    <span className="font-medium text-white/90">Review&hellip;</span> &mdash; don't
-                    run it yet. Tell YakShaver what to change, or stop this step.
-                  </li>
-                  <li>
-                    <span className="font-medium text-white/90">Stop</span> &mdash; abort the whole
-                    run now. Nothing else is created.
-                  </li>
+                  {APPROVAL_OPTIONS.map((option) => (
+                    <li key={option}>
+                      <Trans
+                        t={t}
+                        i18nKey={`approval.options.${option}`}
+                        components={{ name: <span className="font-medium text-white/90" /> }}
+                      />
+                    </li>
+                  ))}
                 </ul>
               </AccordionContent>
             </AccordionItem>
@@ -219,26 +221,24 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
         )}
         {autoApprovalCountdown !== null && (
           <p className="text-xs text-yellow-300">
-            Auto-approving in {autoApprovalCountdown}s if no action is taken.
+            {t("approval.autoApproving", { seconds: autoApprovalCountdown })}
           </p>
         )}
         {displayError && <p className="text-red-400 text-sm">{displayError}</p>}
         {showCorrectionForm && (
           <div className="space-y-2">
             <div className="space-y-1">
-              <Label htmlFor="tool-correction-text">Share corrections</Label>
+              <Label htmlFor="tool-correction-text">{t("approval.shareCorrections")}</Label>
               <Textarea
                 id="tool-correction-text"
                 rows={4}
-                placeholder="Explain what needs to change before this tool runs again..."
+                placeholder={t("approval.correctionPlaceholder")}
                 value={correctionText}
                 onChange={(event) => setCorrectionText(event.target.value)}
                 disabled={approvalSubmitting}
               />
             </div>
-            <p className="text-xs text-white/60">
-              Your note is added to the conversation so the AI can fix the tool inputs.
-            </p>
+            <p className="text-xs text-white/60">{t("approval.correctionHint")}</p>
           </div>
         )}
         <AlertDialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -254,7 +254,7 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                   setCorrectionText("");
                 }}
               >
-                Cancel
+                {t("common:cancel")}
               </Button>
               <Button
                 type="button"
@@ -271,10 +271,10 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                 {pendingAction === "deny_stop" ? (
                   <span className="flex items-center gap-2">
                     <LoadingState inline />
-                    Cancelling...
+                    {t("approval.cancelling")}
                   </span>
                 ) : (
-                  "Don't Allow"
+                  t("approval.dontAllow")
                 )}
               </Button>
               <Button
@@ -292,10 +292,10 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                 {pendingAction === "request_changes" ? (
                   <span className="flex items-center gap-2">
                     <LoadingState inline />
-                    Sending...
+                    {t("approval.sending")}
                   </span>
                 ) : (
-                  "Send correction"
+                  t("approval.sendCorrection")
                 )}
               </Button>
             </>
@@ -314,10 +314,10 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                 {pendingAction === "deny_stop" ? (
                   <span className="flex items-center gap-2">
                     <LoadingState inline />
-                    Stopping...
+                    {t("stopping")}
                   </span>
                 ) : (
-                  "Stop"
+                  t("stop")
                 )}
               </Button>
               <AlertDialogCancel
@@ -327,7 +327,7 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                   setShowCorrectionForm(true);
                 }}
               >
-                Review&hellip;
+                {t("approval.review")}
               </AlertDialogCancel>
               <Button
                 type="button"
@@ -341,10 +341,10 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                 {pendingAction === "approve" ? (
                   <span className="flex items-center gap-2">
                     <LoadingState inline />
-                    Saving...
+                    {t("common:saving")}
                   </span>
                 ) : (
-                  "Allow Always"
+                  t("approval.allowAlways")
                 )}
               </Button>
               <AlertDialogAction
@@ -357,10 +357,10 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
                 {pendingAction === "approve" ? (
                   <span className="flex items-center gap-2">
                     <LoadingState inline />
-                    Processing...
+                    {t("approval.processing")}
                   </span>
                 ) : (
-                  "Allow"
+                  t("approval.allow")
                 )}
               </AlertDialogAction>
             </>

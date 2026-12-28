@@ -16,5 +16,14 @@
   "copied": "已复制到剪贴板",
   "copyFailed": "复制失败",
   "connect": "连接",
-  "disconnect": "断开连接"
+  "disconnect": "断开连接",
+  "downloadingUpdate": "正在下载更新……",
+  "search": "搜索……",
+  "deleteItemTitle": "删除项目",
+  "deleteItemMessage": "确定要删除此项目吗？",
+  "unsavedTitle": "未保存的更改",
+  "unsavedMessage": "有更改尚未保存，确定要放弃吗？",
+  "keepEditing": "继续编辑",
+  "discardChanges": "放弃更改",
+  "loading": "正在加载……"
 }
