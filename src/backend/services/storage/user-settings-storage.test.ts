@@ -129,6 +129,16 @@ describe("UserSettingsStorage", () => {
 
       expect(settings.closeBehavior).toBe("minimize-to-tray");
     });
+
+    it("should default language to system for settings stored before localisation", async () => {
+      vi.mocked(fs.readFile).mockResolvedValueOnce(
+        Buffer.from(`encrypted:${JSON.stringify({ openAtLogin: true })}`),
+      );
+
+      const settings = await storage.getSettingsAsync();
+
+      expect(settings.language).toBe("system");
+    });
   });
 
   describe("updateSettingsAsync", () => {

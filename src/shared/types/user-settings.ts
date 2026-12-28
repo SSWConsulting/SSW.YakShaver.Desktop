@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LanguagePreferenceSchema } from "./language";
 
 export const ToolApprovalModeSchema = z.enum(["yolo", "wait", "ask"]);
 export type ToolApprovalMode = z.infer<typeof ToolApprovalModeSchema>;
@@ -31,6 +32,7 @@ export const UserSettingsSchema = z.object({
     .min(MIN_EXECUTING_TASK_TIMEOUT_MS)
     .max(MAX_EXECUTING_TASK_TIMEOUT_MS),
   closeBehavior: CloseBehaviorSchema,
+  language: LanguagePreferenceSchema,
 });
 
 export const PartialUserSettingsSchema = UserSettingsSchema.omit({ hotkeys: true })
@@ -50,4 +52,5 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   },
   executingTaskTimeoutMs: DEFAULT_EXECUTING_TASK_TIMEOUT_MS,
   closeBehavior: "minimize-to-tray",
+  language: "system",
 };
