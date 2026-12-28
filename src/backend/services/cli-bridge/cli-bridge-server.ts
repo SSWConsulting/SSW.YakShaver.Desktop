@@ -11,6 +11,7 @@ import {
   CLI_BRIDGE_TOKEN_FILE,
   type CliBridgeTokenFile,
 } from "../../../shared/cli-bridge/protocol";
+import { LanguageManager } from "../i18n/language-manager";
 import { MCPServerManager } from "../mcp/mcp-server-manager";
 import { McpToolBridge } from "../mcp/mcp-tool-bridge";
 import { applyOpenAtLoginSetting } from "../settings/login-item";
@@ -306,6 +307,9 @@ export function createDefaultServices(): BridgeServices {
         // login item instead of only being persisted.
         if (patch.openAtLogin !== undefined) {
           applyOpenAtLoginSetting(patch.openAtLogin);
+        }
+        if (patch.language !== undefined) {
+          await LanguageManager.getInstance().applyPreferenceAsync(patch.language);
         }
       },
     },

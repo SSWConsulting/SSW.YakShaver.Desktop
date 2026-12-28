@@ -4,6 +4,7 @@ import {
   type PartialUserSettings,
   PartialUserSettingsSchema,
 } from "../../shared/types/user-settings";
+import { LanguageManager } from "../services/i18n/language-manager";
 import { HotkeyManager } from "../services/settings/hotkey-manager";
 import { applyOpenAtLoginSetting } from "../services/settings/login-item";
 import { UserSettingsStorage } from "../services/storage/user-settings-storage";
@@ -92,14 +93,24 @@ export class UserSettingsIPCHandlers {
     return { success: true };
   }
 
-  private async handleOpenAtLoginUpdate(openAtLogin: boolean): Promise<void> {
-    applyOpenAtLoginSetting(openAtLogin);
+  /** Applies settings that change something beyond the stored file. Call only after saving. */
+  private async applySideEffectsAsync(patch: PartialUserSettings): Promise<void> {
+    if (patch.openAtLogin !== undefined) {
+      applyOpenAtLoginSetting(patch.openAtLogin);
+    }
+    if (patch.language !== undefined) {
+      await LanguageManager.getInstance().applyPreferenceAsync(patch.language);
+    }
   }
 
   private registerHandlers(): void {
     ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
       return await this.storage.getSettingsAsync();
     });
+
+    ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_LANGUAGE, () =>
+      LanguageManager.getInstance().getState(),
+    );
 
     ipcMain.handle(
       IPC_CHANNELS.SETTINGS_UPDATE,
@@ -126,19 +137,12 @@ export class UserSettingsIPCHandlers {
           // Save remaining settings
           if (Object.keys(restOfPatch).length > 0) {
             await this.storage.updateSettingsAsync(restOfPatch);
-
-            // Apply side effects for other settings
-            if (restOfPatch.openAtLogin !== undefined) {
-              await this.handleOpenAtLoginUpdate(restOfPatch.openAtLogin);
-            }
+            await this.applySideEffectsAsync(restOfPatch);
           }
         } else {
           // No hotkeys, just save and apply side effects
           await this.storage.updateSettingsAsync(validPatch);
-
-          if (validPatch.openAtLogin !== undefined) {
-            await this.handleOpenAtLoginUpdate(validPatch.openAtLogin);
-          }
+          await this.applySideEffectsAsync(validPatch);
         }
 
         return { success: true };

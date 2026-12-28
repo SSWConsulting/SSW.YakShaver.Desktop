@@ -3,6 +3,7 @@ import type {
   Cloud360Project,
   CreditPrecheckResult,
 } from "@shared/types/cloud360";
+import type { AppLanguage, LanguageState } from "@shared/types/language";
 import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { ReleaseListResult, ReleaseUpdateCheckResult } from "@shared/types/release-channel";
 import type { TelemetrySettings } from "@shared/types/telemetry";
@@ -223,6 +224,8 @@ declare global {
         get: () => Promise<UserSettings>;
         update: (patch: Partial<UserSettings>) => Promise<{ success: boolean; error?: string }>;
         onHotkeyUpdate: (callback: (hotkeys: UserSettings["hotkeys"]) => void) => () => void;
+        getLanguage: () => Promise<LanguageState>;
+        onLanguageUpdate: (callback: (language: AppLanguage) => void) => () => void;
       };
       app: {
         restart: () => Promise<{ success: boolean; error?: string }>;
