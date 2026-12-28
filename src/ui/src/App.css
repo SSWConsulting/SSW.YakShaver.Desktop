@@ -78,6 +78,10 @@
 
 @theme {
   --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, ui-sans-serif, sans-serif;
+  /* Tailwind's default stack plus Chinese fonts, which would otherwise fall back to a serif. */
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    "PingFang SC", "Microsoft YaHei", monospace;
 }
 
 @theme inline {

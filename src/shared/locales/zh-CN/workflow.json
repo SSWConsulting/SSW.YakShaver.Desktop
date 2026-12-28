@@ -24,10 +24,10 @@
     "description": "YakShaver 需要执行一项操作才能继续。",
     "moreInfo": "更多信息……",
     "options": {
-      "allow": "<name>允许</name>——仅本次使用。",
-      "allowAlways": "<name>始终允许</name>——立即使用，以后不再询问。",
-      "review": "<name>审阅……</name>——先不运行。告诉 YakShaver 需要修改什么，或停止此步骤。",
-      "stop": "<name>停止</name>——立即中止整个运行，不会再创建任何内容。"
+      "allow": "<name>允许</name>：仅本次使用。",
+      "allowAlways": "<name>始终允许</name>：立即使用，以后不再询问。",
+      "review": "<name>审阅</name>：先不运行。告诉 YakShaver 需要修改什么，或停止此步骤。",
+      "stop": "<name>停止</name>：立即中止整个运行，不会再创建任何内容。"
     },
     "autoApproving": "如无操作，将在 {{seconds}} 秒后自动批准。",
     "shareCorrections": "提供修改意见",
@@ -37,7 +37,7 @@
     "dontAllow": "不允许",
     "sending": "正在发送……",
     "sendCorrection": "发送修改意见",
-    "review": "审阅……",
+    "review": "审阅",
     "allowAlways": "始终允许",
     "processing": "正在处理……",
     "allow": "允许"

@@ -240,7 +240,7 @@
     "replaceFields": "Replace the highlighted fields before using this prompt",
     "servers": "MCP Servers *",
     "serversDescription": "Select which MCP servers' tools can be used during this prompt's execution",
-    "selected": "Selected:",
+    "selected": "Selected: ",
     "noneSelected": "None",
     "builtIn": "(Built-in)",
     "notConnected": "(Not connected)",

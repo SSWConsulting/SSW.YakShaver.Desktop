@@ -344,7 +344,7 @@ export function PromptForm({
 
                   {/* Summary of selected servers */}
                   <div className="text-xs text-white/70 mt-1">
-                    <span className="font-medium">{t("prompts.selected")} </span>
+                    <span className="font-medium">{t("prompts.selected")}</span>
                     {selectedNames.length > 0 ? (
                       <span>{selectedNames.join(t("common:listSeparator"))}</span>
                     ) : (

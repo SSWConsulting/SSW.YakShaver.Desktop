@@ -241,12 +241,12 @@ describe("dialogs in Chinese", () => {
     );
 
     expect(screen.getByText("是否允许 YakShaver 使用“Issue Write”？")).toBeInTheDocument();
-    for (const name of ["停止", "审阅……", "始终允许", "允许"]) {
+    for (const name of ["停止", "审阅", "始终允许", "允许"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     await userEvent.click(screen.getByRole("button", { name: "更多信息……" }));
     expect(screen.getByText("允许", { selector: "span" }).parentElement).toHaveTextContent(
-      "允许——仅本次使用。",
+      "允许：仅本次使用。",
     );
   });
 

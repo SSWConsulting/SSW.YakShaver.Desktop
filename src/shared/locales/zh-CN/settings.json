@@ -184,7 +184,7 @@
     "description": "为语言模型和转录模型配置提供商的 API Key。",
     "languageModel": {
       "title": "语言模型",
-      "description": "语言模型用于驱动 YakShaver 的各项功能",
+      "description": "语言模型用于驱动 YakShaver 的各项功能。",
       "saved": "{{provider}} 配置已保存"
     },
     "transcriptionModel": {
@@ -207,7 +207,7 @@
   },
   "orchestrator": {
     "descriptions": {
-      "openai": "使用内置的语言模型流程创建工作项。（默认）",
+      "openai": "使用内置的语言模型流程创建工作项（默认）。",
       "local-claude": "使用本地无界面的 `claude` 进程创建工作项。需要安装 `claude` CLI 并将其加入 PATH，还需要配置 OpenAI/Azure 语言模型来验证结果。在“询问”审批模式下只会运行白名单中的工具（运行时不会弹出审批提示），且无法使用 YakShaver 内置的截图工具。",
       "cloud-360": "在云端沙盒中处理录制内容（无需本地 Claude CLI）。需要先登录，并在录制前选择 GitHub 项目。"
     },
