@@ -6,7 +6,7 @@ import type {
 import { ChevronRight, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatErrorMessage } from "../../utils";
+import { describeError } from "@/utils/backend-message";
 import { LoadingState } from "../common/LoadingState";
 import {
   AlertDialog,
@@ -72,7 +72,7 @@ export function PromptSelectionDialog({
       try {
         await onSubmit({ kind: "select", projectId } satisfies ProjectSelectionResponse);
       } catch (error) {
-        setLocalError(formatErrorMessage(error));
+        setLocalError(describeError(error));
         setPendingAction(null);
       }
     },
@@ -86,7 +86,7 @@ export function PromptSelectionDialog({
     try {
       await onSubmit({ kind: "stop" } satisfies ProjectSelectionResponse);
     } catch (error) {
-      setLocalError(formatErrorMessage(error));
+      setLocalError(describeError(error));
       setPendingAction(null);
     }
   }, [onSubmit]);

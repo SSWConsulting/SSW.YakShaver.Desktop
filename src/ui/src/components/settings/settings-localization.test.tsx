@@ -1,6 +1,7 @@
 import { PRESET_SERVER_IDS } from "@shared/mcp/preset-servers";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { CustomPromptSettingsPanel } from "./custom-prompt/CustomPromptManager";
@@ -16,7 +17,7 @@ import { useSettingsTabHealth } from "./settings-health";
 
 const { userSettings, llm, mcp, settings, releaseChannel } = vi.hoisted(() => ({
   userSettings: { get: vi.fn(), update: vi.fn(), getLanguage: vi.fn() },
-  llm: { getConfig: vi.fn() },
+  llm: { getConfig: vi.fn(), checkOrchestratorReadiness: vi.fn() },
   mcp: { listServers: vi.fn(), checkServerHealthAsync: vi.fn() },
   settings: { getAllPrompts: vi.fn(), getTemplates: vi.fn() },
   releaseChannel: { get: vi.fn(), listReleases: vi.fn(), getCurrentVersion: vi.fn() },
@@ -109,6 +110,31 @@ describe("settings in Chinese", () => {
 
     const expected = new Date(publishedAt).toLocaleString("zh-CN");
     expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
+  it("translates what the backend says about releases and Claude Code", async () => {
+    releaseChannel.listReleases.mockResolvedValue({
+      status: "warning",
+      releases: [],
+      warning: "GitHub API rate limit reached.",
+      messageCode: "releases.rateLimitedCached",
+    });
+    llm.getConfig.mockResolvedValue({ orchestrationBackend: "local-claude" });
+    llm.checkOrchestratorReadiness.mockResolvedValue({
+      ready: false,
+      message: "Claude Code CLI not found on PATH.",
+      messageCode: "claude.notInstalled",
+    });
+    render(
+      <>
+        <Toaster />
+        <ReleaseChannelSetting isActive />
+        <OrchestratorBackendSetting isActive />
+      </>,
+    );
+
+    expect(await screen.findByText(/^已达到 GitHub API 速率限制/)).toBeInTheDocument();
+    expect(await screen.findByText(/^在 PATH 中找不到 Claude Code CLI/)).toBeInTheDocument();
   });
 
   it("counts servers in the import preview", () => {

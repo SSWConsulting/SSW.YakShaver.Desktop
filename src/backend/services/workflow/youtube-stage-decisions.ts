@@ -3,6 +3,7 @@ import {
   type WorkflowState,
   type WorkflowStatus,
 } from "../../../shared/types/workflow";
+import { fromErrorInfo } from "../../../shared/utils/app-error";
 import type { VideoUploadResult } from "../auth/types";
 
 /**
@@ -13,7 +14,7 @@ import type { VideoUploadResult } from "../auth/types";
  */
 export interface StageSink {
   completeStage(stage: keyof WorkflowState, payload?: unknown): void;
-  failStage(stage: keyof WorkflowState, error: string | Error): void;
+  failStage(stage: keyof WorkflowState, error: unknown): void;
   skipStage(stage: keyof WorkflowState): void;
 }
 
@@ -71,7 +72,11 @@ export function applyUploadStageOutcome(
       uploadResult: result,
     });
   } else {
-    sink.failStage(WorkflowProgressStage.UPLOADING_VIDEO, resolveUploadFailureMessage(result));
+    const error = resolveUploadFailureMessage(result);
+    sink.failStage(
+      WorkflowProgressStage.UPLOADING_VIDEO,
+      result.errorCode ? fromErrorInfo({ ...result, error }) : error,
+    );
   }
 }
 

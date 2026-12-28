@@ -7,6 +7,7 @@ import {
   type WorkflowStatus,
   type WorkflowStep,
 } from "../../../shared/types/workflow";
+import { toErrorInfo } from "../../../shared/utils/app-error";
 import { IPC_CHANNELS } from "../../ipc/channels";
 import { formatErrorMessage } from "../../utils/error-utils";
 import { TelemetryService } from "../telemetry/telemetry-service";
@@ -242,7 +243,7 @@ export class WorkflowStateManager {
    */
   public failStage(
     stageKey: keyof WorkflowState,
-    error: string | Error,
+    error: unknown,
     { cancelled = false }: { cancelled?: boolean } = {},
   ) {
     const errorMessage = formatErrorMessage(error);
@@ -253,7 +254,7 @@ export class WorkflowStateManager {
       ...this.state[stageKey],
       status: "failed",
       payload: JSON.stringify({
-        error: errorMessage,
+        ...toErrorInfo(error),
         ...(cancelled ? { cancelled: true } : {}),
       } satisfies FailedStagePayload),
     };

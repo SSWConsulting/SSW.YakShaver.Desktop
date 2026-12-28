@@ -1,9 +1,11 @@
 import fs from "node:fs";
+import type { ErrorCodeFields } from "../../../shared/types/backend-message";
 import {
   WORKFLOW_STAGE_ORDER,
   ProgressStage as WorkflowProgressStage,
   type WorkflowState,
 } from "../../../shared/types/workflow";
+import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { formatAndReportError } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
 import type { YouTubeClient } from "../auth/youtube-client";
@@ -26,13 +28,13 @@ export type VideoProcessingContext = {
   customPrompt?: string;
 };
 
-export type RetryResult = {
+export interface RetryResult extends ErrorCodeFields {
   success: boolean;
   youtubeResult?: VideoUploadResult;
   mcpResult?: string | undefined;
   error?: string;
   workflowId?: string;
-};
+}
 
 export interface WorkflowRetryDeps {
   youtube: YouTubeClient;
@@ -116,7 +118,7 @@ export class WorkflowRetryService {
     if (!canProceed) {
       return {
         success: false,
-        error: `Cannot retry stage ${stage}. It may not be in a failed state.`,
+        ...toErrorInfo(new AppError("workflow.cannotRetryStage", { stage })),
       };
     }
 
@@ -142,7 +144,7 @@ export class WorkflowRetryService {
 
       const filePath = checkpoint.filePath || this.deps.getLastVideoFilePath();
       if (!filePath || !fs.existsSync(filePath)) {
-        throw new Error("Original video file not found. Cannot retry upload.");
+        throw new AppError("video.originalFileMissing");
       }
 
       let duration: number | undefined;
@@ -174,9 +176,9 @@ export class WorkflowRetryService {
 
       return this.deps.processVideoSource({ filePath, youtubeResult, shaveId }, workflowManager);
     } catch (error) {
-      const errorMessage = formatAndReportError(error, "retry_upload");
-      workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, errorMessage);
-      return { success: false, error: errorMessage };
+      formatAndReportError(error, "retry_upload");
+      workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, error);
+      return { success: false, ...toErrorInfo(error) };
     }
   }
 
@@ -190,7 +192,7 @@ export class WorkflowRetryService {
 
       const downloadUrl = checkpoint.downloadUrl;
       if (!downloadUrl) {
-        throw new Error("Original download URL not found. Cannot retry download.");
+        throw new AppError("video.originalUrlMissing");
       }
 
       const youtubeResult = await this.deps.youtubeDownloadService.getVideoMetadata(downloadUrl);
@@ -213,9 +215,9 @@ export class WorkflowRetryService {
 
       return this.deps.processVideoSource({ filePath, youtubeResult, shaveId }, workflowManager);
     } catch (error) {
-      const errorMessage = formatAndReportError(error, "retry_download");
-      workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, errorMessage);
-      return { success: false, error: errorMessage };
+      formatAndReportError(error, "retry_download");
+      workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, error);
+      return { success: false, ...toErrorInfo(error) };
     }
   }
 
@@ -232,7 +234,7 @@ export class WorkflowRetryService {
     if (!filePath || !youtubeResult) {
       return {
         success: false,
-        error: "Previous stage checkpoint data not found. Cannot retry.",
+        ...toErrorInfo(new AppError("workflow.checkpointMissing")),
       };
     }
 

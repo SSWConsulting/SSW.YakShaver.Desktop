@@ -1,6 +1,12 @@
 import type { ReleaseListResult, ReleaseUpdateCheckResult } from "@shared/types/release-channel";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { autoUpdater } from "electron-updater";
+import {
+  AppError,
+  formatBackendMessage,
+  messageCode,
+  toErrorInfo,
+} from "../../shared/utils/app-error";
 import { config } from "../config/env";
 import { setIsQuitting } from "../index";
 import type {
@@ -26,9 +32,6 @@ const REPO_OWNER = "SSWConsulting";
 const REPO_NAME = "SSW.YakShaver.Desktop";
 const RELEASES_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const DEFAULT_RATE_LIMIT_BACKOFF = 60 * 1000;
-const RATE_LIMIT_CACHE_WARNING =
-  "GitHub API rate limit reached. Showing cached release data; updates cannot be confirmed yet.";
-
 export class ReleaseChannelIPCHandlers {
   private store = ReleaseChannelStorage.getInstance();
   private releasesCache: ReleaseCache | null = null;
@@ -210,13 +213,14 @@ export class ReleaseChannelIPCHandlers {
       return {
         status: "warning",
         releases: processReleases(this.releasesCache.releases),
-        warning: RATE_LIMIT_CACHE_WARNING,
+        warning: formatBackendMessage("releases.rateLimitedCached"),
+        ...messageCode("releases.rateLimitedCached"),
       };
     }
 
     return {
       status: "error",
-      error: "GitHub API rate limit exceeded. Try again later.",
+      ...toErrorInfo(new AppError("releases.rateLimited")),
     };
   }
 
@@ -257,7 +261,6 @@ export class ReleaseChannelIPCHandlers {
 
       if (!response.ok) {
         const errorBody = await response.text();
-        const baseError = `Failed to fetch releases: ${response.statusText}`;
         const isRateLimited =
           response.status === 429 ||
           (response.status === 403 &&
@@ -278,7 +281,9 @@ export class ReleaseChannelIPCHandlers {
 
         return {
           status: "error",
-          error: baseError,
+          ...toErrorInfo(
+            new AppError("releases.fetchFailedWithReason", { detail: response.statusText }),
+          ),
         };
       }
 
@@ -330,7 +335,7 @@ export class ReleaseChannelIPCHandlers {
       return {
         status: "error",
         available: false,
-        error: "Update checks are only available in packaged applications",
+        ...toErrorInfo(new AppError("releases.packagedOnly")),
         currentVersion: this.getCurrentVersion(),
       };
     }
@@ -344,18 +349,14 @@ export class ReleaseChannelIPCHandlers {
       if (channel.type === "pr" && channel.channel) {
         const listedReleases = await this.listReleases();
         if (listedReleases.status === "error") {
-          return {
-            status: "error",
-            available: false,
-            error: listedReleases.error,
-            currentVersion,
-          };
+          return { ...listedReleases, available: false, currentVersion };
         }
         if (listedReleases.status === "warning") {
           return {
             status: "warning",
             available: false,
             warning: listedReleases.warning,
+            messageCode: listedReleases.messageCode,
             currentVersion,
           };
         }
@@ -364,7 +365,7 @@ export class ReleaseChannelIPCHandlers {
           return {
             status: "error",
             available: false,
-            error: "Failed to fetch releases",
+            ...toErrorInfo(new AppError("releases.fetchFailed")),
             currentVersion,
           };
         }
@@ -383,7 +384,7 @@ export class ReleaseChannelIPCHandlers {
           return {
             status: "error",
             available: false,
-            error: `No releases found for PR #${prNumber}`,
+            ...toErrorInfo(new AppError("releases.noneForPr", { number: prNumber })),
             currentVersion,
           };
         }
@@ -417,8 +418,7 @@ export class ReleaseChannelIPCHandlers {
               return {
                 status: "error",
                 available: false,
-                error:
-                  "No update found. Ensure the PR release includes the correct beta.{PR}.yml manifest.",
+                ...toErrorInfo(new AppError("releases.manifestMissing")),
                 currentVersion,
               };
             }

@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 
 interface StartupSettingProps {
@@ -54,7 +55,7 @@ export function StartupSetting({ isActive }: StartupSettingProps) {
     try {
       const result = await ipcClient.userSettings.update({ openAtLogin: checked });
       if (!result.success) {
-        throw new Error(result.error ?? i18n.t("settings:startup.updateFailedNoReason"));
+        throw resultError(result, i18n.t("settings:startup.updateFailedNoReason"));
       }
 
       setEnabled(checked);

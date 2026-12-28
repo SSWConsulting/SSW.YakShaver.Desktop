@@ -1,3 +1,4 @@
+import type { ErrorCodeFields } from "@shared/types/backend-message";
 import type {
   Cloud360EventPayload,
   Cloud360Project,
@@ -36,6 +37,7 @@ import type {
   VersionInfo,
   VideoUploadResult,
 } from "../types";
+import { restoreIpcErrors } from "./ipc-errors";
 
 declare global {
   interface Window {
@@ -54,12 +56,14 @@ declare global {
           intermediateOutput: string,
           videoUploadResult: VideoUploadResult,
           shaveId?: string,
-        ) => Promise<{
-          success: boolean;
-          youtubeResult?: VideoUploadResult;
-          mcpResult?: string;
-          error?: string;
-        }>;
+        ) => Promise<
+          {
+            success: boolean;
+            youtubeResult?: VideoUploadResult;
+            mcpResult?: string;
+            error?: string;
+          } & ErrorCodeFields
+        >;
         onCloud360Event: (callback: (payload: Cloud360EventPayload) => void) => () => void;
       };
       cloud360: {
@@ -134,13 +138,15 @@ declare global {
           stage: keyof WorkflowState,
           shaveId?: string,
           customPrompt?: string,
-        ) => Promise<{
-          success: boolean;
-          error?: string;
-          workflowId?: string;
-          youtubeResult?: unknown;
-          mcpResult?: string;
-        }>;
+        ) => Promise<
+          {
+            success: boolean;
+            error?: string;
+            workflowId?: string;
+            youtubeResult?: unknown;
+            mcpResult?: string;
+          } & ErrorCodeFields
+        >;
         getState: (shaveId: string) => Promise<GetWorkflowStateResult>;
         getRetryStatus: (shaveId: string) => Promise<{
           success: boolean;
@@ -222,7 +228,9 @@ declare global {
       };
       userSettings: {
         get: () => Promise<UserSettings>;
-        update: (patch: Partial<UserSettings>) => Promise<{ success: boolean; error?: string }>;
+        update: (
+          patch: Partial<UserSettings>,
+        ) => Promise<{ success: boolean; error?: string } & ErrorCodeFields>;
         onHotkeyUpdate: (callback: (hotkeys: UserSettings["hotkeys"]) => void) => () => void;
         getLanguage: () => Promise<LanguageState>;
         onLanguageUpdate: (callback: (language: AppLanguage) => void) => () => void;
@@ -295,4 +303,4 @@ type ToolApprovalDecisionPayload =
   | { kind: "deny_stop"; feedback?: string }
   | { kind: "request_changes"; feedback: string };
 
-export const ipcClient = window.electronAPI;
+export const ipcClient = restoreIpcErrors(window.electronAPI);

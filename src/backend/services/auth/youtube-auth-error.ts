@@ -1,3 +1,5 @@
+import { AppError } from "../../../shared/utils/app-error";
+
 /**
  * Structured classification for YouTube OAuth/login failures (issue #596).
  *
@@ -56,17 +58,25 @@ export function classifyYouTubeAuthError(error: unknown): YouTubeAuthErrorReason
  * (Google's 2-step prompt never arriving) presents as `timeout` here — we can't
  * fix Google's delivery, but we can stop leaving the user staring at a spinner.
  */
-export function describeYouTubeAuthError(reason: YouTubeAuthErrorReason): string {
+export function toYouTubeAuthAppError(reason: YouTubeAuthErrorReason) {
+  return new AppError(getYouTubeAuthErrorCode(reason));
+}
+
+function getYouTubeAuthErrorCode(reason: YouTubeAuthErrorReason) {
   switch (reason) {
     case "backend_unreachable":
-      return "Couldn't reach the YakShaver service to start YouTube sign-in. Check your connection and try again.";
+      return "youtube.backendUnreachable";
     case "auth_start_failed":
-      return "YouTube sign-in couldn't be started. Please try again in a moment.";
+      return "youtube.authStartFailed";
     case "timeout":
-      return "Didn't hear back from YouTube. If no verification prompt appeared, check your Google or authenticator app, then click Connect to try again.";
+      return "youtube.authTimedOut";
     case "declined":
-      return "YouTube wasn't connected because the authorization was cancelled. Click Connect to try again.";
+      return "youtube.authDeclined";
     default:
-      return "YouTube sign-in didn't complete. Please click Connect to try again.";
+      return "youtube.authIncomplete";
   }
+}
+
+export function describeYouTubeAuthError(reason: YouTubeAuthErrorReason): string {
+  return toYouTubeAuthAppError(reason).message;
 }

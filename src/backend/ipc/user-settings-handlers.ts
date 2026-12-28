@@ -1,9 +1,11 @@
 import { BrowserWindow, type IpcMainInvokeEvent, ipcMain } from "electron";
+import type { ErrorInfo } from "../../shared/types/backend-message";
 import {
   type Hotkeys,
   type PartialUserSettings,
   PartialUserSettingsSchema,
 } from "../../shared/types/user-settings";
+import { AppError, toErrorInfo } from "../../shared/utils/app-error";
 import { LanguageManager } from "../services/i18n/language-manager";
 import { HotkeyManager } from "../services/settings/hotkey-manager";
 import { applyOpenAtLoginSetting } from "../services/settings/login-item";
@@ -66,7 +68,7 @@ export class UserSettingsIPCHandlers {
 
   private async handleHotkeysUpdate(
     hotkeys: PartialUserSettings["hotkeys"],
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean } & Partial<ErrorInfo>> {
     if (!hotkeys) {
       return { success: true };
     }
@@ -80,6 +82,10 @@ export class UserSettingsIPCHandlers {
       this.hotkeyManager.registerHotkeys(currentSettings.hotkeys);
 
       const failedHotkey = result.failedActions[0];
+      if (failedHotkey.inUse) {
+        const error = new AppError("shortcut.inUse", { shortcut: failedHotkey.keybind });
+        return { success: false, ...toErrorInfo(error) };
+      }
       return {
         success: false,
         error: `Failed to register "${failedHotkey.keybind}": ${failedHotkey.reason}`,

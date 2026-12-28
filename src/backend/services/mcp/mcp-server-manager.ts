@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ToolSet } from "ai";
 import { PRESET_MCP_SERVERS } from "../../../shared/mcp/preset-servers";
+import type { MessageCodeFields } from "../../../shared/types/backend-message";
+import {
+  AppError,
+  formatBackendMessage,
+  messageCode,
+  toErrorInfo,
+} from "../../../shared/utils/app-error";
 import type { HealthStatusInfo } from "../../types/index.js";
 import { McpOAuthTokenStorage } from "../storage/mcp-oauth-token-storage";
 import { McpStorage } from "../storage/mcp-storage";
@@ -24,6 +31,17 @@ function hasDuplicateServerName(
   return configs.some(
     (config) => config.id !== excludedId && config.name.trim().toLowerCase() === normalizedName,
   );
+}
+
+function describeHealthy(
+  toolCount: number,
+): Pick<HealthStatusInfo, "successMessage"> & MessageCodeFields {
+  return toolCount > 0
+    ? {
+        successMessage: formatBackendMessage("health.tools", { count: toolCount }),
+        ...messageCode("health.tools", { count: toolCount }),
+      }
+    : { successMessage: formatBackendMessage("health.ok"), ...messageCode("health.ok") };
 }
 
 export class MCPServerManager {
@@ -122,8 +140,9 @@ export class MCPServerManager {
         : await this.getAllMcpServerClientsAsync();
 
     if (!clients.length) {
-      const serverInfo = this.getServerInfo(serverIds);
-      throw new Error(`[MCPServerManager]: No MCP clients available.${serverInfo}`);
+      throw serverIds?.length
+        ? new AppError("mcp.noSelectedServers", { servers: serverIds.join(", ") })
+        : new AppError("mcp.noServers");
     }
 
     const results = await Promise.allSettled(
@@ -137,18 +156,16 @@ export class MCPServerManager {
     const combined = Object.assign({}, ...toolMaps) as ToolSet;
 
     if (Object.keys(combined).length === 0) {
-      const serverInfo = this.getServerInfo(serverIds);
-      throw new Error(
-        `[MCPServerManager]: No tools available. Servers: ${clients.length}, successful: ${fulfilledResults.length}, failed: ${rejectedCount}.${serverInfo}`,
-      );
+      const counts = {
+        total: clients.length,
+        succeeded: fulfilledResults.length,
+        failed: rejectedCount,
+      };
+      throw serverIds?.length
+        ? new AppError("mcp.noSelectedTools", { ...counts, servers: serverIds.join(", ") })
+        : new AppError("mcp.noTools", counts);
     }
     return combined;
-  }
-
-  private getServerInfo(serverIds?: string[]): string {
-    return serverIds && serverIds.length > 0
-      ? ` Selected: ${serverIds.join(", ")}.`
-      : " Using all enabled servers.";
   }
 
   // Get or Create MCP client for a given server name
@@ -301,7 +318,7 @@ export class MCPServerManager {
     const storedConfigs = await MCPServerManager.getStoredServerConfigsAsync();
     const allConfigs = MCPServerManager.mergeWithInternalServers(storedConfigs);
     if (hasDuplicateServerName(allConfigs, server.name, server.id)) {
-      throw new Error(`Server with name '${server.name}' already exists`);
+      throw new AppError("mcp.duplicateName", { name: server.name });
     }
     if (storedConfigs.some((s) => s.id === server.id)) {
       throw new Error(`Server with id '${server.id}' already exists`);
@@ -345,7 +362,7 @@ export class MCPServerManager {
     MCPServerManager.validateServerConfig(merged);
     const allConfigs = MCPServerManager.mergeWithInternalServers(storedConfigs);
     if (hasDuplicateServerName(allConfigs, merged.name, existing.id)) {
-      throw new Error(`Server with name '${merged.name}' already exists`);
+      throw new AppError("mcp.duplicateName", { name: merged.name });
     }
 
     // If the name changed OR the config has changed (URL/headers/etc), recreate client
@@ -445,10 +462,7 @@ export class MCPServerManager {
       return {
         isHealthy: healthResult.healthy,
         isChecking: false,
-        successMessage:
-          healthResult.toolCount > 0
-            ? `Healthy - ${healthResult.toolCount} tools available`
-            : "Healthy",
+        ...describeHealthy(healthResult.toolCount),
       };
     }
 
@@ -467,7 +481,7 @@ export class MCPServerManager {
     } catch (err) {
       return {
         isHealthy: false,
-        error: err instanceof Error ? err.message : String(err),
+        ...toErrorInfo(err),
         isChecking: false,
         authFailed: MCPServerClient.isAuthError(err),
       };
@@ -494,11 +508,7 @@ export class MCPServerManager {
       isChecking: false,
       authFailed: probe.authFailed,
       error: probe.healthy ? undefined : probe.error,
-      successMessage: probe.healthy
-        ? probe.toolCount > 0
-          ? `Healthy - ${probe.toolCount} tools available`
-          : "Healthy"
-        : undefined,
+      ...(probe.healthy ? describeHealthy(probe.toolCount) : {}),
     };
   }
 
@@ -531,35 +541,33 @@ export class MCPServerManager {
     }
 
     if (!config.name?.trim()) {
-      throw new Error("Server name cannot be empty");
+      throw new AppError("mcp.nameRequired");
     }
 
     if (config.transport !== "inMemory" && MCPServerManager.isBuiltinName(config.name.trim())) {
-      throw new Error(`Server name '${config.name}' is reserved for built-in servers`);
+      throw new AppError("mcp.nameReserved", { name: config.name });
     }
 
     if (!/^[a-zA-Z0-9 _-]+$/.test(config.name.trim())) {
-      throw new Error(
-        `Server name '${config.name}' contains invalid characters. Only letters, numbers, spaces, underscores, and hyphens are allowed.`,
-      );
+      throw new AppError("mcp.nameInvalid", { name: config.name });
     }
 
     if (config.transport === "streamableHttp") {
       if (!config.url?.trim()) {
-        throw new Error("HTTP transport servers require a URL");
+        throw new AppError("mcp.urlRequired");
       }
 
       try {
         new URL(config.url);
       } catch (_error) {
-        throw new Error(`Invalid URL '${config.url}' for server '${config.name}'`);
+        throw new AppError("mcp.urlInvalid", { url: config.url, name: config.name });
       }
       return;
     }
 
     if (config.transport === "stdio") {
       if (!config.command?.trim()) {
-        throw new Error("Stdio transport servers require a command");
+        throw new AppError("mcp.commandRequired");
       }
 
       if (config.args && !config.args.every((value) => typeof value === "string")) {

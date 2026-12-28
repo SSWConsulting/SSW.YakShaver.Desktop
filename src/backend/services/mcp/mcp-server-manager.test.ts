@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GITHUB_PRESET_CONFIG, PRESET_SERVER_IDS } from "../../../shared/mcp/preset-servers";
+import { AppError } from "../../../shared/utils/app-error";
 import type { MCPServerConfig } from "./types";
 
 const storageState = vi.hoisted(() => ({ configs: [] as MCPServerConfig[] }));
@@ -384,5 +385,52 @@ describe("MCPServerManager.checkServerHealthAsync auth classification", () => {
     expect(result.authFailed).toBe(true);
     expect(typeof result.error).toBe("string");
     expect(result.error).not.toHaveLength(0);
+  });
+});
+
+describe("MCPServerManager message codes", () => {
+  beforeEach(() => {
+    storageState.configs = [];
+    mocks.createClientAsync.mockReset();
+  });
+
+  it("codes the configuration errors a user can fix", async () => {
+    const manager = await MCPServerManager.getInstanceAsync();
+
+    await expect(manager.addServerAsync(createServer("GitHub"))).rejects.toMatchObject({
+      code: "mcp.duplicateName",
+      params: { name: "GitHub" },
+    });
+    await expect(
+      manager.addServerAsync({ ...createServer("custom"), command: " " } as MCPServerConfig),
+    ).rejects.toMatchObject({ code: "mcp.commandRequired" });
+  });
+
+  it("keeps the code of a connection error in the health result", async () => {
+    const server = { ...createServer("coded"), id: "coded-1" };
+    storageState.configs = [server];
+    mocks.createClientAsync.mockRejectedValue(new AppError("mcp.oauthSessionExpired"));
+    const manager = await MCPServerManager.getInstanceAsync();
+
+    await expect(manager.checkServerHealthAsync("coded-1")).resolves.toMatchObject({
+      isHealthy: false,
+      errorCode: "mcp.oauthSessionExpired",
+    });
+  });
+
+  it("codes the healthy message", async () => {
+    storageState.configs = [{ ...createServer("healthy"), id: "healthy-1" }];
+    mocks.createClientAsync.mockResolvedValue({
+      probeHealthAsync: vi
+        .fn()
+        .mockResolvedValue({ healthy: true, toolCount: 3, authFailed: false }),
+    });
+    const manager = await MCPServerManager.getInstanceAsync();
+
+    await expect(manager.checkServerHealthAsync("healthy-1")).resolves.toMatchObject({
+      successMessage: "Healthy - 3 tools available",
+      messageCode: "health.tools",
+      messageParams: { count: 3 },
+    });
   });
 });

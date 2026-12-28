@@ -1,3 +1,5 @@
+import type { ErrorCodeFields, MessageCodeFields } from "@shared/types/backend-message";
+
 export interface UserInfo {
   id: string;
   name: string;
@@ -6,7 +8,7 @@ export interface UserInfo {
   channelName?: string;
 }
 
-export interface AuthResult {
+export interface AuthResult extends ErrorCodeFields {
   success: boolean;
   userInfo?: UserInfo;
   error?: string;
@@ -19,7 +21,7 @@ export enum AuthStatus {
   ERROR = "error",
 }
 
-export interface AuthState {
+export interface AuthState extends ErrorCodeFields {
   status: AuthStatus;
   userInfo?: UserInfo;
   error?: string;
@@ -32,7 +34,7 @@ export interface YouTubeConfig {
 
 export type VideoUploadOrigin = "upload" | "external";
 
-export interface VideoUploadResult {
+export interface VideoUploadResult extends ErrorCodeFields {
   success: boolean;
   data?: {
     videoId: string;
@@ -58,13 +60,13 @@ export interface ConvertVideoToMp3Result {
   error?: string;
 }
 
-export interface ScreenRecordingStartResult {
+export interface ScreenRecordingStartResult extends ErrorCodeFields {
   success: boolean;
   sourceId?: string;
   error?: string;
 }
 
-export interface ScreenRecordingStopResult {
+export interface ScreenRecordingStopResult extends ErrorCodeFields {
   success: boolean;
   filePath?: string;
   fileName?: string;
@@ -152,7 +154,7 @@ export enum MCPStepType {
   TOOL_DENIED = "tool_denied",
 }
 
-export interface MCPStep {
+export interface MCPStep extends MessageCodeFields {
   type: MCPStepType;
   message?: string;
   reasoning?: string;

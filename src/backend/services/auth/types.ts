@@ -1,3 +1,5 @@
+import type { ErrorCodeFields } from "../../../shared/types/backend-message";
+
 export interface TokenData {
   accessToken: string;
   refreshToken: string;
@@ -14,7 +16,7 @@ export interface UserInfo {
   channelName?: string;
 }
 
-export interface AuthResult {
+export interface AuthResult extends ErrorCodeFields {
   success: boolean;
   userInfo?: UserInfo;
   error?: string;
@@ -27,7 +29,7 @@ export enum AuthStatus {
   ERROR = "error",
 }
 
-export interface AuthState {
+export interface AuthState extends ErrorCodeFields {
   status: AuthStatus;
   userInfo?: UserInfo;
   error?: string;
@@ -35,7 +37,7 @@ export interface AuthState {
 
 export type VideoUploadOrigin = "upload" | "external";
 
-export interface VideoUploadResult {
+export interface VideoUploadResult extends ErrorCodeFields {
   success: boolean;
   data?: {
     videoId: string;

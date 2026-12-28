@@ -8,6 +8,7 @@ import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 
 interface LanguageSettingProps {
@@ -68,7 +69,7 @@ export function LanguageSetting({ isActive }: LanguageSettingProps) {
       try {
         const result = await ipcClient.userSettings.update({ language: preference });
         if (!result.success) {
-          throw new Error(result.error);
+          throw resultError(result, "");
         }
 
         setCurrentPreference(preference);

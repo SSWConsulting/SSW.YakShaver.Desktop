@@ -8,6 +8,7 @@ import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 
 interface ToolApprovalSettingProps {
@@ -65,7 +66,7 @@ export function ToolApprovalSetting({ isActive }: ToolApprovalSettingProps) {
       try {
         const result = await ipcClient.userSettings.update({ toolApprovalMode: mode });
         if (!result.success) {
-          throw new Error(result.error ?? i18n.t("settings:toolApproval.updateFailedNoReason"));
+          throw resultError(result, i18n.t("settings:toolApproval.updateFailedNoReason"));
         }
 
         setCurrentMode(mode);

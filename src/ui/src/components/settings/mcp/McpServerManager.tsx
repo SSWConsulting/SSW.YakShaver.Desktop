@@ -6,6 +6,7 @@ import { reauthorizeAndRefresh } from "@/hooks/useMcpCardActions";
 import { i18n } from "@/i18n";
 import type { HealthStatusInfo } from "@/types";
 import { formatErrorMessage } from "@/utils";
+import { translateError } from "@/utils/backend-message";
 import { ipcClient } from "../../../services/ipc-client";
 import {
   AlertDialog,
@@ -108,7 +109,7 @@ export function McpSettingsPanel({
           });
         } else if (!result.authFailed) {
           toast.error(i18n.t("settings:mcp.serverConnectFailed", { name: server.name }), {
-            description: result.error,
+            description: translateError(result),
           });
         }
       }

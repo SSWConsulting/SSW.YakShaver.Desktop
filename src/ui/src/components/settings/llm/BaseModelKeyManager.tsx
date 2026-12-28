@@ -69,9 +69,8 @@ export function BaseModelKeyManager({
 
   const checkHealth = useCallback(async () => {
     setHealthStatus((prev) => ({
+      ...prev,
       isHealthy: prev?.isHealthy ?? false,
-      error: prev?.error,
-      successMessage: prev?.successMessage,
       isChecking: true,
     }));
     if (modelType !== "languageModel") {

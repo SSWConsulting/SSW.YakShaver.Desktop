@@ -9,6 +9,7 @@ import {
   CLI_BRIDGE_TOKEN_ENV,
 } from "../../../shared/cli-bridge/protocol";
 import type { ToolApprovalMode } from "../../../shared/types/user-settings";
+import { AppError, formatBackendMessage, messageCode } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import type { VideoUploadResult } from "../auth/types";
@@ -169,15 +170,9 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     // Distinguish "couldn't launch the process at all" (PATH miss / unlaunchable shim) from
     // "launched but exited non-zero" so the message points at the real cause.
     if (spawnError) {
-      throw new Error(
-        `Claude Code CLI could not be launched (${spawnError.message}). Make sure the \`claude\` ` +
-          "CLI is installed and on PATH, or switch Orchestrator to OpenAI in Settings.",
-      );
+      throw new AppError("claude.launchFailed", { detail: spawnError.message });
     }
-    throw new Error(
-      "Claude Code CLI was found but `claude --version` exited with an error. Reinstall the " +
-        "CLI, or switch Orchestrator to OpenAI in Settings.",
-    );
+    throw new AppError("claude.versionCheckFailed");
   }
 
   public async manualLoopAsync(
@@ -446,7 +441,8 @@ ${videoEmbeddingRules}`;
     // streams anything (and even when its narration ends up terse).
     options.onStep?.({
       type: "start",
-      message: "Orchestrating with Claude Code…",
+      message: formatBackendMessage("step.claudeStarted"),
+      ...messageCode("step.claudeStarted"),
     });
 
     // The orchestrator role is delivered via `--system-prompt` (in argv), so only the transcript
@@ -490,13 +486,7 @@ ${videoEmbeddingRules}`;
         settled = true;
         cleanup();
         killChild();
-        reject(
-          new Error(
-            `Claude Code run timed out after ${Math.round(timeoutMs / 1000)}s with no result. ` +
-              "The Claude CLI or an MCP tool may be stalled — try again, or switch Orchestrator " +
-              "to OpenAI in Settings.",
-          ),
-        );
+        reject(new AppError("claude.timedOut", { seconds: Math.round(timeoutMs / 1000) }));
       }, timeoutMs);
 
       // Cancellation: when the caller's signal fires, kill the child and reject so an in-flight
@@ -547,7 +537,7 @@ ${videoEmbeddingRules}`;
         settled = true;
         cleanup();
         killChild();
-        reject(new Error(`Failed to start Claude Code: ${error.message}`));
+        reject(new AppError("claude.startFailed", { detail: error.message }));
       });
 
       child.on("close", (code: number | null) => {
@@ -559,14 +549,13 @@ ${videoEmbeddingRules}`;
 
         if (code !== 0 && terminationReason === "unknown") {
           // A non-zero exit with no result event is most commonly an auth failure (the headless
-          // `claude -p` can't prompt for login, so it exits with an auth error on stderr). Append
-          // actionable guidance so the user isn't left with a bare exit code.
-          const guidance =
-            " Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings.";
+          // `claude -p` can't prompt for login, so it exits with an auth error on stderr). Both
+          // messages say how to sign in, so the user isn't left with a bare exit code.
+          const exitCode = code ?? "unknown";
           reject(
-            new Error(
-              `Claude Code process exited with code ${code ?? "unknown"}.${stderr ? ` Error: ${stderr}` : ""}${guidance}`,
-            ),
+            stderr
+              ? new AppError("claude.exitedWithOutput", { exitCode, detail: stderr })
+              : new AppError("claude.exited", { exitCode }),
           );
           return;
         }

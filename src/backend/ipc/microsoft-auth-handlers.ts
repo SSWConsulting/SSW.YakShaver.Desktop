@@ -1,4 +1,5 @@
 import { ipcMain } from "electron";
+import { AppError, toErrorInfo } from "../../shared/utils/app-error";
 import type { MicrosoftAuthService } from "../services/auth/microsoft-auth";
 import { formatAndReportError } from "../utils/error-utils";
 import { IPC_CHANNELS } from "./channels";
@@ -19,7 +20,7 @@ export class MicrosoftAuthIPCHandlers {
           if (result) {
             return { success: true };
           } else {
-            return { success: false, error: "Authentication failed" };
+            return { success: false, ...toErrorInfo(new AppError("auth.failed")) };
           }
         } catch (error) {
           return { success: false, error: formatAndReportError(error, "microsoft_auth") };

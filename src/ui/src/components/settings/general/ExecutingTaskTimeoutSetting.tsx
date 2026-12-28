@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 
 interface ExecutingTaskTimeoutSettingProps {
@@ -72,7 +73,7 @@ export function ExecutingTaskTimeoutSetting({ isActive }: ExecutingTaskTimeoutSe
         executingTaskTimeoutMs: clampedMinutes * 60_000,
       });
       if (!result.success) {
-        throw new Error(result.error ?? i18n.t("settings:taskTimeout.updateFailedNoReason"));
+        throw resultError(result, i18n.t("settings:taskTimeout.updateFailedNoReason"));
       }
     } catch (error) {
       console.error("Failed to update Executing Task timeout setting", error);

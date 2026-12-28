@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 
 const FUNCTION_KEY_REGEX = /^F([1-9]|1[0-9]|2[0-4])$/;
@@ -75,7 +76,7 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
         },
       });
       if (!result.success) {
-        throw new Error(result.error ?? i18n.t("settings:shortcut.registerFailed"));
+        throw resultError(result, i18n.t("settings:shortcut.registerFailed"));
       }
 
       setStartRecording(shortcutInput);
@@ -97,8 +98,9 @@ export function KeyMappingSetting({ isActive }: KeyMappingSettingProps) {
         },
       });
       if (!result.success) {
-        throw new Error(
-          result.error ?? i18n.t("settings:shortcut.resetInUse", { shortcut: defaultShortcut }),
+        throw resultError(
+          result,
+          i18n.t("settings:shortcut.resetInUse", { shortcut: defaultShortcut }),
         );
       }
 

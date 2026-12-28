@@ -171,3 +171,25 @@ describe("YouTubeClient.authenticate (#596 telemetry context + honest copy wirin
     });
   });
 });
+
+describe("YouTubeClient error codes", () => {
+  it("codes a sign-in that timed out", async () => {
+    mocks.authorizeYouTubeWithBackend.mockRejectedValue(new YouTubeAuthError("timeout", "t/o"));
+
+    await expect(YouTubeClient.getInstance().authenticate()).resolves.toEqual({
+      success: false,
+      error: describeYouTubeAuthError("timeout"),
+      errorCode: "youtube.authTimedOut",
+    });
+  });
+
+  it("codes an upload while signed out", async () => {
+    mocks.getYouTubeTokens.mockResolvedValue(null);
+
+    await expect(YouTubeClient.getInstance().uploadVideo("video.mp4")).resolves.toEqual({
+      success: false,
+      error: "Not authenticated",
+      errorCode: "youtube.notSignedIn",
+    });
+  });
+});

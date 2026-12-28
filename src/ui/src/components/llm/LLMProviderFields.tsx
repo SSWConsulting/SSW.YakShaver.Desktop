@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { HealthStatusInfo } from "@/types";
+import { translateError, translateMessage } from "@/utils/backend-message";
 
 export type ProviderOption = {
   value: string;
@@ -110,8 +111,12 @@ export function LLMProviderFields<TFieldValues extends FieldValues>({
                   <HealthStatus
                     isChecking={healthStatus.isChecking ?? false}
                     isHealthy={healthStatus.isHealthy ?? false}
-                    successMessage={healthStatus.successMessage}
-                    error={healthStatus.error}
+                    successMessage={translateMessage(
+                      healthStatus.successMessage,
+                      healthStatus.messageCode,
+                      healthStatus.messageParams,
+                    )}
+                    error={translateError(healthStatus)}
                     isDisabled={false}
                   />
                 </div>

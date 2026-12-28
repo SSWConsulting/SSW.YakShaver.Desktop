@@ -179,6 +179,27 @@ describe("UserSettingsIPCHandlers", () => {
       expect(mockTrayManager.setRecordHotkey).toHaveBeenCalledWith("Ctrl+New");
     });
 
+    it("codes a shortcut that another application uses", async () => {
+      (mockHotkeyManager.registerHotkeys as Mock).mockReturnValue({
+        success: false,
+        failedActions: [
+          {
+            keybind: "Ctrl+R",
+            reason: 'Hotkey "Ctrl+R" is already in use by another application',
+            inUse: true,
+          },
+        ],
+      });
+
+      expect(await updateHandler({}, { hotkeys: { startRecording: "Ctrl+R" } })).toEqual({
+        success: false,
+        error:
+          'Failed to register "Ctrl+R": Hotkey "Ctrl+R" is already in use by another application',
+        errorCode: "shortcut.inUse",
+        errorParams: { shortcut: "Ctrl+R" },
+      });
+    });
+
     it("should handle hotkey update failure", async () => {
       const patch = { hotkeys: { startRecording: "Invalid" } };
       (mockHotkeyManager.registerHotkeys as Mock).mockReturnValue({

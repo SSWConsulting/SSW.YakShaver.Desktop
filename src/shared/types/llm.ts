@@ -1,3 +1,4 @@
+import type { MessageCodeFields } from "./backend-message";
 export type ProviderName = "openai" | "azure" | "deepseek";
 
 interface LLMConfigBase {
@@ -42,7 +43,7 @@ export const DEFAULT_ORCHESTRATION_BACKEND: OrchestrationBackend = "openai";
  */
 export type OrchestratorReadinessState = "ready" | "not-installed" | "not-authenticated";
 
-export interface OrchestratorReadiness {
+export interface OrchestratorReadiness extends MessageCodeFields {
   installed: boolean;
   authenticated: boolean;
   ready: boolean;

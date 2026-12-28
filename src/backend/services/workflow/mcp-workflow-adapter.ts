@@ -4,6 +4,7 @@ import type {
   ExecutingTaskPayload,
   OrchestratorBackend,
 } from "../../../shared/types/workflow-payloads";
+import { toErrorInfo } from "../../../shared/utils/app-error";
 import type { WorkflowStateManager } from "./workflow-state-manager";
 
 export class McpWorkflowAdapter {
@@ -98,21 +99,21 @@ export class McpWorkflowAdapter {
   public fail(
     finalResult: unknown,
     finalOutput: string | undefined,
-    errorMessage: string,
+    error: string | Error,
     { cancelled = false }: { cancelled?: boolean } = {},
   ) {
     if (this.discarded) return;
     // Snapshot the streamed steps + orchestrator badge BEFORE failStage() clobbers the payload:
     // failStage records the error + telemetry but REPLACES the stage payload with just { error }.
     const existing = this.getPayload();
-    this.workflowManager.failStage(WorkflowProgressStage.EXECUTING_TASK, errorMessage, {
+    this.workflowManager.failStage(WorkflowProgressStage.EXECUTING_TASK, error, {
       cancelled,
     });
     // Re-attach the snapshotted result afterwards (keeping the failed status and the error) so the
     // user can still see the streamed steps, the orchestrator badge, and what the model produced.
     const payload = {
       ...existing,
-      error: errorMessage,
+      ...toErrorInfo(error),
       ...(cancelled ? { cancelled: true } : {}),
       mcpResult: typeof finalResult === "string" ? finalResult : JSON.stringify(finalResult),
       finalOutput,

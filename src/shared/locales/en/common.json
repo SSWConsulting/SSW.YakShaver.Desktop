@@ -25,5 +25,6 @@
   "unsavedMessage": "You have unsaved changes. Are you sure you want to discard them?",
   "keepEditing": "Keep Editing",
   "discardChanges": "Discard Changes",
-  "loading": "Loading..."
+  "loading": "Loading...",
+  "unexpectedError": "{{detail}}"
 }

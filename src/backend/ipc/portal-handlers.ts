@@ -1,5 +1,6 @@
 import type { GetMyProjectsResponse } from "@shared/types/portal";
 import { ipcMain } from "electron";
+import { AppError, toErrorInfo } from "../../shared/utils/app-error";
 import { config } from "../config/env";
 import type { IdentityServerAuthService } from "../services/auth/identity-server-auth";
 import { fetchProjectSummaries, mapProjectsResponse } from "../services/portal/portal-projects";
@@ -51,7 +52,7 @@ export function registerPortalHandlers(identityServerAuthService: IdentityServer
     try {
       const accessToken = await identityServerAuthService.getAccessToken();
       if (!accessToken) {
-        return { success: false, error: "Failed to obtain access token" };
+        return { success: false, ...toErrorInfo(new AppError("auth.noAccessToken")) };
       }
 
       const apiUrl = config.portalApiUrl();

@@ -1,9 +1,8 @@
-import { SCREEN_RECORDING_ERRORS } from "@shared/constants/error-messages";
+import { AppError } from "@shared/utils/app-error";
 import { Camera } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { formatErrorMessage } from "@/utils";
 import { CAMERA_ONLY_SOURCE_ID } from "../../constants/recording";
 import { useMicrophoneLevel } from "../../hooks/useMicrophoneLevel";
 import { ipcClient } from "../../services/ipc-client";
@@ -57,8 +56,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
       const list = await ipcClient.screenRecording.listSources();
       setSources(list);
     } catch (e: unknown) {
-      const message = formatErrorMessage(e);
-      if (message.includes(SCREEN_RECORDING_ERRORS.MACOS_PERMISSION_DENIED)) {
+      if (e instanceof AppError && e.code === "recording.permissionDenied") {
         setShowPermissionDialog(true);
       } else {
         toast.error("Failed to fetch screen sources, please try again.");

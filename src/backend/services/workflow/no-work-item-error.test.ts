@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MCPTerminationReason } from "../mcp/mcp-orchestrator";
-import { formatNoWorkItemError } from "./no-work-item-error";
+import { createNoWorkItemError, formatNoWorkItemError } from "./no-work-item-error";
 
 describe("formatNoWorkItemError — #833 failure copy per termination reason", () => {
   const cases: Array<[MCPTerminationReason, RegExp]> = [
@@ -30,5 +30,20 @@ describe("formatNoWorkItemError — #833 failure copy per termination reason", (
     expect(msg).toMatch(/check your backlog/i);
     expect(msg).toMatch(/language model/i);
     expect(msg).not.toMatch(/signed out/i);
+  });
+});
+
+describe("createNoWorkItemError", () => {
+  it.each([
+    ["timeout", {}, "workflow.taskTimedOut"],
+    ["max-iterations", {}, "workflow.outOfRoom"],
+    ["cancelled", {}, "workflow.stoppedByUser"],
+    ["content-filter", {}, "workflow.contentFiltered"],
+    ["stop", {}, "workflow.noWorkItem"],
+    ["stop", { verificationUnavailable: true }, "workflow.unverified"],
+  ] as const)("codes %s %o as %s", (reason, options, code) => {
+    const error = createNoWorkItemError(reason, options);
+    expect(error.code).toBe(code);
+    expect(error.message).toBe(formatNoWorkItemError(reason, options));
   });
 });

@@ -11,6 +11,7 @@ import {
   isWorkflowFailed,
   parseWorkflowProgressNeoPayload,
 } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { WORKFLOW_CLEAR_EVENT_CHANNEL } from "../../types/index";
 import { LoadingState } from "../common/LoadingState";
 import { Button } from "../ui/button";
@@ -125,7 +126,7 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
       try {
         const result = await ipcClient.workflow.retryFromStage(stoppedStage, shaveId);
         if (!result?.success) {
-          throw new Error(result?.error || i18n.t("workflow:retryFailed"));
+          throw resultError(result, i18n.t("workflow:retryFailed"));
         }
       } catch (error) {
         toast.error(i18n.t("workflow:retryFailed"), { description: formatErrorMessage(error) });

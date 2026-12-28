@@ -25,5 +25,6 @@
   "unsavedMessage": "有更改尚未保存，确定要放弃吗？",
   "keepEditing": "继续编辑",
   "discardChanges": "放弃更改",
-  "loading": "正在加载……"
+  "loading": "正在加载……",
+  "unexpectedError": "操作失败：{{detail}}"
 }

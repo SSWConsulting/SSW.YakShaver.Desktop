@@ -1,3 +1,5 @@
+import type { ErrorCodeFields } from "./backend-message";
+
 export enum ProgressStage {
   UPLOADING_VIDEO = "uploading_video",
   DOWNLOADING_VIDEO = "downloading_video",
@@ -18,7 +20,7 @@ export type WorkflowStatus = "not_started" | "in_progress" | "completed" | "fail
  * A stage the user stopped themselves is still "failed" (incomplete and retryable), so
  * `cancelled` is what tells the UI to present it as a deliberate stop rather than a fault.
  */
-export interface FailedStagePayload {
+export interface FailedStagePayload extends ErrorCodeFields {
   error?: string;
   cancelled?: boolean;
 }

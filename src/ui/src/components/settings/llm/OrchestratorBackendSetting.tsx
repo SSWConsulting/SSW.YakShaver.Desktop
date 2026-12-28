@@ -15,6 +15,7 @@ import {
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { translateMessage } from "@/utils/backend-message";
 import { LLM_CONFIG_CHANGED_EVENT } from "../../../types";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsWarningBanner } from "../SettingsWarningBanner";
@@ -207,7 +208,7 @@ export function OrchestratorBackendSetting({ isActive }: OrchestratorBackendSett
             </Button>
           }
         >
-          {readiness.message}
+          {translateMessage(readiness.message, readiness.messageCode, readiness.messageParams)}
         </SettingsWarningBanner>
       )}
     </SettingsSection>

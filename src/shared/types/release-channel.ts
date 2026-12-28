@@ -1,3 +1,5 @@
+import type { ErrorInfo, MessageCodeFields } from "./backend-message";
+
 export interface ProcessedRelease {
   prNumber: string;
   tag: string;
@@ -10,15 +12,14 @@ interface ReleaseListSuccess {
   releases: ProcessedRelease[];
 }
 
-interface ReleaseListWarning {
+interface ReleaseListWarning extends MessageCodeFields {
   status: "warning";
   releases: ProcessedRelease[];
   warning: string;
 }
 
-interface ReleaseListError {
+interface ReleaseListError extends ErrorInfo {
   status: "error";
-  error: string;
 }
 
 export type ReleaseListResult = ReleaseListSuccess | ReleaseListWarning | ReleaseListError;
@@ -36,17 +37,16 @@ interface ReleaseUpToDate {
   currentVersion: string;
 }
 
-interface ReleaseUpdateWarning {
+interface ReleaseUpdateWarning extends MessageCodeFields {
   status: "warning";
   available: false;
   warning: string;
   currentVersion: string;
 }
 
-interface ReleaseUpdateError {
+interface ReleaseUpdateError extends ErrorInfo {
   status: "error";
   available: false;
-  error: string;
   currentVersion: string;
 }
 

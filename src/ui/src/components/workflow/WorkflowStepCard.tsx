@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { formatErrorMessage, isErrorStep } from "@/utils";
+import { describeError, resultError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
 import type { MCPStep } from "../../types";
 import { LoadingState } from "../common/LoadingState";
@@ -142,9 +143,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function extractErrorMessage(payload: unknown): string | null {
   if (!payload) return null;
-  if (typeof payload === "string") return payload;
+  if (typeof payload === "string") return describeError(payload);
   if (isRecord(payload)) {
-    if (typeof payload.error === "string") return payload.error;
+    if (typeof payload.error === "string") return describeError(payload);
     if (typeof payload.message === "string") return payload.message;
     if (payload.error) return JSON.stringify(payload.error, null, 2);
   }
@@ -251,7 +252,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
         isExecutingTaskStage ? customPrompt.trim() || undefined : undefined,
       );
       if (!result?.success) {
-        throw new Error(result?.error || i18n.t("workflow:retryFailed"));
+        throw resultError(result, i18n.t("workflow:retryFailed"));
       }
       setShowPromptInput(false);
       setCustomPrompt("");

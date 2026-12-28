@@ -12,6 +12,7 @@ import {
   parseWorkflowStepPayload,
   requiredPostCreationStageFailure,
 } from "@/utils";
+import { describeError, resultError } from "@/utils/backend-message";
 import { useClipboard } from "../../hooks/useClipboard";
 import { ipcClient } from "../../services/ipc-client";
 import { type MCPStep, MCPStepType, ShaveStatus, type VideoUploadResult } from "../../types";
@@ -652,7 +653,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
 
       const portalResult = await ipcClient.portal.cancelWorkItem(portalWorkItemId);
       if (!portalResult.success) {
-        throw new Error(portalResult.error ?? i18n.t("workflow:result.portalCancelFailedReason"));
+        throw resultError(portalResult, i18n.t("workflow:result.portalCancelFailedReason"));
       }
     } catch (error) {
       toast.error(i18n.t("workflow:result.portalCancelFailed"), {
@@ -820,14 +821,14 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       const result = await ipcClient.pipelines.rerunTask(mergedOutput, uploadResult, shaveId);
 
       if (!result?.success) {
-        throw new Error(result?.error ?? i18n.t("workflow:reprocess.failed"));
+        throw resultError(result, i18n.t("workflow:reprocess.failed"));
       }
 
       setIntermediateOutput(mergedOutput);
       setReprocessDialogOpen(false);
       toast.success(i18n.t("workflow:reprocess.sent"));
     } catch (error) {
-      setReprocessError(formatErrorMessage(error));
+      setReprocessError(describeError(error));
     } finally {
       setReprocessLoading(false);
     }
@@ -852,7 +853,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       toast.success(i18n.t("workflow:reprocess.undoSent"));
     } catch (error) {
       emitUndoEvent("error");
-      setReprocessError(formatErrorMessage(error));
+      setReprocessError(describeError(error));
     } finally {
       setReprocessLoading(false);
     }
@@ -877,7 +878,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       toast.success(i18n.t("workflow:undo.running"));
     } catch (error) {
       emitUndoEvent("error");
-      setUndoError(formatErrorMessage(error));
+      setUndoError(describeError(error));
     } finally {
       setUndoLoading(false);
     }

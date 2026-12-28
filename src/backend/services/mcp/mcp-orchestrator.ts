@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ModelMessage, ToolExecutionOptions, ToolModelMessage, UserModelMessage } from "ai";
 import type { ZodType } from "zod";
+import { formatBackendMessage, messageCode } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import { formatAndReportError } from "../../utils/error-utils";
@@ -307,9 +308,16 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
             );
 
             if (decision.kind === "deny_stop") {
-              const denialMessage = decision.feedback?.trim()?.length
-                ? `User cancelled tool: ${decision.feedback.trim()}`
-                : "Tool execution cancelled by user";
+              const feedback = decision.feedback?.trim();
+              const denialMessage = feedback
+                ? {
+                    message: formatBackendMessage("step.toolCancelledWithFeedback", { feedback }),
+                    ...messageCode("step.toolCancelledWithFeedback", { feedback }),
+                  }
+                : {
+                    message: formatBackendMessage("step.toolCancelled"),
+                    ...messageCode("step.toolCancelled"),
+                  };
 
               // Track tool denial
               telemetryService.trackEvent({
@@ -327,7 +335,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                message: denialMessage,
+                ...denialMessage,
               });
               options.onStep?.({
                 type: "final_result",
@@ -353,25 +361,30 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 },
               });
 
-              let retryFeedback: { message: string; userVisibleMessage: string } | null = null;
+              let retryFeedback: { message: string } | null = null;
               const formattedFeedback = decision.feedback.trim();
               const userVisibleMessage = formattedFeedback
-                ? `User feedback: ${formattedFeedback}`
-                : "User requested tool changes";
+                ? {
+                    message: formatBackendMessage("step.feedback", { feedback: formattedFeedback }),
+                    ...messageCode("step.feedback", { feedback: formattedFeedback }),
+                  }
+                : {
+                    message: formatBackendMessage("step.changesRequested"),
+                    ...messageCode("step.changesRequested"),
+                  };
               retryFeedback = {
                 message: this.formatToolCorrectionMessage(
                   toolCall.toolName,
                   toolCall.input,
                   formattedFeedback,
                 ),
-                userVisibleMessage,
               };
               options.onStep?.({
                 type: "tool_denied",
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                message: userVisibleMessage,
+                ...userVisibleMessage,
               });
 
               // construct tool result message and append to messages history

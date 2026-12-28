@@ -274,3 +274,72 @@ describe("dialogs in Chinese", () => {
     expect(screen.getByLabelText("异常：401")).toBeInTheDocument();
   });
 });
+
+describe("backend messages", () => {
+  const stoppedByUser = {
+    error: "You stopped this run before a work item was created.",
+    errorCode: "workflow.stoppedByUser",
+  };
+
+  async function expandFailedStage(payload: unknown) {
+    render(
+      <WorkflowProgressPanel
+        mode="hydrated"
+        hydratedState={buildState({ [ProgressStage.TRANSCRIBING]: { status: "failed", payload } })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^转录/ }));
+  }
+
+  it("translates a stage failure, and follows a language change", async () => {
+    await expandFailedStage(stoppedByUser);
+    expect(screen.getByText("你在工作项创建之前停止了本次运行。")).toBeInTheDocument();
+
+    await act(() => i18n.changeLanguage("en"));
+    expect(screen.getByText(stoppedByUser.error)).toBeInTheDocument();
+  });
+
+  it("adds a Chinese summary to a stage failure without a code", async () => {
+    await expandFailedStage({ error: "socket hang up" });
+    expect(screen.getByText("操作失败：socket hang up")).toBeInTheDocument();
+  });
+
+  it("translates the steps the app itself reports", () => {
+    render(
+      <StageWithContent
+        stage="executing_task"
+        payload={{
+          steps: [
+            {
+              type: "start",
+              message: "Orchestrating with Claude Code…",
+              messageCode: "step.claudeStarted",
+            },
+            {
+              type: "tool_denied",
+              message: "User feedback: use the other repo",
+              messageCode: "step.feedback",
+              messageParams: { feedback: "use the other repo" },
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText("正在使用 Claude Code 编排……")).toBeInTheDocument();
+    expect(screen.getByText("用户反馈：use the other repo")).toBeInTheDocument();
+  });
+
+  it("translates the failed upload in the final result", () => {
+    render(<FinalResultPanel />);
+    emit(
+      buildState({
+        [ProgressStage.UPLOADING_VIDEO]: {
+          status: "failed",
+          payload: { error: "Not authenticated", errorCode: "youtube.notSignedIn" },
+        },
+        [ProgressStage.EXECUTING_TASK]: executingTask({ Status: "success", Title: "A" }),
+      }),
+    );
+    expect(screen.getByText("尚未登录 YouTube")).toBeInTheDocument();
+  });
+});

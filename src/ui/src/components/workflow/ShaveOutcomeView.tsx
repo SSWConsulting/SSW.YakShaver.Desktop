@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n";
 import { getStatusVariant } from "@/lib/shave-utils";
 import { cn } from "@/lib/utils";
+import { describeError, resultError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
 import { type Shave, ShaveStatus } from "../../types";
 import { LoadingState } from "../common/LoadingState";
@@ -53,12 +54,12 @@ export function ShaveOutcomeView({ shaveId }: ShaveOutcomeViewProps) {
     try {
       const result = await ipcClient.shave.getById(shaveId);
       if (!result.success || !result.data) {
-        setError(result.error || i18n.t("workflow:outcome.notFound"));
+        setError(describeError(resultError(result, i18n.t("workflow:outcome.notFound"))));
         return;
       }
       setShave(result.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : i18n.t("workflow:outcome.loadFailed"));
+      setError(err instanceof Error ? describeError(err) : i18n.t("workflow:outcome.loadFailed"));
     } finally {
       setLoading(false);
     }

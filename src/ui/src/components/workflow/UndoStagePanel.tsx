@@ -1,6 +1,7 @@
 import { Check, Undo2, Wrench, X } from "lucide-react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
+import { getStepMessage } from "@/utils/backend-message";
 import { type MCPStep, MCPStepType } from "../../types";
 import { formatToolName } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
@@ -102,7 +103,7 @@ export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps)
               {step.type === MCPStepType.START && (
                 <div className="text-purple-200 font-medium flex items-center gap-2">
                   <Undo2 className="w-4 h-4" />
-                  {step.message || t("undo.started")}
+                  {getStepMessage(step) || t("undo.started")}
                 </div>
               )}
               {step.type === MCPStepType.REASONING && step.reasoning && (
@@ -123,7 +124,7 @@ export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps)
               {step.type === MCPStepType.FINAL_RESULT && (
                 <div className="text-purple-100 font-medium flex items-center gap-2">
                   <Check className="w-4 h-4" />
-                  {step.message || t("undo.completed")}
+                  {getStepMessage(step) || t("undo.completed")}
                 </div>
               )}
             </div>

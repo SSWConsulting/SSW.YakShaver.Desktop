@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { LoadingState } from "@/components/common/LoadingState";
 import { HealthStatus } from "@/components/health-status/health-status";
 import { Button } from "@/components/ui/button";
-
 import type { HealthStatusInfo } from "@/types";
+import { translateError, translateMessage } from "@/utils/backend-message";
 import { type MCPServerConfig, McpServerFormWrapper } from "./McpServerForm";
 
 /** Presets are stored with an English description, which is translated only while unedited. */
@@ -95,9 +95,13 @@ export function McpCard({
                   isChecking={healthInfo.isChecking}
                   isDisabled={!config.enabled}
                   isHealthy={healthInfo.isHealthy}
-                  successMessage={healthInfo.successMessage}
+                  successMessage={translateMessage(
+                    healthInfo.successMessage,
+                    healthInfo.messageCode,
+                    healthInfo.messageParams,
+                  )}
                   authFailed={healthInfo.authFailed}
-                  error={healthInfo.error}
+                  error={translateError(healthInfo)}
                   className="mr-4"
                 />
               )}

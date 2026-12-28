@@ -145,3 +145,25 @@ describe("checkClaudeReadiness", () => {
     }
   });
 });
+
+describe("claude readiness message codes", () => {
+  it.each([
+    [1, "claude.notInstalled"],
+    [0, "claude.notSignedIn"],
+  ])("exit code %i gives %s", async (exitCode, messageCode) => {
+    const child = new EventEmitter();
+    const readiness = await checkClaudeReadiness({
+      spawner: {
+        spawn: () => {
+          setImmediate(() => child.emit("close", exitCode));
+          return child as unknown as ChildProcess;
+        },
+      },
+      env: {},
+      fileExists: () => false,
+      homeDir: () => "/home/user",
+      claudeCommand: "claude",
+    });
+    expect(readiness.messageCode).toBe(messageCode);
+  });
+});

@@ -3,8 +3,9 @@ import { Terminal } from "lucide-react";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { i18n } from "@/i18n";
+import { describeError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
-import { formatErrorMessage, parseToolName, splitToolName } from "../../utils";
+import { parseToolName, splitToolName } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
 import { AzureDevOpsIcon } from "../settings/mcp/devops/devops-icon";
 import { GitHubIcon } from "../settings/mcp/github/github-icon";
@@ -130,7 +131,7 @@ export function ApprovalDialog({ request, onSubmit, error: pError }: ApprovalDia
 
         await onSubmit(decisionPayload);
       } catch (error) {
-        setLocalError(formatErrorMessage(error));
+        setLocalError(describeError(error));
         setPendingAction(null); // Only stop loading on error, otherwise allow parent to unmount
       }
     },

@@ -4,8 +4,10 @@ import {
   type WorkflowState,
   type WorkflowStep,
 } from "@shared/types/workflow";
+import { AppError } from "@shared/utils/app-error";
 import { i18n } from "@/i18n";
 import { type MCPStep, MCPStepType } from "@/types";
+import { describeError, translateMessage } from "./backend-message";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -77,11 +79,12 @@ export function requiredPostCreationStageFailure(
   for (const stage of REQUIRED_POST_CREATION_STAGES) {
     const step = state[stage];
     if (step?.status === "failed") {
+      const payload = parseWorkflowStepPayload(step);
       return {
         stage,
-        error:
-          getStringValue(parseWorkflowStepPayload(step), "error") ||
-          i18n.t(`workflow:postCreation.${stage}`),
+        error: getStringValue(payload, "error")
+          ? describeError(payload)
+          : i18n.t(`workflow:postCreation.${stage}`),
       };
     }
   }
@@ -181,7 +184,8 @@ export const deepParseJson = (obj: unknown): unknown => {
 };
 
 /**
- * Formats an unknown error into a string message.
+ * Formats an unknown error into a string message, in the app's language when the error has a code.
+ * For an error shown on its own, use `describeError` from `@/utils/backend-message`.
  * Useful for handling errors in catch blocks where the error type is unknown.
  *
  * @param error - The error to format (can be Error, string, or any other type)
@@ -197,6 +201,9 @@ export const deepParseJson = (obj: unknown): unknown => {
  * ```
  */
 export function formatErrorMessage(error: unknown): string {
+  if (error instanceof AppError) {
+    return translateMessage(error.message, error.code, error.params);
+  }
   return error instanceof Error ? error.message : String(error);
 }
 

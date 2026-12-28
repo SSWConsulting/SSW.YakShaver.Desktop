@@ -14,6 +14,7 @@ import {
 import { getFormatLocale, i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage, getVersionBumpType } from "@/utils";
+import { translateError, translateMessage } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 import type { ReleaseChannel } from "./types";
 
@@ -83,12 +84,14 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
           break;
         case "warning":
           setReleases(response.releases);
-          toast.warning(response.warning);
+          toast.warning(
+            translateMessage(response.warning, response.messageCode, response.messageParams),
+          );
           break;
         case "error":
           // Clear previously loaded releases so the dropdown matches the latest API result.
           setReleases([]);
-          toast.error(i18n.t("settings:releases.loadFailed", { error: response.error }));
+          toast.error(i18n.t("settings:releases.loadFailed", { error: translateError(response) }));
           break;
         default: {
           const exhaustiveCheck: never = response;
@@ -146,14 +149,22 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       }
 
       switch (result.status) {
-        case "error":
-          setUpdateStatus(i18n.t("settings:releases.error", { error: result.error }));
-          toast.error(i18n.t("settings:releases.checkError", { error: result.error }));
+        case "error": {
+          const error = translateError(result);
+          setUpdateStatus(i18n.t("settings:releases.error", { error }));
+          toast.error(i18n.t("settings:releases.checkError", { error }));
           break;
-        case "warning":
-          setUpdateStatus(result.warning);
-          toast.warning(result.warning);
+        }
+        case "warning": {
+          const warning = translateMessage(
+            result.warning,
+            result.messageCode,
+            result.messageParams,
+          );
+          setUpdateStatus(warning);
+          toast.warning(warning);
           break;
+        }
         case "update-available": {
           const newVersion = result.version;
           setAvailableVersion(newVersion);

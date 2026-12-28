@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Play, Wrench, X } from "lucide-react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
+import { getStepMessage, translateError } from "@/utils/backend-message";
 import { type MCPStep, MCPStepType, type MetadataPreview, type VideoChapter } from "../../types";
 import { formatToolName, isErrorStep } from "../../utils";
 import { JsonDetails } from "./JsonDetails";
@@ -231,7 +232,7 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
               {step.type === MCPStepType.START && (
                 <div className="font-medium flex items-center gap-2">
                   <Play className="w-4 h-4" />
-                  {step.message || t("steps.started")}
+                  {getStepMessage(step) || t("steps.started")}
                 </div>
               )}
               {step.type === MCPStepType.REASONING && step.reasoning && (
@@ -251,13 +252,13 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
               )}
               {step.type === MCPStepType.TOOL_DENIED && (
                 <div className="ml-4">
-                  <ToolDeniedNotice message={step.message} />
+                  <ToolDeniedNotice message={getStepMessage(step)} />
                 </div>
               )}
               {step.type === MCPStepType.FINAL_RESULT && (
                 <div className="font-medium flex items-center gap-2">
                   <Check className="w-4 h-4" />
-                  {step.message || t("steps.finished")}
+                  {getStepMessage(step) || t("steps.finished")}
                 </div>
               )}
             </div>
@@ -310,7 +311,7 @@ export function StageWithContent({ stage, payload }: StageWithContentProps) {
       typeof payload.metadataUpdateError === "string"
         ? payload.metadataUpdateError
         : typeof payload.error === "string"
-          ? payload.error
+          ? translateError({ ...payload, error: payload.error })
           : undefined;
 
     if (preview || error) {
