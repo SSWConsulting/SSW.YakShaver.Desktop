@@ -23,6 +23,8 @@ const { userSettings, llm, mcp, settings, releaseChannel } = vi.hoisted(() => ({
   releaseChannel: { get: vi.fn(), listReleases: vi.fn(), getCurrentVersion: vi.fn() },
 }));
 
+// The provider SDKs are root dependencies, which the UI test job in CI does not install.
+vi.mock("@shared/llm/llm-providers", () => ({ LLM_PROVIDER_CONFIGS: {} }));
 vi.mock("@/services/ipc-client", () => ({
   ipcClient: { userSettings, llm, mcp, settings, releaseChannel },
 }));
