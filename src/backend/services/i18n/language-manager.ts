@@ -17,6 +17,7 @@ type LanguageChangeListener = () => void;
 export class LanguageManager {
   private static instance: LanguageManager | undefined;
   private readonly listeners = new Set<LanguageChangeListener>();
+  private preference: LanguagePreference | undefined;
   private state: LanguageState = { language: DEFAULT_LANGUAGE, isSelectable: false };
 
   private constructor() {}
@@ -40,13 +41,18 @@ export class LanguageManager {
     const language = isSelectable
       ? resolveLanguage(preference, this.getSystemLocale())
       : DEFAULT_LANGUAGE;
-    const hasChanged = language !== this.state.language;
+    const hasLanguageChanged = language !== this.state.language;
+    const hasPreferenceChanged = preference !== this.preference;
+    this.preference = preference;
     this.state = { language, isSelectable };
-    if (!hasChanged) return;
 
-    await mainI18n.changeLanguage(language);
-    for (const listener of this.listeners) listener();
-    this.broadcast();
+    if (hasLanguageChanged) {
+      await mainI18n.changeLanguage(language);
+      for (const listener of this.listeners) listener();
+    }
+    // The language setting shows the preference, so windows hear about a new one even when it
+    // resolves to the same language.
+    if (hasLanguageChanged || hasPreferenceChanged) this.broadcast();
   }
 
   /** Runs `listener` after the main process has switched language. Returns an unsubscribe function. */

@@ -129,5 +129,5 @@ export interface ErrorInfo extends ErrorCodeFields {
 }
 
 export function isBackendMessageCode(code: unknown): code is BackendMessageCode {
-  return typeof code === "string" && code in BACKEND_MESSAGE_PARAMS;
+  return typeof code === "string" && Object.keys(BACKEND_MESSAGE_PARAMS).includes(code);
 }

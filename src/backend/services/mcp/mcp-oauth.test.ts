@@ -685,6 +685,7 @@ describe("authorizeWithBackend — OAuth result recovery (#771)", () => {
     );
   });
 
+  // MCPServerClient.isAuthError() needs the status to offer Reauthorize instead of Disconnect.
   it("asks the user to sign in again when the result request returns 401", async () => {
     const fetchMock = vi
       .fn()
@@ -703,7 +704,11 @@ describe("authorizeWithBackend — OAuth result recovery (#771)", () => {
         pollIntervalMs: 1,
         timeoutMs: 100,
       }),
-    ).rejects.toThrow("Sign in again");
+    ).rejects.toMatchObject({
+      status: 401,
+      code: "mcp.signInExpired",
+      message: expect.stringContaining("Sign in again"),
+    });
   });
 
   it("does not miss a deep-link callback that completes as the browser opens", async () => {

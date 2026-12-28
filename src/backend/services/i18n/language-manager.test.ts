@@ -121,7 +121,21 @@ describe("LanguageManager", () => {
     expect(open.webContents.send).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing when the effective language is unchanged", async () => {
+  it("does nothing when the preference is unchanged", async () => {
+    await manager.initializeAsync();
+    const window = createWindow({ destroyed: false });
+    setWindows(window);
+    const listener = vi.fn();
+    manager.onChange(listener);
+
+    await manager.applyPreferenceAsync("system");
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(window.webContents.send).not.toHaveBeenCalled();
+  });
+
+  it("tells windows about a new preference that resolves to the same language", async () => {
+    await manager.initializeAsync();
     const window = createWindow({ destroyed: false });
     setWindows(window);
     const listener = vi.fn();
@@ -130,7 +144,10 @@ describe("LanguageManager", () => {
     await manager.applyPreferenceAsync("en");
 
     expect(listener).not.toHaveBeenCalled();
-    expect(window.webContents.send).not.toHaveBeenCalled();
+    expect(window.webContents.send).toHaveBeenCalledWith(
+      IPC_CHANNELS.SETTINGS_LANGUAGE_UPDATE,
+      "en",
+    );
   });
 
   it("stops notifying after unsubscribe", async () => {

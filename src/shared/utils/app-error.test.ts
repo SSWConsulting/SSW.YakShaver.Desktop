@@ -85,6 +85,14 @@ describe("AppError", () => {
     expect(fromErrorInfo({ error: "boom" })).not.toBeInstanceOf(AppError);
     expect(fromErrorInfo({ error: "boom", errorCode: "no.such.code" }).message).toBe("boom");
   });
+
+  it.each([
+    "constructor",
+    "toString",
+    "__proto__",
+  ])("treats the inherited property name %s as an unknown code", (errorCode) => {
+    expect(fromErrorInfo({ error: "boom", errorCode }).message).toBe("boom");
+  });
 });
 
 describe("IPC error envelope", () => {

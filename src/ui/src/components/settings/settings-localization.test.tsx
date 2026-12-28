@@ -16,7 +16,12 @@ import { SettingsDialog } from "./SettingsDialog";
 import { useSettingsTabHealth } from "./settings-health";
 
 const { userSettings, llm, mcp, settings, releaseChannel } = vi.hoisted(() => ({
-  userSettings: { get: vi.fn(), update: vi.fn(), getLanguage: vi.fn() },
+  userSettings: {
+    get: vi.fn(),
+    update: vi.fn(),
+    getLanguage: vi.fn(),
+    onLanguageUpdate: vi.fn(() => () => {}),
+  },
   llm: { getConfig: vi.fn(), checkOrchestratorReadiness: vi.fn() },
   mcp: { listServers: vi.fn(), checkServerHealthAsync: vi.fn() },
   settings: { getAllPrompts: vi.fn(), getTemplates: vi.fn() },

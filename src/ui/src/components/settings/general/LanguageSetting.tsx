@@ -54,8 +54,11 @@ export function LanguageSetting({ isActive }: LanguageSettingProps) {
     };
 
     void loadSettings();
+    // The preference can also change outside this panel, for example from the CLI.
+    const unsubscribe = ipcClient.userSettings.onLanguageUpdate(() => void loadSettings());
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [isActive]);
 

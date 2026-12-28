@@ -5,14 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { LanguageSetting } from "./LanguageSetting";
 
-const { get, update, getLanguage } = vi.hoisted(() => ({
+const { get, update, getLanguage, onLanguageUpdate } = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
   getLanguage: vi.fn(),
+  onLanguageUpdate: vi.fn(),
 }));
 
 vi.mock("@/services/ipc-client", () => ({
-  ipcClient: { userSettings: { get, update, getLanguage } },
+  ipcClient: { userSettings: { get, update, getLanguage, onLanguageUpdate } },
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -23,6 +24,7 @@ describe("LanguageSetting", () => {
     get.mockReset().mockResolvedValue({ language: "system" });
     getLanguage.mockReset().mockResolvedValue({ language: "en", isSelectable: true });
     update.mockReset().mockResolvedValue({ success: true });
+    onLanguageUpdate.mockReset().mockReturnValue(() => {});
   });
 
   afterEach(async () => {
@@ -107,6 +109,38 @@ describe("LanguageSetting", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("follows a change made outside the panel, such as from the CLI", async () => {
+    get.mockResolvedValue({ language: "en" });
+    render(<LanguageSetting isActive={true} />);
+    expect(await screen.findByRole("button", { name: "English" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    get.mockResolvedValue({ language: "zh-CN" });
+    await act(async () => {
+      for (const [notify] of onLanguageUpdate.mock.calls) notify("zh-CN");
+    });
+
+    expect(screen.getByRole("button", { name: "简体中文" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(update).toHaveBeenCalledWith({ language: "en" });
+  });
+
+  it("stops following changes after unmount", async () => {
+    const unsubscribe = vi.fn();
+    onLanguageUpdate.mockReturnValue(unsubscribe);
+    const { unmount } = render(<LanguageSetting isActive={true} />);
+    await screen.findByText("Language");
+
+    unmount();
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it("does not load settings when inactive", () => {

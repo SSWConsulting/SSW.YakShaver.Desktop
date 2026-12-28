@@ -40,7 +40,14 @@ interface McpOAuthStartRequestOptions {
 class McpOAuthResultError extends AppError<
   "mcp.oauthSessionExpired" | "mcp.signInExpired" | "mcp.accountNotLinked"
 > {
-  override readonly name = "McpOAuthResultError";
+  constructor(
+    code: "mcp.oauthSessionExpired" | "mcp.signInExpired" | "mcp.accountNotLinked",
+    /** Read by `MCPServerClient.isAuthError()` to recognise a 401. */
+    readonly status: number,
+  ) {
+    super(code);
+    this.name = "McpOAuthResultError";
+  }
 }
 
 class McpOAuthTimeoutError extends AppError<"mcp.oauthTimedOut"> {
@@ -371,7 +378,7 @@ async function getRecoverableOAuthResult(
   }
 
   if (response.status === 404) {
-    throw new McpOAuthResultError("mcp.oauthSessionExpired");
+    throw new McpOAuthResultError("mcp.oauthSessionExpired", response.status);
   }
 
   // Both are terminal, but they need different advice. 401 means the sign-in itself is no longer
@@ -379,11 +386,11 @@ async function getRecoverableOAuthResult(
   // not linked to a YakShaver tenant or user — signing in again cannot change that, so telling the
   // user to do it would send them round a loop.
   if (response.status === 401) {
-    throw new McpOAuthResultError("mcp.signInExpired");
+    throw new McpOAuthResultError("mcp.signInExpired", response.status);
   }
 
   if (response.status === 403) {
-    throw new McpOAuthResultError("mcp.accountNotLinked");
+    throw new McpOAuthResultError("mcp.accountNotLinked", response.status);
   }
 
   if (!response.ok) {
