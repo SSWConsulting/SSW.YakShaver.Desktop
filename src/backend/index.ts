@@ -27,9 +27,12 @@ import { handleProtocolUrl } from "./protocol/protocol-router";
 import { IdentityServerAuthService } from "./services/auth/identity-server-auth";
 import { MicrosoftAuthService } from "./services/auth/microsoft-auth";
 import { CliBridgeServer } from "./services/cli-bridge/cli-bridge-server";
+import { LanguageManager } from "./services/i18n/language-manager";
+import { mainI18n } from "./services/i18n/main-i18n";
 import { registerAllInternalMcpServers } from "./services/mcp/internal/register-internal-servers";
 import { MCPOrchestrator } from "./services/mcp/mcp-orchestrator";
 import { MCPServerManager } from "./services/mcp/mcp-server-manager";
+import { buildApplicationMenuTemplate } from "./services/menu/application-menu";
 import { CameraWindow } from "./services/recording/camera-window";
 import { RecordingControlBarWindow } from "./services/recording/control-bar-window";
 import { CountdownWindow } from "./services/recording/countdown-window";
@@ -81,90 +84,24 @@ const version = getAppVersion();
 const commitHash = config.commitHash();
 const appTitle = `YakShaver Desktop`;
 
-const createMenu = (): Menu => {
-  const hashString = commitHash ? `${commitHash}` : "N/A";
-  const template: Electron.MenuItemConstructorOptions[] = [];
-
-  // Add app menu for macOS
-  if (process.platform === "darwin") {
-    template.push({
-      role: "appMenu",
-    });
-  }
-
-  template.push(
-    {
-      label: "File",
-      submenu: [
-        {
-          label: "Quit",
-          accelerator: "CmdOrCtrl+Q",
-          click: () => {
-            app.quit();
-          },
-        },
-      ],
-    },
-    {
-      label: "Edit",
-      submenu: [
-        { role: "undo" },
-        { role: "redo" },
-        { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
-      ],
-    },
-    {
-      label: "View",
-      submenu: [
-        { role: "reload" },
-        { role: "forceReload" },
-        { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
-      ],
-    },
-  );
-
-  if (process.platform !== "darwin") {
-    template.push({
-      label: "Help",
-      submenu: [
-        {
-          label: "About YakShaver",
-          click: () => {
-            dialog.showMessageBox({
-              type: "info",
-              title: "About YakShaver",
-              message: `${appTitle}`,
-              detail: `Version: ${version}
-Commit: ${hashString}`,
-              buttons: ["OK"],
-            });
-          },
-        },
-      ],
-    });
-  }
-
-  // Add DevTools in development
-  if (isDev) {
-    const viewMenu = template.find((item) => item.label === "View");
-    if (viewMenu && Array.isArray(viewMenu.submenu)) {
-      viewMenu.submenu.push({ type: "separator" }, { role: "toggleDevTools" });
-    }
-  }
-
-  return Menu.buildFromTemplate(template);
+const showAboutDialog = (): void => {
+  dialog.showMessageBox({
+    type: "info",
+    title: mainI18n.t("native:menu.about"),
+    message: appTitle,
+    detail: mainI18n.t("native:about.detail", { version, commit: commitHash || "N/A" }),
+    buttons: [mainI18n.t("native:about.ok")],
+  });
 };
 
 const createApplicationMenu = (): void => {
-  const menu = createMenu();
-  Menu.setApplicationMenu(menu);
+  const template = buildApplicationMenuTemplate({
+    platform: process.platform,
+    isDev,
+    onQuit: () => app.quit(),
+    onAbout: showAboutDialog,
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 };
 
 const createWindow = (): BrowserWindow | null => {
@@ -432,6 +369,13 @@ app.whenReady().then(async () => {
     pendingProtocolUrl = getProtocolUrlFromArgs(process.argv);
   }
 
+  // Resolve the language before anything can show text, including the database error below.
+  await LanguageManager.getInstance().initializeAsync();
+  LanguageManager.getInstance().onChange(() => {
+    createApplicationMenu();
+    trayManager.updateTrayMenu();
+  });
+
   // Initialize database on startup with automatic backup and rollback
   try {
     await initDatabase();
@@ -440,8 +384,10 @@ app.whenReady().then(async () => {
 
     // Show error dialog to user
     dialog.showErrorBox(
-      "Database Initialization Failed",
-      `Failed to initialize the database. The app will continue but data may not be saved.\n\nError: ${error instanceof Error ? error.message : String(error)}`,
+      mainI18n.t("native:databaseError.title"),
+      mainI18n.t("native:databaseError.message", {
+        error: error instanceof Error ? error.message : String(error),
+      }),
     );
   }
 
