@@ -27,6 +27,8 @@ export function toYouTubeUploadAppError(error: unknown): AppError {
   if (/youtubeSignupRequired|not a YouTube user|channelNotFound|no\s+channel/i.test(haystack)) {
     return new AppError("youtube.noChannelOnUpload");
   }
+  // Some errors have no message, such as the AggregateError of a failed connection.
+  if (!base.trim()) return new AppError("youtube.uploadFailed");
   return new AppError("youtube.uploadFailedWithReason", { detail: base });
 }
 

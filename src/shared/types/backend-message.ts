@@ -18,6 +18,7 @@ export const BACKEND_MESSAGE_PARAMS = {
   "youtube.authIncomplete": [],
   "youtube.noChannelOnConnect": [],
   "youtube.noChannelOnUpload": [],
+  "youtube.uploadFailed": [],
   "youtube.uploadFailedWithReason": ["detail"],
   "youtube.metadataUpdateFailed": ["detail"],
   "video.fileNotFound": [],

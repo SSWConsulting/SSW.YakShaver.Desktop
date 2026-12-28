@@ -14,6 +14,7 @@
     "authIncomplete": "YouTube sign-in didn't complete. Please click Connect to try again.",
     "noChannelOnConnect": "This Google account doesn't have a YouTube channel yet. Create one at youtube.com, then reconnect.",
     "noChannelOnUpload": "Upload failed: this Google account doesn't have a YouTube channel yet. Create one at youtube.com, then reconnect and try again.",
+    "uploadFailed": "Video upload failed",
     "uploadFailedWithReason": "{{detail}}",
     "metadataUpdateFailed": "[ProcessVideo] YouTube metadata update failed: {{detail}}"
   },

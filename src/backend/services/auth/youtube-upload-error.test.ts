@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeYouTubeUploadError } from "./youtube-upload-error";
+import { describeYouTubeUploadError, toYouTubeUploadAppError } from "./youtube-upload-error";
 
 describe("describeYouTubeUploadError — #672 no-channel detection", () => {
   it.each([
@@ -15,5 +15,15 @@ describe("describeYouTubeUploadError — #672 no-channel detection", () => {
 
   it("passes through an unrelated error message unchanged", () => {
     expect(describeYouTubeUploadError(new Error("network timeout"))).toBe("network timeout");
+  });
+
+  it.each([
+    new AggregateError([new Error("connect ETIMEDOUT")]),
+    new Error("  "),
+    "",
+  ])("gives a generic reason when the error has no message", (err) => {
+    const appError = toYouTubeUploadAppError(err);
+    expect(appError.code).toBe("youtube.uploadFailed");
+    expect(appError.message).toBe("Video upload failed");
   });
 });

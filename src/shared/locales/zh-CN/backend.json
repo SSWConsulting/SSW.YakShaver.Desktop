@@ -14,6 +14,7 @@
     "authIncomplete": "YouTube 登录未完成，请点击“连接”重试。",
     "noChannelOnConnect": "这个 Google 账号还没有 YouTube 频道。请先在 youtube.com 创建频道，然后重新连接。",
     "noChannelOnUpload": "上传失败：这个 Google 账号还没有 YouTube 频道。请先在 youtube.com 创建频道，然后重新连接并重试。",
+    "uploadFailed": "视频上传失败",
     "uploadFailedWithReason": "视频上传失败：{{detail}}",
     "metadataUpdateFailed": "更新 YouTube 元数据失败：{{detail}}"
   },
