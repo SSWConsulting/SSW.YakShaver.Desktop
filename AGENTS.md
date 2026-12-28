@@ -46,6 +46,7 @@ YakShaver is a desktop AI agent with the following capabilities:
 | Linting/Formatting | Biome                           | Latest                 |
 | Testing            | Vitest (co-located `*.test.ts`) | Latest                 |
 | Notifications      | Sonner                          | 2.x                    |
+| Localisation       | i18next + react-i18next         | 27.x / 18.x            |
 
 ### Key Dependencies
 
@@ -102,6 +103,7 @@ SSW.YakShaver.Desktop/
 │   │   │   ├── backlog/               # Reads work items back from GitHub/ADO/Jira (title reconciliation)
 │   │   │   ├── cli-bridge/            # Localhost HTTP bridge for the yakshaver CLI
 │   │   │   ├── ffmpeg/                # Video codec conversion
+│   │   │   ├── i18n/                  # Main-process language, menu/tray text, release gate
 │   │   │   ├── mcp/                   # MCP orchestration (central AI hub)
 │   │   │   ├── recording/             # Screen capture (singleton + EventEmitter)
 │   │   │   ├── storage/               # Encrypted credential storage (BaseSecureStorage)
@@ -116,7 +118,8 @@ SSW.YakShaver.Desktop/
 │   │   ├── types/                     # LLM, workflow, MCP, user-settings, telemetry types
 │   │   ├── llm/                       # Provider factory configuration
 │   │   ├── cli-bridge/                # CLI bridge protocol/schemas + secret redaction
-│   │   └── constants/                 # Shared error messages
+│   │   ├── locales/                   # UI texts: en/ and zh-CN/ JSON, one file per namespace
+│   │   └── utils/                     # AppError and its helpers
 │   │
 │   ├── cli/                           # `yakshaver` CLI (emits dist/cli/index.js, bin: yakshaver)
 │   │
@@ -477,6 +480,22 @@ Database services use plain exported functions (not classes) because better-sqli
 
 Always use `formatAndReportError()` from `src/backend/utils/error-utils.ts` for backend errors. IPC handlers return structured `{ success, error }` results.
 
+#### Error and Message Codes
+
+A backend text the user can meet and act on has a code, so the UI can translate it. The codes and
+their params are in `src/shared/types/backend-message.ts`; the texts are in `backend.json` under the
+same keys, and the English one is what logs, telemetry and the CLI see.
+
+- **Errors**: throw `new AppError("mcp.duplicateName", { name })` (`src/shared/utils/app-error.ts`).
+  In a structured result or stage payload, spread `...toErrorInfo(error)`, which adds `errorCode`
+  and `errorParams` next to the English `error`.
+- **Handlers that throw**: wrap them in `withErrorCode()` (`src/backend/ipc/coded-handler.ts`).
+  Electron only passes on an error's message; `ipcClient` restores the `AppError`.
+- **Other texts** (health, warnings, workflow steps): spread `...messageCode(code, params)`.
+- **In the UI**: use `translateError`, `translateMessage`, `describeError` and `resultError` from
+  `@/utils/backend-message`. Compare `error.code`, never the text.
+- Internal errors need no code. The UI shows their English text.
+
 ### Frontend Patterns
 
 #### Component Organization (Feature-Based)
@@ -512,6 +531,26 @@ Always use `export function MyComponent()`. Never use default exports.
 | Business Logic | Custom Hooks  | Complex operations with IPC calls (recording, prompts, shaves) |
 
 Only 2 contexts exist: `YouTubeAuthContext` and `AdvancedSettingsContext`. Create new contexts sparingly. Custom hooks live in `src/ui/src/hooks/` and return an object with state and methods.
+
+#### Localisation (i18next)
+
+The UI is in English and Simplified Chinese (`zh-CN`). Prompts, AI output, logs and telemetry stay in
+English.
+
+- **Texts** live in `src/shared/locales/{en,zh-CN}/<namespace>.json`: `common`, `settings`,
+  `workflow`, `native` (menu, tray, startup dialogs) and `backend`. Add a key to both languages;
+  `locales.test.ts` compares keys and placeholders.
+- **While rendering** use `const { t } = useTranslation("workflow")`. In callbacks, effects, toasts
+  and plain modules use `i18n.t("workflow:key")` from `@/i18n`. Work messages out at render instead
+  of storing them in state, so they follow a language change.
+- **Translate whole sentences** with interpolation, and use `Trans` for embedded markup. `title`,
+  `placeholder`, `alt` and `aria-label` count as text. No logic may depend on translated text.
+- **New text is checked**: `src/ui/src/i18n/hardcoded-text.test.ts` fails on hardcoded text in
+  `TRANSLATED_PATHS`. Add a path there once its text has moved to the locale files.
+- **Language choice**: the `language` user setting is `system` (default), `en` or `zh-CN`.
+  `LanguageManager` resolves it and tells every window. `src/shared` must not import i18next.
+- **Release gate**: `localization-gate.ts` keeps stable builds in English until every screen is
+  translated. Development and `-beta.` builds can switch.
 
 #### Form Handling (React Hook Form + Zod)
 

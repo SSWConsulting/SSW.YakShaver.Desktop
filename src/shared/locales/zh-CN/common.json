@@ -26,5 +26,6 @@
   "keepEditing": "继续编辑",
   "discardChanges": "放弃更改",
   "loading": "正在加载……",
+  "loadingLabel": "正在加载",
   "unexpectedError": "操作失败：{{detail}}"
 }

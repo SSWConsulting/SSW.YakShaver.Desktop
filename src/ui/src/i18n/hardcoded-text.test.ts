@@ -12,6 +12,7 @@ const TRANSLATED_PATHS: readonly string[] = [
   "components/health-status",
   "components/llm",
   "components/settings",
+  "components/ui",
   "components/user-interaction",
   "components/workflow",
   "hooks/useClipboard.ts",

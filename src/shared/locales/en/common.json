@@ -26,5 +26,6 @@
   "keepEditing": "Keep Editing",
   "discardChanges": "Discard Changes",
   "loading": "Loading...",
+  "loadingLabel": "Loading",
   "unexpectedError": "{{detail}}"
 }
