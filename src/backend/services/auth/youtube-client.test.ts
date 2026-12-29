@@ -61,11 +61,12 @@ vi.mock("google-auth-library", () => ({
   },
 }));
 
-vi.mock("googleapis", () => ({
-  google: {
-    oauth2: () => ({ userinfo: { get: mocks.userinfoGet } }),
-    youtube: () => ({ channels: { list: mocks.channelsList } }),
-  },
+vi.mock("googleapis/build/src/apis/oauth2", () => ({
+  oauth2: () => ({ userinfo: { get: mocks.userinfoGet } }),
+}));
+
+vi.mock("googleapis/build/src/apis/youtube", () => ({
+  youtube: () => ({ channels: { list: mocks.channelsList } }),
 }));
 
 import { YouTubeClient } from "./youtube-client";

@@ -9,7 +9,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("../../index", () => ({ getMainWindow: vi.fn() }));
 
-import { systemPreferences } from "electron";
+import { desktopCapturer, systemPreferences } from "electron";
 import { RecordingService } from "./recording-service";
 
 describe("RecordingService timer (#870)", () => {
@@ -74,6 +74,29 @@ describe("RecordingService timer (#870)", () => {
     service.startRecordingTimer(); // second recording re-emits an immediate 0
     vi.advanceTimersByTime(1000);
     expect(ticks).toEqual([0, 1, 2, 0, 1]);
+  });
+});
+
+describe("RecordingService source capture cost", () => {
+  beforeEach(() => {
+    vi.mocked(desktopCapturer.getSources).mockReset().mockResolvedValue([]);
+  });
+
+  it("captures only screens, at card size, for the picker", async () => {
+    await RecordingService.getInstance().listSources();
+
+    expect(desktopCapturer.getSources).toHaveBeenCalledWith({
+      types: ["screen"],
+      thumbnailSize: { width: 960, height: 540 },
+    });
+  });
+
+  it("does not capture thumbnails when starting a recording", async () => {
+    await RecordingService.getInstance().handleStartRecording();
+
+    expect(desktopCapturer.getSources).toHaveBeenCalledWith(
+      expect.objectContaining({ thumbnailSize: { width: 0, height: 0 } }),
+    );
   });
 });
 

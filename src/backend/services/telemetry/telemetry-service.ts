@@ -1,4 +1,4 @@
-import * as appInsights from "applicationinsights";
+import type * as AppInsights from "applicationinsights";
 import { app } from "electron";
 import type {
   ErrorEvent,
@@ -11,7 +11,9 @@ import { TelemetryStorage } from "../storage/telemetry-storage";
 
 export class TelemetryService {
   private static instance: TelemetryService;
-  private client: appInsights.TelemetryClient | null = null;
+  private client: AppInsights.TelemetryClient | null = null;
+  private appInsights: typeof AppInsights | null = null;
+  private setupPromise: Promise<void> | null = null;
   private storage: TelemetryStorage;
   private settings: TelemetrySettings | null = null;
   private isInitialized = false;
@@ -40,7 +42,7 @@ export class TelemetryService {
         return;
       }
 
-      this.setupAppInsights();
+      await this.setupAppInsightsAsync();
       this.isInitialized = true;
     } catch (error) {
       console.error("[TelemetryService] Failed to initialize:", error);
@@ -48,7 +50,20 @@ export class TelemetryService {
     }
   }
 
-  private setupAppInsights(): void {
+  /** Shares one setup between startup and a consent change that arrives while it is running. */
+  private setupAppInsightsAsync(): Promise<void> {
+    this.setupPromise ??= this.loadAndStartAppInsightsAsync().finally(() => {
+      this.setupPromise = null;
+    });
+    return this.setupPromise;
+  }
+
+  private async loadAndStartAppInsightsAsync(): Promise<void> {
+    // Already started by a consent change made before the delayed startup initialization.
+    if (this.client) {
+      return;
+    }
+
     const connectionString = config.appInsightsConnectionString();
 
     if (!connectionString) {
@@ -59,6 +74,16 @@ export class TelemetryService {
     }
 
     try {
+      // Loaded on demand: the SDK takes over half a second to load, which users who have not
+      // consented to telemetry should never pay for.
+      const appInsights = await import("applicationinsights");
+
+      // Consent may have been withdrawn while the SDK was loading.
+      if (this.settings?.consentStatus !== "granted") {
+        return;
+      }
+
+      this.appInsights = appInsights;
       appInsights
         .setup(connectionString)
         .setAutoCollectConsole(false)
@@ -91,7 +116,7 @@ export class TelemetryService {
     this.settings = await this.storage.updateSettingsAsync(settings);
 
     if (this.settings.consentStatus === "granted" && !this.client) {
-      this.setupAppInsights();
+      await this.setupAppInsightsAsync();
     } else if (this.settings.consentStatus === "denied" && this.client) {
       await this.shutdownAsync();
     }
@@ -203,7 +228,7 @@ export class TelemetryService {
   public async shutdownAsync(): Promise<void> {
     if (this.client) {
       await this.client.flush();
-      appInsights.dispose();
+      this.appInsights?.dispose();
       this.client = null;
     }
   }

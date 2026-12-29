@@ -410,6 +410,16 @@ APPLICATIONINSIGHTS_CONNECTION_STRING=InstrumentationKey=...;IngestionEndpoint=.
 
 Most backend services use the singleton pattern. Use `getInstanceAsync()` for async initialization (e.g., `MCPServerManager`, `MCPOrchestrator`), or `getInstance()` with nullish coalescing for sync (e.g., `RecordingService`, all `*Storage` classes). See any storage class for the sync pattern.
 
+#### Keeping Startup and the Renderer Bundle Light
+
+- Every static import reachable from `src/backend/index.ts` runs before the window can open. Import
+  only the API you need from large packages (`googleapis/build/src/apis/youtube`, not `googleapis`)
+  and load optional SDKs with `await import()` when first used (`TelemetryService`).
+- The renderer bundles everything `src/ui` imports from `src/shared/`, so shared modules must not
+  import provider SDKs or other Node-side libraries. AI provider factories live in
+  `src/backend/services/mcp/llm-provider-factories.ts`; `src/shared/llm/llm-providers.ts` holds only
+  labels and default models.
+
 #### Backlog Orchestration Backends (Pluggable Seam)
 
 The EXECUTING_TASK stage drives backlog creation through the `IBacklogOrchestrator` seam
@@ -532,6 +542,12 @@ Always use `export function MyComponent()`. Never use default exports.
 | Business Logic | Custom Hooks  | Complex operations with IPC calls (recording, prompts, shaves) |
 
 Only 2 contexts exist: `YouTubeAuthContext` and `AdvancedSettingsContext`. Create new contexts sparingly. Custom hooks live in `src/ui/src/hooks/` and return an object with state and methods.
+
+#### Long Lists and Returning to a Page
+
+- Lists that grow with use render through `useIncrementalList` + `ListSentinel`, not all at once.
+- Pages unmount on navigation. `lib/page-cache.ts` keeps their last data so that coming back shows it
+  at once while fresh data loads. Clear account-specific entries on sign-in and sign-out.
 
 #### Localisation (i18next)
 

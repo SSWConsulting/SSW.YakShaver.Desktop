@@ -2,7 +2,10 @@ import { createReadStream, existsSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import { OAuth2Client } from "google-auth-library";
-import { google } from "googleapis";
+// Import only the two APIs used here: the "googleapis" root module loads the client of every Google
+// API, which alone added about half a second to app startup.
+import { oauth2 } from "googleapis/build/src/apis/oauth2";
+import { youtube } from "googleapis/build/src/apis/youtube";
 import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { formatAndReportError } from "../../utils/error-utils";
 import { YoutubeStorage } from "../storage/youtube-storage";
@@ -98,10 +101,8 @@ export class YouTubeClient {
     client: OAuth2Client,
   ): Promise<{ userInfo: UserInfo; hasChannel: boolean }> {
     const [userRes, channelRes] = await Promise.all([
-      google.oauth2({ version: "v2", auth: client }).userinfo.get(),
-      google
-        .youtube({ version: "v3", auth: client })
-        .channels.list({ part: ["snippet"], mine: true }),
+      oauth2({ version: "v2", auth: client }).userinfo.get(),
+      youtube({ version: "v3", auth: client }).channels.list({ part: ["snippet"], mine: true }),
     ]);
 
     const user = userRes.data;
@@ -187,12 +188,12 @@ export class YouTubeClient {
         return { success: false, ...toErrorInfo(new AppError("video.fileNotFound")) };
       }
 
-      const youtube = google.youtube({ version: "v3", auth: client });
+      const youtubeApi = youtube({ version: "v3", auth: client });
       const fileStream = createReadStream(videoPath);
       // biome-ignore lint/suspicious/noExplicitAny: Google API return type is complex
       let response: any;
       try {
-        response = await youtube.videos.insert({
+        response = await youtubeApi.videos.insert({
           part: ["snippet", "status"],
           requestBody: {
             snippet: {
@@ -262,8 +263,8 @@ export class YouTubeClient {
       const safeSnippet = sanitizeYouTubeSnippet(snippet);
 
       const client = await this.getAuthenticatedClient();
-      const youtube = google.youtube({ version: "v3", auth: client });
-      const response = await youtube.videos.update({
+      const youtubeApi = youtube({ version: "v3", auth: client });
+      const response = await youtubeApi.videos.update({
         part: ["snippet"],
         requestBody: {
           id: videoId,

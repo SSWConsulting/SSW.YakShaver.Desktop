@@ -1,18 +1,18 @@
-import { createAzure } from "@ai-sdk/azure";
-import { createDeepSeek } from "@ai-sdk/deepseek";
-import { createOpenAI } from "@ai-sdk/openai";
 import type { ProviderName } from "@shared/types/llm";
-import type { ProviderConfig } from "../../backend/types/llm";
+
+interface ProviderConfig {
+  label: string;
+  defaultLanguageModel?: string;
+  defaultTranscriptionModel?: string;
+}
 
 export const LLM_PROVIDER_CONFIGS: Record<ProviderName, ProviderConfig> = {
   deepseek: {
     label: "DeepSeek",
-    factory: createDeepSeek,
     defaultLanguageModel: "deepseek-chat",
   },
   openai: {
     label: "OpenAI",
-    factory: createOpenAI,
     defaultTranscriptionModel: "whisper-1",
     defaultLanguageModel: "gpt-5.2",
   },
@@ -20,6 +20,5 @@ export const LLM_PROVIDER_CONFIGS: Record<ProviderName, ProviderConfig> = {
   // https://github.com/SSWConsulting/SSW.YakShaver.Desktop/issues/530
   azure: {
     label: "Azure OpenAI",
-    factory: createAzure,
   },
 } as const;

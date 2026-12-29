@@ -9,11 +9,12 @@ import { resultError, TranslatedError } from "@/utils/backend-message";
 import { LoadingState } from "../components/common/LoadingState";
 import { NoProjects } from "../components/projects/NoProjects";
 import { Button } from "../components/ui/button";
+import { pageCache } from "../lib/page-cache";
 import { ipcClient } from "../services/ipc-client";
 
 export function ProjectsPage() {
   const { t } = useTranslation("home");
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[]>(() => pageCache.projects ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -23,16 +24,27 @@ export function ProjectsPage() {
     setError(null);
     setSignedOut(false);
     try {
-      const result = await ipcClient.portal.getMyProjects();
+      let generation: number;
+      let result: Awaited<ReturnType<typeof ipcClient.portal.getMyProjects>>;
+      do {
+        generation = pageCache.projectsGeneration;
+        result = await ipcClient.portal.getMyProjects();
+        // Ask again if the account changed meanwhile: this answer is for the previous one.
+      } while (generation !== pageCache.projectsGeneration);
+
       if (!result.success) {
         if (result.code === "NOT_SIGNED_IN") {
           setSignedOut(true);
+          setProjects([]);
+          pageCache.projects = null;
         } else {
           setError(resultError(result, i18n.t("home:projects.loadFailed")));
         }
         return;
       }
-      setProjects(result.data?.items ?? []);
+      const items = result.data?.items ?? [];
+      setProjects(items);
+      pageCache.projects = items;
     } catch (err) {
       setError(
         err instanceof Error ? err : new TranslatedError(i18n.t("home:projects.loadFailed")),
@@ -57,7 +69,7 @@ export function ProjectsPage() {
         </Button>
       </div>
 
-      {loading ? (
+      {loading && projects.length === 0 ? (
         <LoadingState />
       ) : signedOut ? (
         <div className="rounded-md border border-white/10 bg-white/5 p-8 text-center">

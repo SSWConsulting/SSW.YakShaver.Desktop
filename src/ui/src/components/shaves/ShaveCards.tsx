@@ -1,9 +1,11 @@
 import { Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { useIncrementalList } from "@/hooks/useIncrementalList";
 import { getShaveLinkTitle, getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { getYouTubeThumbnail, timeAgo } from "@/lib/utils";
 import type { Shave } from "../../types";
+import { ListSentinel } from "../common/ListSentinel";
 import { Badge } from "../ui/badge";
 import { ShaveAction } from "./ShaveAction";
 
@@ -37,7 +39,13 @@ function ShaveCard({ shave }: { shave: Shave }) {
         <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="block">
           <div className="w-full aspect-video bg-black/40 flex items-center justify-center">
             {thumbnail ? (
-              <img src={thumbnail} alt={shave.title} className="w-full h-full object-cover" />
+              <img
+                src={thumbnail}
+                alt={shave.title}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover"
+              />
             ) : (
               <Video className="h-8 w-8 text-muted-foreground" />
             )}
@@ -67,11 +75,14 @@ function ShaveCard({ shave }: { shave: Shave }) {
 }
 
 export function ShaveCards({ shaves }: { shaves: Shave[] }) {
+  const { visibleItems, hasMore, sentinelRef } = useIncrementalList(shaves);
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-      {shaves.map((shave) => (
+    <div className="relative grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+      {visibleItems.map((shave) => (
         <ShaveCard key={shave.id} shave={shave} />
       ))}
+      {hasMore && <ListSentinel sentinelRef={sentinelRef} />}
     </div>
   );
 }

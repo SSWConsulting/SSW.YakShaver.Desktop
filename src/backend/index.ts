@@ -69,6 +69,8 @@ const loadEnv = () => {
 
 loadEnv();
 
+const TELEMETRY_START_DELAY_MS = 3000;
+
 let mainWindow: BrowserWindow | null = null;
 let pendingProtocolUrl: string | null = null;
 let isQuitting: boolean = false;
@@ -447,10 +449,6 @@ app.whenReady().then(async () => {
   registerUserInteractionHandlers();
   _telemetryHandlers = new TelemetryIPCHandlers();
 
-  // Initialize telemetry service (checks consent and sets up App Insights if granted)
-  const telemetryService = TelemetryService.getInstance();
-  await telemetryService.initializeAsync();
-
   // Pre-initialize recording windows for faster display
   RecordingControlBarWindow.getInstance().initialize(isDev);
   CameraWindow.getInstance().initialize(isDev);
@@ -467,6 +465,12 @@ app.whenReady().then(async () => {
     trayManager.setMainWindow(mainWindow);
     HotkeyManager.getInstance().setMainWindow(mainWindow);
   }
+
+  // Initialize telemetry service (checks consent and sets up App Insights if granted). Loading the
+  // SDK blocks this process, so wait until the window is up and has loaded its first data.
+  setTimeout(() => {
+    void TelemetryService.getInstance().initializeAsync();
+  }, TELEMETRY_START_DELAY_MS);
 
   // Process any pending protocol URL that arrived during initialization
   if (pendingProtocolUrl && mainWindow) {

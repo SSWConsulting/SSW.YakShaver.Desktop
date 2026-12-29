@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { resetCachedProjects } from "@/lib/page-cache";
 import { ipcClient } from "@/services/ipc-client";
 import { IS_AUTH_CHANGED_EVENT } from "@/types";
 import { getInitials } from "@/utils";
@@ -61,6 +62,7 @@ export function IdentityServerAuthManager() {
     setError(null);
     const res = await ipcClient.auth.identityServer.login();
     if (res.success) {
+      resetCachedProjects();
       await refresh();
       // #948 — tell the sidebar status dashboard to re-check now that sign-in succeeded.
       window.dispatchEvent(new CustomEvent(STATUS_DASHBOARD_REFRESH_EVENT));
@@ -74,6 +76,7 @@ export function IdentityServerAuthManager() {
     setLoading(true);
     setError(null);
     await ipcClient.auth.identityServer.logout();
+    resetCachedProjects();
     await refresh();
     // #948 — reflect the sign-out immediately in the sidebar status dashboard.
     window.dispatchEvent(new CustomEvent(STATUS_DASHBOARD_REFRESH_EVENT));
