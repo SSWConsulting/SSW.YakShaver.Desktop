@@ -6,7 +6,7 @@ import { AlertTriangle, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n";
-import { getStatusVariant } from "@/lib/shave-utils";
+import { getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { cn } from "@/lib/utils";
 import { describeError, resultError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
@@ -99,7 +99,7 @@ export function ShaveOutcomeView({ shaveId }: ShaveOutcomeViewProps) {
       <Card className="bg-black/20 backdrop-blur-md border-white/10">
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <CardTitle className="text-xl truncate" title={shave.title}>
-            {shave.title || t("outcome.untitled")}
+            {shave.title ? getShaveTitle(shave) : t("outcome.untitled")}
           </CardTitle>
           <Badge variant={getStatusVariant(shave.shaveStatus)}>
             {t(`shaveStatus.${shave.shaveStatus}`)}

@@ -1,4 +1,5 @@
 import { Folders } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import YakOutline from "/logos/SQ-YakShaver-LogoIcon-Outline.svg?url";
 import logoImage from "/logos/YakShaver-Horizontal-Color-Darkmode.svg?url";
 import { IdentityServerAuthManager } from "../auth/IdentityServerAuthManager";
@@ -9,6 +10,7 @@ import { StatusDashboard } from "./StatusDashboard";
 import { StatusDashboardErrorBoundary } from "./StatusDashboardErrorBoundary";
 
 export default function Sidebar() {
+  const { t } = useTranslation("home");
   return (
     <div className=" fixed top-0 left-0 w-[18rem] h-full bg-black/60 border-r border-white/25 flex flex-col gap-6 p-8 z-40">
       <h1>
@@ -18,11 +20,11 @@ export default function Sidebar() {
       <nav className="flex flex-col gap-6">
         <SidebarLink to="/">
           <img src={YakOutline} alt="YakShaver" className="h-5 w-5" />
-          Shaves
+          {t("nav.shaves")}
         </SidebarLink>
         <SidebarLink to="/projects">
           <Folders className="h-5 w-5" />
-          Projects
+          {t("nav.projects")}
         </SidebarLink>
       </nav>
       <StatusDashboardErrorBoundary>

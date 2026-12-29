@@ -1,8 +1,10 @@
 import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetchBacklogProviderHealth, isBacklogProvider } from "@/components/home/mcp-status";
 import { fetchOrchestratorReadiness } from "@/components/settings/settings-health";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { AuthStatus, type HealthStatusInfo } from "@/types";
 
@@ -90,29 +92,32 @@ export interface StatusDashboardInputs {
 function deriveVideoHostStatus(inputs: StatusDashboardInputs): StatusItem {
   if (inputs.llmConfig?.orchestrationBackend === "cloud-360") {
     if (inputs.isAuthenticated) {
-      return { level: "green", message: "Connected: YakShaver Anywhere." };
+      return {
+        level: "green",
+        message: i18n.t("home:status.connected", { name: "YakShaver Anywhere" }),
+      };
     }
     if (inputs.authStatus === AuthStatus.AUTHENTICATING) {
-      return { level: "yellow", message: "Signing in…" };
+      return { level: "yellow", message: i18n.t("home:status.signingIn") };
     }
     return {
       level: "red",
-      message: "Sign in to YakShaver Anywhere before you can start recording",
+      message: i18n.t("home:status.anywhereSignIn"),
     };
   }
 
   if (inputs.videoHostStatus === AuthStatus.AUTHENTICATED) {
-    return { level: "green", message: "Connected: YouTube." };
+    return { level: "green", message: i18n.t("home:status.connected", { name: "YouTube" }) };
   }
   if (inputs.videoHostStatus === AuthStatus.AUTHENTICATING) {
-    return { level: "yellow", message: "Connecting…" };
+    return { level: "yellow", message: i18n.t("home:status.connecting") };
   }
   if (inputs.isVideoHostLoading) {
-    return { level: "yellow", message: "Checking connection…" };
+    return { level: "yellow", message: i18n.t("home:status.checking") };
   }
   return {
     level: "red",
-    message: "You don't have any video host connected, so you can't start recording",
+    message: i18n.t("home:status.noVideoHost"),
   };
 }
 
@@ -123,12 +128,12 @@ function deriveVideoHostStatus(inputs: StatusDashboardInputs): StatusItem {
  */
 export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDashboard {
   const login: StatusItem = inputs.isAuthenticated
-    ? { level: "green", message: "Signed in." }
+    ? { level: "green", message: i18n.t("home:status.signedIn") }
     : inputs.authStatus === AuthStatus.AUTHENTICATING
-      ? { level: "yellow", message: "Signing in…" }
+      ? { level: "yellow", message: i18n.t("home:status.signingIn") }
       : {
           level: "yellow",
-          message: "Your shave will not be synced with the portal.",
+          message: i18n.t("home:status.notSynced"),
         };
 
   // Filter to backlog providers explicitly (mirrors mcp-status.ts's own
@@ -142,11 +147,13 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
     connectedProviders.length > 0
       ? {
           level: "green",
-          message: `Connected: ${connectedProviders.map((s) => s.name).join(", ")}.`,
+          message: i18n.t("home:status.connected", {
+            name: connectedProviders.map((s) => s.name).join(i18n.t("common:listSeparator")),
+          }),
         }
       : {
           level: "red",
-          message: "You don't have any MCP server connected, so the shave or request might fail",
+          message: i18n.t("home:status.noMcp"),
         };
 
   const languageModel = inputs.llmConfig?.languageModel;
@@ -165,19 +172,21 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
     hasApiKey && !orchestratorNotReady
       ? {
           level: "green",
-          message: `Connected: ${languageModel?.model ?? languageModel?.provider}.`,
+          message: i18n.t("home:status.connected", {
+            name: languageModel?.model ?? languageModel?.provider,
+          }),
         }
       : orchestratorNotReady
         ? {
             level: "red",
             message:
               readiness?.state === "not-installed"
-                ? "Claude Code CLI not found, so probably the shave will fail"
-                : "Claude Code isn't signed in, so probably the shave will fail",
+                ? i18n.t("home:status.claudeNotFound")
+                : i18n.t("home:status.claudeSignedOut"),
           }
         : {
             level: "red",
-            message: "You don't have any language model connected, so probably the shave will fail",
+            message: i18n.t("home:status.noLanguageModel"),
           };
 
   return {
@@ -211,6 +220,8 @@ export function useStatusDashboard(
   videoHostStatus?: AuthStatus,
   isVideoHostLoading?: boolean,
 ): StatusDashboard {
+  // Re-renders when the language changes, so the messages below follow it.
+  useTranslation();
   const [inputs, setInputs] = useState<StatusDashboardInputs>(DEFAULT_INPUTS);
 
   // Bumped on every check() call and on unmount, so a check() that resolves after a
@@ -273,8 +284,5 @@ export function useStatusDashboard(
     };
   }, [check]);
 
-  return useMemo(
-    () => deriveStatusDashboard({ ...inputs, videoHostStatus, isVideoHostLoading }),
-    [inputs, videoHostStatus, isVideoHostLoading],
-  );
+  return deriveStatusDashboard({ ...inputs, videoHostStatus, isVideoHostLoading });
 }

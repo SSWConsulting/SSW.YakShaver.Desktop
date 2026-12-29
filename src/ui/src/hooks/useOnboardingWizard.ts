@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ConnectorPosition, StepStatus } from "@/types/onboarding";
 import { STEPS } from "@/types/onboarding";
 import { ONBOARDING_COMPLETED_KEY, ONBOARDING_FINISHED_EVENT } from "../constants/onboarding";
@@ -8,6 +9,7 @@ interface UseOnboardingWizardProps {
 }
 
 export function useOnboardingWizard({ onVisibilityChange }: UseOnboardingWizardProps) {
+  const { i18n } = useTranslation();
   const [currentStep, setCurrentStep] = useState(1);
   const [isVisible, setIsVisible] = useState(() => {
     const completed = localStorage.getItem(ONBOARDING_COMPLETED_KEY);
@@ -54,10 +56,13 @@ export function useOnboardingWizard({ onVisibilityChange }: UseOnboardingWizardP
     });
   }, []);
 
+  // Texts wrap differently in each language, which moves the steps. An effect runs only once the
+  // new texts have rendered; a languageChanged listener could measure the old ones.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measure again when the language changes
   useEffect(() => {
     if (!isVisible) return;
     updateConnectorPositions();
-  }, [isVisible, updateConnectorPositions]);
+  }, [isVisible, updateConnectorPositions, i18n.language]);
 
   useEffect(() => {
     window.addEventListener("resize", updateConnectorPositions);

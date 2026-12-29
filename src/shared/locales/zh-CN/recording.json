@@ -1,0 +1,105 @@
+{
+  "record": "录制",
+  "stop": "停止",
+  "startRecording": "开始录制",
+  "stopRecording": "停止录制",
+  "transcribing": "正在转录……",
+  "keyboard": "快捷键：",
+  "connectVideoPlatform": "请先在下方连接视频平台，然后开始录制",
+  "noAudio": "未在录制内容中检测到声音。请重新录制，并确认已选择正确的麦克风且未静音。",
+  "durationNotLoaded": "视频时长尚未加载，请稍候再试。",
+  "saveToShavesFailed": "无法保存到“我的 Shave”",
+  "saveToShavesFailedDescription": "视频会继续处理，但无法将此 Shave 保存到“我的 Shave”。",
+  "autoApproveUnavailable": "无法创建 Shave 记录，因此不能自动批准。需要确认时会询问你。",
+  "processingFailed": "处理失败：{{error}}",
+  "youtubeUrl": {
+    "process": "处理 YouTube 链接",
+    "unavailableRecording": "处理 YouTube 链接（录制时不可用）",
+    "unavailableNoHost": "处理 YouTube 链接（连接视频平台后可用）",
+    "unavailableNow": "处理 YouTube 链接（暂时不可用）",
+    "empty": "链接为空",
+    "invalid": "请输入有效的 YouTube 链接",
+    "prepareFailed": "无法为此 Shave 启动新的工作流",
+    "createFailed": "无法为此工作流创建 Shave",
+    "title": "处理 YouTube 链接",
+    "description": "粘贴已发布的 YouTube 链接，无需录制即可处理。",
+    "label": "YouTube 链接",
+    "processing": "正在处理……",
+    "submit": "处理链接"
+  },
+  "session": {
+    "started": "已开始录制",
+    "startFailed": "无法开始录制：{{error}}",
+    "startFailedNoReason": "无法开始录制",
+    "controlBarFailed": "无法显示录制控制条：{{error}}",
+    "cameraRequired": "仅摄像头模式需要选择摄像头",
+    "systemAudioEnabled": "已启用系统声音录制",
+    "systemAudioUnavailable": "无法录制系统声音，将只录制麦克风",
+    "nothingToStop": "没有可停止的录制：本次录制未能正常开始，可以重试。",
+    "completed": "录制完成！请查看你的视频。",
+    "saveFailed": "无法保存录制内容：{{error}}",
+    "saveFailedNoReason": "无法保存录制内容"
+  },
+  "source": {
+    "fetchFailed": "无法获取屏幕列表，请重试。",
+    "devicePermission": "需要摄像头和麦克风权限，请在系统设置中授予权限。",
+    "title": "选择录制来源",
+    "description": "选择要录制的屏幕，然后点击“开始”。",
+    "camera": "摄像头",
+    "selectCamera": "选择摄像头",
+    "noCamera": "不使用摄像头",
+    "microphone": "麦克风",
+    "selectMicrophone": "选择麦克风",
+    "microphoneLevel": "麦克风输入音量",
+    "cameraOnly": "仅摄像头",
+    "screens": "屏幕",
+    "noScreens": "没有可用的屏幕",
+    "start": "开始",
+    "cameraOnlyTooltip": "仅摄像头，不录制屏幕",
+    "cameraOnlyTitle": "不录制屏幕 / 仅摄像头",
+    "cameraOnlyDescription": "只录制摄像头画面，不录制屏幕"
+  },
+  "permission": {
+    "title": "需要权限",
+    "description": "YakShaver 需要权限才能录制你的屏幕。",
+    "openSettings": "打开系统设置"
+  },
+  "preview": {
+    "title": "录制预览",
+    "checkingAudio": "正在检查声音……",
+    "autoApprove": "自动批准所有确认请求",
+    "reRecord": "重新录制",
+    "shaveIt": "开始 Shave",
+    "exitTitle": "确认退出",
+    "exitDescription": "退出后将丢弃本次录制，确定要继续吗？",
+    "confirmDelete": "确认删除",
+    "duration": "时长：{{duration}}",
+    "durationLoading": "时长：正在加载……",
+    "size": "大小：{{size}}"
+  },
+  "cameraWindow": {
+    "unavailable": "摄像头不可用",
+    "denied": "无法访问摄像头"
+  },
+  "anywhere": {
+    "noSubscription": {
+      "title": "没有有效的订阅",
+      "body": "你的租户没有有效的 YakShaver 套餐，无法处理录制内容。请选择一个套餐以开始使用。",
+      "action": "查看套餐"
+    },
+    "outOfCredits": {
+      "title": "额度已用完",
+      "body": "你的租户已用完所有 YakShaver 额度，无法处理录制内容。请充值额度或升级套餐以继续使用。",
+      "action": "管理套餐"
+    },
+    "selectProject": "选择项目",
+    "searchProjects": "搜索项目……",
+    "loadingProjects": "正在加载项目……",
+    "noProjects": "未找到 GitHub 项目。YakShaver Anywhere 需要关联 GitHub 的项目。",
+    "progressTitle": "YakShaver Anywhere 进度",
+    "completed": "处理完成",
+    "created": "已创建：",
+    "imageViewed": "[AI 已查看画面截图]",
+    "fileRead": "已读取 {{name}}（{{lines}} 行）"
+  }
+}

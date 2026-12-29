@@ -1,6 +1,7 @@
 import type { Cloud360Project, ShaveBlockReason } from "@shared/types/cloud360";
 import { CircleAlert, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 import { Button } from "../ui/button";
@@ -8,22 +9,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
 const BILLING_URL = "https://portal.yakshaver.ai/plan";
 
-// Duplicated from shave-block-notice.ts in SSW.YakShaver — the repos ship separately, so keep the
-// wording in step when either changes.
-function getBlockCopy(reason: ShaveBlockReason) {
-  if (reason === "no-subscription") {
-    return {
-      title: "No active subscription",
-      body: "Your tenant doesn't have an active YakShaver plan, so recordings can't be processed. Choose a plan to start shaving.",
-      actionLabel: "View plans",
-    };
-  }
-  return {
-    title: "Out of credits",
-    body: "Your tenant has used all its YakShaver credits, so recordings can't be processed. Add credits or upgrade your plan to continue.",
-    actionLabel: "Manage plan",
-  };
-}
+// The English texts are duplicated from shave-block-notice.ts in SSW.YakShaver — the repos ship
+// separately, so keep the wording in step when either changes.
+const BLOCK_TEXT_KEYS = {
+  "no-subscription": "noSubscription",
+  "out-of-credits": "outOfCredits",
+} as const satisfies Record<ShaveBlockReason, string>;
 
 interface Props {
   open: boolean;
@@ -33,7 +24,8 @@ interface Props {
 
 /** Centred empty state shown instead of the project list when the tenant cannot shave. */
 function BlockedState({ reason, onAction }: { reason: ShaveBlockReason; onAction: () => void }) {
-  const copy = getBlockCopy(reason);
+  const { t } = useTranslation("recording");
+  const textKey = BLOCK_TEXT_KEYS[reason];
   return (
     // <output> is the semantic element for role="status" — announced politely by screen readers
     // when the gate replaces the project list.
@@ -42,13 +34,13 @@ function BlockedState({ reason, onAction }: { reason: ShaveBlockReason; onAction
         <CircleAlert className="size-5" aria-hidden="true" />
       </div>
       <div className="space-y-1.5">
-        <p className="font-semibold text-base">{copy.title}</p>
+        <p className="font-semibold text-base">{t(`anywhere.${textKey}.title`)}</p>
         <p className="mx-auto max-w-sm text-muted-foreground text-sm leading-relaxed">
-          {copy.body}
+          {t(`anywhere.${textKey}.body`)}
         </p>
       </div>
       <Button size="sm" onClick={onAction}>
-        {copy.actionLabel}
+        {t(`anywhere.${textKey}.action`)}
       </Button>
     </output>
   );
@@ -56,8 +48,9 @@ function BlockedState({ reason, onAction }: { reason: ShaveBlockReason; onAction
 
 /** Searchable 360 project picker (mirrors the web ShaveProjectPickerDialog); selecting one proceeds immediately. */
 export function Cloud360ProjectDialog({ open, onOpenChange, onConfirm }: Props) {
+  const { t } = useTranslation("recording");
   const [projects, setProjects] = useState<Cloud360Project[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [blockReason, setBlockReason] = useState<ShaveBlockReason | null>(null);
   const [creditsChecked, setCreditsChecked] = useState(false);
@@ -91,7 +84,7 @@ export function Cloud360ProjectDialog({ open, onOpenChange, onConfirm }: Props) 
         if (!cancelled) setProjects(list);
       })
       .catch((err) => {
-        if (!cancelled) setError(formatErrorMessage(err));
+        if (!cancelled) setError(err);
       });
     return () => {
       cancelled = true;
@@ -118,7 +111,7 @@ export function Cloud360ProjectDialog({ open, onOpenChange, onConfirm }: Props) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden border-white/10 bg-black/60 p-0 shadow-lg backdrop-blur-md sm:max-w-2xl">
         <DialogHeader className="sr-only">
-          <DialogTitle>Select a project</DialogTitle>
+          <DialogTitle>{t("anywhere.selectProject")}</DialogTitle>
         </DialogHeader>
         {/* Search is pointless while blocked, and premature until the gate has answered. */}
         {blockReason === null && creditsChecked && (
@@ -127,7 +120,7 @@ export function Cloud360ProjectDialog({ open, onOpenChange, onConfirm }: Props) 
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search projects..."
+              placeholder={t("anywhere.searchProjects")}
               autoFocus
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
@@ -139,14 +132,16 @@ export function Cloud360ProjectDialog({ open, onOpenChange, onConfirm }: Props) 
             // we already know cannot be processed.
             <BlockedState reason={blockReason} onAction={handleOpenBilling} />
           ) : error ? (
-            <div className="text-destructive py-6 text-center text-sm">{error}</div>
+            <div className="text-destructive py-6 text-center text-sm">
+              {formatErrorMessage(error)}
+            </div>
           ) : projects === null || !creditsChecked ? (
             <div className="text-muted-foreground py-6 text-center text-sm">
-              Loading projects...
+              {t("anywhere.loadingProjects")}
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-muted-foreground py-6 text-center text-sm">
-              No GitHub project found. YakShaver Anywhere needs a GitHub-backed project.
+              {t("anywhere.noProjects")}
             </div>
           ) : (
             filtered.map((project) => (

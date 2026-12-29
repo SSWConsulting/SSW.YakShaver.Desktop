@@ -27,5 +27,11 @@
   "discardChanges": "Discard Changes",
   "loading": "Loading...",
   "loadingLabel": "Loading",
+  "relativeTime": {
+    "justNow": "just now",
+    "minutes": "{{value}} min ago",
+    "hours": "{{value}} hrs ago",
+    "days": "{{value}} days ago"
+  },
   "unexpectedError": "{{detail}}"
 }

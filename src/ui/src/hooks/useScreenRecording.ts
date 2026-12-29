@@ -1,5 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
+import { formatErrorMessage } from "@/utils";
+import { resultError, TranslatedError } from "@/utils/backend-message";
 import { CAMERA_ONLY_SOURCE_ID } from "../constants/recording";
 
 const VIDEO_MIME_TYPE = "video/mp4";
@@ -224,7 +227,9 @@ export function useScreenRecording() {
           recorder.stop();
         }
         cleanup();
-        toast.error(`Failed to show control bar: ${error}`);
+        toast.error(
+          i18n.t("recording:session.controlBarFailed", { error: formatErrorMessage(error) }),
+        );
         throw error;
       }
     },
@@ -240,7 +245,7 @@ export function useScreenRecording() {
         if (isCameraOnly) {
           // Camera-only mode: use camera as main video source
           if (!options?.cameraDeviceId) {
-            throw new Error("Camera device is required for camera-only mode");
+            throw new TranslatedError(i18n.t("recording:session.cameraRequired"));
           }
 
           const [cameraStream, audioStream] = await Promise.all([
@@ -264,11 +269,12 @@ export function useScreenRecording() {
           await startRecorder(recorder, null);
 
           setIsRecording(true);
-          toast.success("Recording started");
+          toast.success(i18n.t("recording:session.started"));
         } else {
           // Screen recording mode with system audio capture
           const result = await window.electronAPI.screenRecording.start(sourceId);
-          if (!result.success) throw new Error("Failed to start recording");
+          if (!result.success)
+            throw resultError(result, i18n.t("recording:session.startFailedNoReason"));
 
           // Request system audio via getDisplayMedia with electron-audio-loopback
           // This enables cross-platform system audio capture (macOS, Windows, Linux)
@@ -298,7 +304,7 @@ export function useScreenRecording() {
             if (displayStream.getAudioTracks().length > 0) {
               // Store the stream with audio tracks for recording
               systemAudioStream = displayStream;
-              toast.success("System audio capture enabled");
+              toast.success(i18n.t("recording:session.systemAudioEnabled"));
             } else {
               // If no audio tracks, stop any remaining tracks to prevent resource leak
               displayStream.getTracks().forEach((track) => {
@@ -313,7 +319,7 @@ export function useScreenRecording() {
             });
             // User may have denied system audio permission or it's not available
             console.warn("System audio not available:", displayError);
-            toast.info("Recording without system audio - only microphone will be captured");
+            toast.info(i18n.t("recording:session.systemAudioUnavailable"));
           }
 
           const [videoStream, audioStream] = await Promise.all([
@@ -340,11 +346,11 @@ export function useScreenRecording() {
           await startRecorder(recorder, options?.cameraDeviceId);
 
           setIsRecording(true);
-          toast.success("Recording started");
+          toast.success(i18n.t("recording:session.started"));
         }
       } catch (error) {
         cleanup();
-        toast.error(`Failed to start recording: ${error}`);
+        toast.error(i18n.t("recording:session.startFailed", { error: formatErrorMessage(error) }));
         throw error;
       } finally {
         setIsProcessing(false);
@@ -405,7 +411,7 @@ export function useScreenRecording() {
       } finally {
         isStoppingRef.current = false;
       }
-      toast.error("Nothing to stop — this recording never started properly. You can try again.");
+      toast.error(i18n.t("recording:session.nothingToStop"));
       return null;
     }
 
@@ -443,12 +449,12 @@ export function useScreenRecording() {
             );
 
             if (!result.success || !result.filePath) {
-              throw new Error(result.error || "Failed to save recording");
+              throw resultError(result, i18n.t("recording:session.saveFailedNoReason"));
             }
 
             clearTimeout(timeoutId);
             detachHandlers();
-            toast.success("Recording completed! Review your video.");
+            toast.success(i18n.t("recording:session.completed"));
             resolve({
               blob,
               filePath: result.filePath,
@@ -484,7 +490,7 @@ export function useScreenRecording() {
         }
       });
     } catch (error) {
-      toast.error(`Failed to save recording: ${error}`);
+      toast.error(i18n.t("recording:session.saveFailed", { error: formatErrorMessage(error) }));
       return null;
     } finally {
       // Always hide the control bar here too, not just on the onstop happy

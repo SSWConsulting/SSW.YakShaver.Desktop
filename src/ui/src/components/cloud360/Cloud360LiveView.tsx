@@ -1,6 +1,7 @@
 import type { Cloud360EventPayload } from "@shared/types/cloud360";
 import { Brain } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ipcClient } from "@/services/ipc-client";
@@ -11,6 +12,7 @@ type SandboxEvent = Cloud360EventPayload["event"];
 type Phase = "streaming" | "done" | "error";
 
 function ToolResultBlock({ text }: { text: string }) {
+  const { t } = useTranslation("recording");
   const [expanded, setExpanded] = useState(false);
   let cleaned = text
     .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "")
@@ -18,7 +20,7 @@ function ToolResultBlock({ text }: { text: string }) {
     .replace(/"data":"[A-Za-z0-9+/=]{100,}"/g, '"data":"[image data]"')
     .trim();
   if (cleaned.includes('"type":"image"') || cleaned.includes('"media_type":"image/')) {
-    cleaned = "[Image frame viewed by agent]";
+    cleaned = t("anywhere.imageViewed");
   }
   if (!cleaned || cleaned.length < 3) return null;
   const preview = cleaned.split("\n")[0]?.slice(0, 80) ?? "";
@@ -28,13 +30,13 @@ function ToolResultBlock({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-1.5 text-left text-[11px] text-gray-600 hover:text-gray-400"
+        className="flex w-full items-center gap-1.5 text-left text-xs text-gray-600 hover:text-gray-400"
       >
         <span className={`transition-transform ${expanded ? "rotate-90" : ""}`}>›</span>
         <span className="truncate font-mono">{hasMore ? preview + "..." : preview}</span>
       </button>
       {expanded && (
-        <pre className="mt-1 ml-5 max-h-60 overflow-y-auto border-l-2 border-gray-800 pl-3 text-[11px] leading-relaxed whitespace-pre-wrap text-gray-500">
+        <pre className="mt-1 ml-5 max-h-60 overflow-y-auto border-l-2 border-gray-800 pl-3 text-xs leading-relaxed whitespace-pre-wrap text-gray-500">
           {cleaned}
         </pre>
       )}
@@ -63,6 +65,7 @@ function ThinkingBlock({ text }: { text: string }) {
 }
 
 export function Cloud360LiveView() {
+  const { t } = useTranslation("recording");
   const [items, setItems] = useState<DisplayItem[]>([]);
   const [phase, setPhase] = useState<Phase>("streaming");
   const [result, setResult] = useState<{ summary: string; artifacts: string[] } | null>(null);
@@ -120,7 +123,7 @@ export function Cloud360LiveView() {
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col rounded-lg border border-white/10 bg-black/20 p-4">
       <ScissorsConfetti trigger={showConfetti} />
-      <h2 className="mb-2 shrink-0 text-xl">YakShaver Anywhere Progress</h2>
+      <h2 className="mb-2 shrink-0 text-xl font-semibold">{t("anywhere.progressTitle")}</h2>
       {/* Radix ScrollArea's display:table wrapper grows to content width, defeating
           min-w-0/truncate below; force it to block so it stays at viewport width. */}
       <ScrollArea
@@ -136,7 +139,7 @@ export function Cloud360LiveView() {
                   // biome-ignore lint/suspicious/noArrayIndexKey: live-view items are append-only, never reordered
                   <div key={i} className="flex min-w-0 items-center gap-2 py-2">
                     <div className="h-px flex-1 bg-gray-800" />
-                    <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-blue-400">
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-blue-400">
                       {isDone && <span className="shrink-0 text-green-400">✓</span>}
                       <span className="truncate">{item.text}</span>
                     </span>
@@ -161,7 +164,7 @@ export function Cloud360LiveView() {
                 return (
                   // biome-ignore lint/suspicious/noArrayIndexKey: live-view items are append-only, never reordered
                   <div key={i} className="flex min-w-0 items-center gap-2 py-1">
-                    <span className="shrink-0 rounded bg-cyan-900/40 px-1.5 py-0.5 font-mono text-[10px] text-cyan-400">
+                    <span className="shrink-0 rounded bg-cyan-900/40 px-1.5 py-0.5 font-mono text-xs text-cyan-400">
                       {item.name}
                     </span>
                     <span className="truncate font-mono text-xs text-neutral-400">
@@ -214,10 +217,10 @@ export function Cloud360LiveView() {
 
       {result && (
         <div className="mt-2 shrink-0 space-y-2 rounded-xl border border-green-800/50 bg-green-950/30 p-4">
-          <h3 className="font-semibold text-green-300">Processing complete</h3>
+          <h3 className="font-semibold text-green-300">{t("anywhere.completed")}</h3>
           {result.artifacts.length > 0 && (
             <div className="space-y-1">
-              <p className="text-sm text-green-400/70">Created:</p>
+              <p className="text-sm text-green-400/70">{t("anywhere.created")}</p>
               {result.artifacts.map((url) => (
                 <a
                   key={url}

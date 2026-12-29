@@ -23,11 +23,14 @@ const UNTRANSLATED_TEXT: ReadonlySet<string> = new Set([
   "Jira",
   "OpenAI",
   "PR #",
+  "Shaver",
   "URL",
   "YOLO",
+  "Yak",
   "YakShaver",
   "YakShaver Anywhere",
   "YouTube",
+  "https://www.youtube.com/watch?v=...",
   "ignore",
   "ms",
   "my-azure-ai-001",
@@ -97,6 +100,7 @@ export function findHardcodedText(fileName: string, source: string): HardcodedTe
   };
 
   const visit = (node: ts.Node) => {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "style") return;
     if (ts.isJsxText(node)) {
       report(node, node.text);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {

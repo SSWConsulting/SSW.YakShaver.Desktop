@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+
 /** Parsed display item from the agent stream */
 export type DisplayItem =
   | { kind: "status"; text: string }
@@ -41,7 +43,10 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
         const name = path.split("/").pop() ?? path;
         items.push({
           kind: "tool-result",
-          text: `Read ${name} (${parsed.file?.totalLines ?? "?"} lines)`,
+          text: i18n.t("recording:anywhere.fileRead", {
+            name,
+            lines: parsed.file?.totalLines ?? "?",
+          }),
         });
         continue;
       }
@@ -76,7 +81,7 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
           rawResult?.type === "image" ||
           (typeof rawResult === "object" && rawResult?.file?.type?.startsWith("image/"))
         ) {
-          items.push({ kind: "tool-result", text: "[Image frame viewed by agent]" });
+          items.push({ kind: "tool-result", text: i18n.t("recording:anywhere.imageViewed") });
           continue;
         }
 
@@ -89,7 +94,10 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
                   (c: Record<string, unknown>) => c.type === "image",
                 );
                 if (hasImage) {
-                  items.push({ kind: "tool-result", text: "[Image frame viewed by agent]" });
+                  items.push({
+                    kind: "tool-result",
+                    text: i18n.t("recording:anywhere.imageViewed"),
+                  });
                   continue;
                 }
               }

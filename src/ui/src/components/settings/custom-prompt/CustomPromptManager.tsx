@@ -379,14 +379,12 @@ export function CustomPromptSettingsPanel({
 
   return (
     <>
-      <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
-        {viewMode === "list" && (
-          <SettingsPageHeader
-            icon={MessageSquareText}
-            title={t("tabs.prompts")}
-            description={t("prompts.description")}
-          />
-        )}
+      <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden">
+        <SettingsPageHeader
+          icon={MessageSquareText}
+          title={t("tabs.prompts")}
+          description={t("prompts.description")}
+        />
         <div className="flex-1">
           <div className="w-full overflow-x-hidden">{renderContent()}</div>
         </div>

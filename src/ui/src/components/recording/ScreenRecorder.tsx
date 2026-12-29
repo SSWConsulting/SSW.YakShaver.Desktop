@@ -1,12 +1,17 @@
 import type { ToolApprovalMode, UserSettings } from "@shared/types/user-settings";
+import { toErrorInfo } from "@shared/utils/app-error";
 import { Circle, Square, Upload } from "lucide-react";
 import { type ChangeEvent, useCallback, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useShaveManager } from "@/hooks/useShaveManager";
 import { useWorkflowNavigation } from "@/hooks/useWorkflowNavigation";
+import { i18n } from "@/i18n";
+import { UNTITLED_SHAVE_TITLE } from "@/lib/shave-utils";
 import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
+import { resultError } from "@/utils/backend-message";
 import { VideoSourceType } from "../../../../backend/types";
 import { normalizeYouTubeUrl } from "../../../../backend/utils/youtube-url-utils";
 import { useAdvancedSettings } from "../../contexts/AdvancedSettingsContext";
@@ -81,12 +86,12 @@ function RecordIcon({ isRecording, className }: { isRecording: boolean; classNam
   );
 }
 
-const PROCESS_YOUTUBE_URL_LABEL = "Process YouTube URL";
-
 function getRecordLabel(controlState: RecorderControlState, showSplitLayout: boolean) {
-  if (controlState.isRecording) return showSplitLayout ? "Stop" : "Stop Recording";
-  if (controlState.isTranscribing) return "Transcribing...";
-  return showSplitLayout ? "Record" : "Start Recording";
+  if (controlState.isRecording) {
+    return showSplitLayout ? i18n.t("recording:stop") : i18n.t("recording:stopRecording");
+  }
+  if (controlState.isTranscribing) return i18n.t("recording:transcribing");
+  return showSplitLayout ? i18n.t("recording:record") : i18n.t("recording:startRecording");
 }
 
 function getRecorderControlAvailability(
@@ -99,13 +104,13 @@ function getRecorderControlAvailability(
     (!controlState.isRecording && !controlState.isVideoHostConnected);
   const uploadDisabled = recordDisabled || controlState.isRecording;
 
-  let uploadTitle = PROCESS_YOUTUBE_URL_LABEL;
+  let uploadTitle = i18n.t("recording:youtubeUrl.process");
   if (controlState.isRecording) {
-    uploadTitle = `${PROCESS_YOUTUBE_URL_LABEL} (unavailable while recording)`;
+    uploadTitle = i18n.t("recording:youtubeUrl.unavailableRecording");
   } else if (!controlState.isVideoHostConnected) {
-    uploadTitle = `${PROCESS_YOUTUBE_URL_LABEL} (unavailable until a video host is connected)`;
+    uploadTitle = i18n.t("recording:youtubeUrl.unavailableNoHost");
   } else if (recordDisabled) {
-    uploadTitle = `${PROCESS_YOUTUBE_URL_LABEL} (unavailable right now)`;
+    uploadTitle = i18n.t("recording:youtubeUrl.unavailableNow");
   }
 
   return {
@@ -124,6 +129,7 @@ function RecordButton({
   onUploadClick,
   className = "",
 }: RecordButtonProps) {
+  const { t } = useTranslation("recording");
   const { recordDisabled, uploadDisabled, uploadTitle, recordLabel } = controlAvailability;
   const uploadDescriptionId = useId();
   const handleUploadClick = useCallback(() => {
@@ -175,7 +181,7 @@ function RecordButton({
           size="chunky"
           onClick={handleUploadClick}
           aria-disabled={uploadDisabled}
-          aria-label={PROCESS_YOUTUBE_URL_LABEL}
+          aria-label={t("youtubeUrl.process")}
           aria-describedby={uploadDisabled ? uploadDescriptionId : undefined}
         >
           <Upload className="h-4 w-4" />
@@ -191,6 +197,7 @@ function RecordButton({
 }
 
 export function ScreenRecorder({ showButtonOnly = false, className = "" }: ScreenRecorderProps) {
+  const { t } = useTranslation(["recording", "common"]);
   const navigateToWorkflow = useWorkflowNavigation();
   const { authState, setUploadResult, setUploadStatus } = useYouTubeAuth();
   const { isYoutubeUrlWorkflowEnabled } = useAdvancedSettings();
@@ -343,16 +350,14 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
 
     // Validate that duration was loaded
     if (duration === undefined || duration === 0) {
-      toast.error("Video duration not loaded. Please wait a moment and try again.");
+      toast.error(i18n.t("recording:durationNotLoaded"));
       return;
     }
 
     const { filePath, fileName } = recordedVideo;
     const audioCheck = await window.electronAPI.screenRecording.hasAudio(filePath);
     if (audioCheck?.success && audioCheck.hasAudio === false) {
-      toast.error(
-        "No audio detected in this recording. Please re-record and make sure the correct microphone is selected and unmuted.",
-      );
+      toast.error(i18n.t("recording:noAudio"));
       return;
     }
 
@@ -377,7 +382,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       const result = await saveRecording(
         {
           clientOrigin: "YakShaver Desktop",
-          title: "Untitled",
+          title: UNTITLED_SHAVE_TITLE,
           shaveStatus: ShaveStatus.Pending,
         },
         {
@@ -391,23 +396,19 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       );
       const newShave = result.data;
       if (!result.success) {
-        toast.error("Could not save to My Shaves", {
-          description:
-            "Video processing will continue, but we couldn't save this shave to My Shaves.",
+        toast.error(i18n.t("recording:saveToShavesFailed"), {
+          description: i18n.t("recording:saveToShavesFailedDescription"),
         });
       }
       if (!newShave?.id && shaveAutoApprove) {
-        toast.warning(
-          "Auto-approve is unavailable — shave record could not be created. You will be prompted for confirmations.",
-        );
+        toast.warning(i18n.t("recording:autoApproveUnavailable"));
       }
       //Process video even if Shave creation failed, do not block user
       await window.electronAPI.pipelines.processVideoFile(filePath, newShave?.id, shaveAutoApprove);
     } catch (error) {
       setUploadStatus(UploadStatus.ERROR);
-      const message = formatErrorMessage(error);
-      setUploadResult({ success: false, error: message });
-      toast.error(`Processing failed: ${message}`);
+      setUploadResult({ success: false, ...toErrorInfo(error) });
+      toast.error(i18n.t("recording:processingFailed", { error: formatErrorMessage(error) }));
     }
   };
 
@@ -423,7 +424,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
     const trimmedUrl = youtubeUrl.trim();
 
     if (!trimmedUrl) {
-      toast.error("Link is empty");
+      toast.error(i18n.t("recording:youtubeUrl.empty"));
       return;
     }
 
@@ -443,14 +444,14 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
           setUploadStatus(UploadStatus.ERROR);
           setUploadResult({
             success: false,
-            error: resetResult.error || "Could not prepare this shave for a new workflow",
+            ...toErrorInfo(resultError(resetResult, i18n.t("recording:youtubeUrl.prepareFailed"))),
           });
           return;
         }
       } else {
         const result = await saveRecording({
           clientOrigin: "YakShaver Desktop",
-          title: "Untitled",
+          title: UNTITLED_SHAVE_TITLE,
           shaveStatus: ShaveStatus.Pending,
           videoEmbedUrl: normalizeYouTubeUrl(trimmedUrl),
         });
@@ -458,7 +459,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
           setUploadStatus(UploadStatus.ERROR);
           setUploadResult({
             success: false,
-            error: result.error || "Could not create a shave for this workflow",
+            ...toErrorInfo(resultError(result, i18n.t("recording:youtubeUrl.createFailed"))),
           });
           return;
         }
@@ -471,9 +472,8 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       setYoutubeUrl("");
     } catch (error) {
       setUploadStatus(UploadStatus.ERROR);
-      const message = formatErrorMessage(error);
-      setUploadResult({ success: false, error: message });
-      toast.error(`Processing failed: ${message}`);
+      setUploadResult({ success: false, ...toErrorInfo(error) });
+      toast.error(i18n.t("recording:processingFailed", { error: formatErrorMessage(error) }));
     } finally {
       setIsProcessingUrl(false);
     }
@@ -498,7 +498,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
         hostname === "m.youtube.com"
       );
     } catch {
-      toast.error("Please provide a valid YouTube URL");
+      toast.error(i18n.t("recording:youtubeUrl.invalid"));
       return false;
     }
   };
@@ -517,7 +517,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
           />
           {!isRecording && !isTranscribing && recordHotkey && !showButtonOnly && (
             <p className="text-xs text-muted-foreground flex items-center gap-1">
-              Keyboard:{" "}
+              {t("keyboard")}{" "}
               {recordHotkey.split("+").map((key, index, parts) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: order of keys in a shortcut is stable
                 <span key={index} className="flex items-center gap-1">
@@ -529,9 +529,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
           )}
         </div>
         {!is360Mode && !isVideoHostConnected && !showButtonOnly && (
-          <p className="text-sm text-muted-foreground text-center">
-            Please connect a video platform below to start recording
-          </p>
+          <p className="text-sm text-muted-foreground text-center">{t("connectVideoPlatform")}</p>
         )}
         <SourcePickerDialog
           open={pickerOpen}
@@ -543,13 +541,11 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       <Dialog open={youtubeDialogOpen} onOpenChange={setYoutubeDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Process YouTube Link</DialogTitle>
-            <DialogDescription>
-              Paste a published YouTube URL to process without recording.
-            </DialogDescription>
+            <DialogTitle>{t("youtubeUrl.title")}</DialogTitle>
+            <DialogDescription>{t("youtubeUrl.description")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={youtubeUrlInputId}>YouTube URL</Label>
+            <Label htmlFor={youtubeUrlInputId}>{t("youtubeUrl.label")}</Label>
             <Input
               id={youtubeUrlInputId}
               type="url"
@@ -564,13 +560,13 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
               onClick={() => setYoutubeDialogOpen(false)}
               disabled={isProcessingUrl}
             >
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button
               onClick={handleSubmitYoutubeUrl}
               disabled={!youtubeUrl.trim() || isProcessingUrl || controlAvailability.uploadDisabled}
             >
-              {isProcessingUrl ? "Processing..." : "Process Link"}
+              {isProcessingUrl ? t("youtubeUrl.processing") : t("youtubeUrl.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

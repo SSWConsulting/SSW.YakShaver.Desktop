@@ -1,4 +1,5 @@
 import { type ColumnDef, flexRender, type Table as TanstackTable } from "@tanstack/react-table";
+import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 interface DataTableProps<TData> {
@@ -11,9 +12,10 @@ interface DataTableProps<TData> {
 export function DataTable<TData>({
   table,
   columns,
-  emptyMessage = "No results.",
+  emptyMessage,
   className,
 }: DataTableProps<TData>) {
+  const { t } = useTranslation("home");
   return (
     <Table className={className}>
       <TableHeader>
@@ -36,7 +38,7 @@ export function DataTable<TData>({
         {table.getRowModel().rows.length === 0 ? (
           <TableRow className="hover:bg-transparent">
             <TableCell colSpan={columns.length} className="text-center text-muted-foreground py-8">
-              {emptyMessage}
+              {emptyMessage ?? t("noResults")}
             </TableCell>
           </TableRow>
         ) : (

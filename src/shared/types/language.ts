@@ -8,13 +8,6 @@ export type LanguagePreference = z.infer<typeof LanguagePreferenceSchema>;
 
 export const DEFAULT_LANGUAGE: AppLanguage = "en";
 
-export interface LanguageState {
-  /** The language the app is showing now, after resolving "system". */
-  language: AppLanguage;
-  /** Whether this build lets the user choose a language. */
-  isSelectable: boolean;
-}
-
 const TRADITIONAL_CHINESE_REGIONS: readonly string[] = ["tw", "hk", "mo"];
 
 function resolveSystemLanguage(systemLocale: string | undefined): AppLanguage {

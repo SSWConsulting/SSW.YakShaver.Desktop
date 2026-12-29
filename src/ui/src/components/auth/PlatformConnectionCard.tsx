@@ -81,7 +81,7 @@ export const PlatformConnectionCard = ({
 
     contentArea: compact ? "items-start" : "items-start min-[1140px]:items-center",
 
-    title: compact
+    heading: compact
       ? "text-base leading-5"
       : "text-sm leading-6 min-[1140px]:text-lg min-[1140px]:leading-7 xl:text-xl",
 
@@ -104,7 +104,7 @@ export const PlatformConnectionCard = ({
         <div className="flex flex-1 flex-col min-w-0 justify-center">
           {!compact && label && <Label text={label} />}
           <div className="flex flex-wrap items-center gap-2">
-            <p className={cn("font-medium text-white", styles.title)}>{title}</p>
+            <p className={cn("font-medium text-white", styles.heading)}>{title}</p>
             {!compact && (
               <BadgeDisplay badgeText={badgeText} badgeVariant={badgeVariant} position="narrow" />
             )}

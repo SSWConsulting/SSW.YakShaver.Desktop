@@ -1,0 +1,105 @@
+{
+  "record": "Record",
+  "stop": "Stop",
+  "startRecording": "Start Recording",
+  "stopRecording": "Stop Recording",
+  "transcribing": "Transcribing...",
+  "keyboard": "Keyboard:",
+  "connectVideoPlatform": "Please connect a video platform below to start recording",
+  "noAudio": "No audio detected in this recording. Please re-record and make sure the correct microphone is selected and unmuted.",
+  "durationNotLoaded": "Video duration not loaded. Please wait a moment and try again.",
+  "saveToShavesFailed": "Could not save to My Shaves",
+  "saveToShavesFailedDescription": "Video processing will continue, but we couldn't save this shave to My Shaves.",
+  "autoApproveUnavailable": "Auto-approve is unavailable — shave record could not be created. You will be prompted for confirmations.",
+  "processingFailed": "Processing failed: {{error}}",
+  "youtubeUrl": {
+    "process": "Process YouTube URL",
+    "unavailableRecording": "Process YouTube URL (unavailable while recording)",
+    "unavailableNoHost": "Process YouTube URL (unavailable until a video host is connected)",
+    "unavailableNow": "Process YouTube URL (unavailable right now)",
+    "empty": "Link is empty",
+    "invalid": "Please provide a valid YouTube URL",
+    "prepareFailed": "Could not prepare this shave for a new workflow",
+    "createFailed": "Could not create a shave for this workflow",
+    "title": "Process YouTube Link",
+    "description": "Paste a published YouTube URL to process without recording.",
+    "label": "YouTube URL",
+    "processing": "Processing...",
+    "submit": "Process Link"
+  },
+  "session": {
+    "started": "Recording started",
+    "startFailed": "Failed to start recording: {{error}}",
+    "startFailedNoReason": "Failed to start recording",
+    "controlBarFailed": "Failed to show control bar: {{error}}",
+    "cameraRequired": "Camera device is required for camera-only mode",
+    "systemAudioEnabled": "System audio capture enabled",
+    "systemAudioUnavailable": "Recording without system audio - only microphone will be captured",
+    "nothingToStop": "Nothing to stop — this recording never started properly. You can try again.",
+    "completed": "Recording completed! Review your video.",
+    "saveFailed": "Failed to save recording: {{error}}",
+    "saveFailedNoReason": "Failed to save recording"
+  },
+  "source": {
+    "fetchFailed": "Failed to fetch screen sources, please try again.",
+    "devicePermission": "Camera and microphone permissions are required. Please grant permissions in your system settings.",
+    "title": "Choose a source to record",
+    "description": "Select a screen to capture, then click Start to begin recording.",
+    "camera": "Camera",
+    "selectCamera": "Select camera",
+    "noCamera": "No camera",
+    "microphone": "Microphone",
+    "selectMicrophone": "Select microphone",
+    "microphoneLevel": "Microphone input level",
+    "cameraOnly": "Camera Only",
+    "screens": "Screens",
+    "noScreens": "No screens available",
+    "start": "Start",
+    "cameraOnlyTooltip": "Camera Only - No Screen",
+    "cameraOnlyTitle": "No Screen / Camera Only",
+    "cameraOnlyDescription": "Record camera feed without screen capture"
+  },
+  "permission": {
+    "title": "Permission Required",
+    "description": "YakShaver needs permission to record your screen.",
+    "openSettings": "Open System Settings"
+  },
+  "preview": {
+    "title": "Recording Preview",
+    "checkingAudio": "Checking audio…",
+    "autoApprove": "Auto-approve all confirmations",
+    "reRecord": "Re-record",
+    "shaveIt": "Shave it",
+    "exitTitle": "Confirm Exit",
+    "exitDescription": "Exiting will discard this recording. Are you sure you want to continue?",
+    "confirmDelete": "Confirm Delete",
+    "duration": "Duration: {{duration}}",
+    "durationLoading": "Duration: Loading...",
+    "size": "Size: {{size}}"
+  },
+  "cameraWindow": {
+    "unavailable": "Camera not available",
+    "denied": "Camera access denied"
+  },
+  "anywhere": {
+    "noSubscription": {
+      "title": "No active subscription",
+      "body": "Your tenant doesn't have an active YakShaver plan, so recordings can't be processed. Choose a plan to start shaving.",
+      "action": "View plans"
+    },
+    "outOfCredits": {
+      "title": "Out of credits",
+      "body": "Your tenant has used all its YakShaver credits, so recordings can't be processed. Add credits or upgrade your plan to continue.",
+      "action": "Manage plan"
+    },
+    "selectProject": "Select a project",
+    "searchProjects": "Search projects...",
+    "loadingProjects": "Loading projects...",
+    "noProjects": "No GitHub project found. YakShaver Anywhere needs a GitHub-backed project.",
+    "progressTitle": "YakShaver Anywhere Progress",
+    "completed": "Processing complete",
+    "created": "Created:",
+    "imageViewed": "[Image frame viewed by agent]",
+    "fileRead": "Read {{name}} ({{lines}} lines)"
+  }
+}

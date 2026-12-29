@@ -66,7 +66,7 @@ export function ResetAccountSetting() {
       <SettingsSection
         title={
           <span className="flex items-center gap-2 text-danger">
-            <AlertTriangle className="h-5 w-5" />
+            <AlertTriangle className="h-4 w-4" />
             {t("reset.title")}
           </span>
         }

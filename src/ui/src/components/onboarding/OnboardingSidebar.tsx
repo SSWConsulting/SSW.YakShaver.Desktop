@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import type { ConnectorPosition, OnboardingStep, StepStatus } from "@/types/onboarding";
 import { STEPS } from "@/types/onboarding";
@@ -16,6 +17,7 @@ export function OnboardingSidebar({
   stepIconRefs,
   getSidebarStepStatus,
 }: OnboardingSidebarProps) {
+  const { t } = useTranslation("onboarding");
   return (
     <div className="hidden md:flex flex-col items-center md:w-[360px] lg:w-[440px] xl:w-[480px] h-full bg-[#1C0D05] rounded-md px-5 pt-[150px] pb-[150px]">
       <div className="w-[300px]">
@@ -25,9 +27,7 @@ export function OnboardingSidebar({
           <span className="text-3xl font-bold text-ssw-red">Yak</span>
           <span className="text-3xl">Shaver</span>
         </div>
-        <p className="text-base font-normal leading-5 text-white/[0.76] pb-6">
-          Get started by setting up your workspace.
-        </p>
+        <p className="text-base font-normal leading-5 text-white/[0.76] pb-6">{t("intro")}</p>
 
         <div ref={stepListRef} className="relative flex gap-10 flex-col">
           {connectorPositions.map((position, index) => {
@@ -80,7 +80,7 @@ export function OnboardingSidebar({
                   >
                     <img
                       src={step.icon}
-                      alt={step.title}
+                      alt={t(`steps.${step.textKey}.title`)}
                       className={`w-6 h-6 transition-opacity duration-300 ${
                         status === "pending" ? "opacity-40" : "opacity-100"
                       }`}
@@ -99,11 +99,11 @@ export function OnboardingSidebar({
                           : "text-white/[0.98]",
                     )}
                   >
-                    {step.title}
-                    {isCurrent && <span className="sr-only"> (current step)</span>}
+                    {t(`steps.${step.textKey}.title`)}
+                    {isCurrent && <span className="sr-only"> {t("currentStep")}</span>}
                   </p>
                   <p className="text-sm font-normal leading-5 text-white/[0.55]">
-                    {step.sidebarDescription}
+                    {t(`steps.${step.textKey}.sidebarDescription`)}
                   </p>
                 </div>
               </div>

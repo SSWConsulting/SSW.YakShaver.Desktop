@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { type BrowserWindow, ipcMain, screen } from "electron";
 import { createGuardedBrowserWindow } from "../../utils/devtools-guard";
+import { mainI18n } from "../i18n/main-i18n";
 
 const WINDOW_SIZE = { width: 400, height: 225 }; // 16:9 aspect ratio
 const MARGIN = 20;
@@ -28,8 +29,12 @@ export class CameraWindow {
 
     this.targetDisplayId = displayId;
     const { x, y } = this.getPosition(displayId);
+    const texts = {
+      unavailableText: mainI18n.t("recording:cameraWindow.unavailable"),
+      deniedText: mainI18n.t("recording:cameraWindow.denied"),
+    };
     const url = this.isDev
-      ? `http://localhost:3000/camera.html?deviceId=${encodeURIComponent(cameraDeviceId)}`
+      ? `http://localhost:3000/camera.html?${new URLSearchParams({ deviceId: cameraDeviceId, ...texts })}`
       : join(process.resourcesPath, "app.asar.unpacked/src/ui/dist/camera.html");
 
     this.window = createGuardedBrowserWindow({
@@ -61,7 +66,7 @@ export class CameraWindow {
     // full-screen frame overlay, hiding the camera entirely.
     this.window.setAlwaysOnTop(true, "screen-saver");
 
-    await (this.isDev ? this.window.loadURL(url) : this.window.loadFile(url));
+    await (this.isDev ? this.window.loadURL(url) : this.window.loadFile(url, { query: texts }));
 
     if (!this.isDev) {
       this.window.webContents.send("set-camera-device", cameraDeviceId);

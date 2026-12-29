@@ -1,5 +1,7 @@
+import { AppError, fromErrorInfo } from "@shared/utils/app-error";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,15 +13,17 @@ import {
 import { ipcClient } from "@/services/ipc-client";
 import type { MicrosoftAccountInfo } from "@/types";
 import { getInitials } from "@/utils";
+import { describeError } from "@/utils/backend-message";
 
 export function MicrosoftAuthManager() {
+  const { t } = useTranslation("onboarding");
   const [status, setStatus] = useState<{
     isAuthenticated: boolean;
     name?: string;
     email?: string;
   } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -38,7 +42,7 @@ export function MicrosoftAuthManager() {
         setStatus({ isAuthenticated: false });
       }
     } catch (e) {
-      setError(String(e));
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -55,7 +59,9 @@ export function MicrosoftAuthManager() {
     if (res.success) {
       await refresh();
     } else {
-      setError(res.error || "Authentication failed");
+      setError(
+        res.error ? fromErrorInfo({ ...res, error: res.error }) : new AppError("auth.failed"),
+      );
     }
     setLoading(false);
   };
@@ -71,8 +77,10 @@ export function MicrosoftAuthManager() {
   if (!status?.isAuthenticated) {
     return (
       <div className="flex items-center">
-        <Button onClick={login}>Sign In</Button>
-        {error && <span className="text-ssw-red text-xs ml-2">{error}</span>}
+        <Button onClick={login}>{t("auth.signIn")}</Button>
+        {error !== null && (
+          <span className="text-ssw-red text-xs ml-2">{describeError(error)}</span>
+        )}
       </div>
     );
   }
@@ -102,12 +110,12 @@ export function MicrosoftAuthManager() {
               className="text-red-400 hover:bg-red-500/10"
             >
               <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              <span>{t("auth.signOut")}</span>
             </DropdownMenuItem>
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && <span className="text-ssw-red text-xs ml-2">{error}</span>}
+      {error !== null && <span className="text-ssw-red text-xs ml-2">{describeError(error)}</span>}
     </div>
   );
 }

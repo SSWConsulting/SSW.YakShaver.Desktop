@@ -31,15 +31,15 @@ describe("UserSettingsIPCHandlers", () => {
   let mockStorage: Partial<UserSettingsStorage>;
   let mockHotkeyManager: Partial<HotkeyManager>;
   const applyPreferenceAsync = vi.fn();
-  const getState = vi.fn();
+  const getLanguage = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     applyPreferenceAsync.mockResolvedValue(undefined);
-    getState.mockReturnValue({ language: "zh-CN", isSelectable: true });
+    getLanguage.mockReturnValue("zh-CN");
     vi.mocked(LanguageManager.getInstance).mockReturnValue({
       applyPreferenceAsync,
-      getState,
+      getLanguage,
     } as unknown as LanguageManager);
 
     mockStorage = {
@@ -76,7 +76,7 @@ describe("UserSettingsIPCHandlers", () => {
       (call) => call[0] === IPC_CHANNELS.SETTINGS_GET_LANGUAGE,
     );
 
-    expect(await getLanguageCall?.[1]()).toEqual({ language: "zh-CN", isSelectable: true });
+    expect(await getLanguageCall?.[1]()).toBe("zh-CN");
   });
 
   it("should sync hotkeys to tray on initialize", async () => {

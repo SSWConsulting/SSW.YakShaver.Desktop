@@ -1,0 +1,43 @@
+{
+  "stepOf": "第 {{step}} 步，共 {{total}} 步",
+  "intro": "先完成工作区设置，即可开始使用。",
+  "currentStep": "（当前步骤）",
+  "previous": "< 上一步",
+  "next": "下一步",
+  "finish": "完成",
+  "steps": {
+    "videoHosting": {
+      "title": "视频平台",
+      "description": "选择用于托管视频的平台。",
+      "sidebarDescription": "授权 YakShaver 为你发布视频。"
+    },
+    "llm": {
+      "title": "连接 LLM",
+      "description": "连接 LLM，用于转录录制内容并处理你的请求。",
+      "sidebarDescription": "设置你的 LLM 提供商"
+    },
+    "mcp": {
+      "title": "连接 MCP 服务器",
+      "description": "选择 YakShaver 要连接和使用的 MCP 服务器。",
+      "sidebarDescription": "连接 MCP 服务器，让 YakShaver 使用其中的工具。"
+    }
+  },
+  "mcpHelp": {
+    "label": "什么是 MCP 服务器？",
+    "text": "YakShaver 通过 MCP 服务器使用 GitHub、Jira、Azure DevOps 等服务的工具。MCP 是 Model Context Protocol（模型上下文协议）的缩写。"
+  },
+  "llm": {
+    "saved": "LLM 配置已保存",
+    "validated": "API Key 验证成功",
+    "connectFailed": "无法连接到 LLM 提供商",
+    "transcriptionRequired": "需要转录模型",
+    "transcriptionUnsupported": "{{provider}} 不支持视频转录，请添加一个转录模型。",
+    "transcriptionModel": "转录模型"
+  },
+  "auth": {
+    "signIn": "登录",
+    "signOut": "退出登录",
+    "connected": "已连接",
+    "connecting": "正在连接……（{{seconds}} 秒）"
+  }
+}

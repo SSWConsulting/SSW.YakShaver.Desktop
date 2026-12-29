@@ -69,7 +69,7 @@ export function TelemetryUsageDataSetting() {
 
   const title = (
     <span className="flex items-center gap-2">
-      <BarChart3 className="h-5 w-5" />
+      <BarChart3 className="h-4 w-4" />
       {t("telemetry.title")}
     </span>
   );
