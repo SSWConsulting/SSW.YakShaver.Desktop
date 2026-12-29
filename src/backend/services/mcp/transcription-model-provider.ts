@@ -3,6 +3,7 @@ import type { TranscriptSegment } from "@shared/types/transcript";
 import { type TranscriptionModel, experimental_transcribe as transcribe } from "ai";
 import { LLM_PROVIDER_CONFIGS } from "../../../shared/llm/llm-providers";
 import type { LLMConfig } from "../../../shared/types/llm";
+import { AppError } from "../../../shared/utils/app-error";
 import { LlmStorage } from "../storage/llm-storage";
 import { LLM_PROVIDER_FACTORIES } from "./llm-provider-factories";
 
@@ -25,14 +26,12 @@ export class TranscriptionModelProvider {
     const llmConfig: LLMConfig =
       (await LlmStorage.getInstance().getLLMConfig())?.transcriptionModel ??
       (() => {
-        throw new Error("[TranscriptionModelProvider]: LLM transcription configuration not found");
+        throw new AppError("llm.transcriptionNotConfigured");
       })();
 
     const config = LLM_PROVIDER_CONFIGS[llmConfig.provider];
     if (!config || !config.defaultTranscriptionModel) {
-      throw new Error(
-        `[TranscriptionModelProvider]: Unsupported LLM provider: ${llmConfig.provider}`,
-      );
+      throw new AppError("llm.transcriptionUnsupported", { provider: llmConfig.provider });
     }
 
     console.log(

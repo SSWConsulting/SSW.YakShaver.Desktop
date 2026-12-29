@@ -1,7 +1,9 @@
 import { Wand2 } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { resetOnboarding } from "@/components/onboarding/OnboardingWizard";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import {
   AlertDialog,
@@ -17,25 +19,26 @@ import { Button } from "../../ui/button";
 import { SettingsSection } from "../SettingsSection";
 
 export function SetupWizardSetting() {
+  const { t } = useTranslation(["settings", "common"]);
   const [isWizardDialogOpen, setIsWizardDialogOpen] = useState(false);
 
   const handleOpenWizardConfirm = useCallback(async () => {
     setIsWizardDialogOpen(false);
     try {
       resetOnboarding();
-      toast.success("Onboarding wizard will open on next restart. Restarting app...");
+      toast.success(i18n.t("settings:wizard.restarting"));
 
       setTimeout(async () => {
         try {
           await ipcClient.app.restart();
         } catch (error) {
           console.error("Failed to restart app:", error);
-          toast.error("Failed to restart app. Please restart manually.");
+          toast.error(i18n.t("common:restartFailed"));
         }
       }, 1000);
     } catch (error) {
       console.error("Failed to reset onboarding", error);
-      toast.error("Failed to open wizard");
+      toast.error(i18n.t("settings:wizard.openFailed"));
     }
   }, []);
 
@@ -45,31 +48,31 @@ export function SetupWizardSetting() {
         title={
           <>
             <Wand2 className="h-5 w-5" />
-            Setup Wizard
+            {t("wizard.title")}
           </>
         }
-        description="Re-run the initial setup wizard to configure your services again."
+        description={t("wizard.description")}
       >
         {/* #880 AC17: no longer full-width — a single optional action doesn't warrant it on desktop. */}
-        <Button onClick={() => setIsWizardDialogOpen(true)}>Open Wizard</Button>
+        <Button onClick={() => setIsWizardDialogOpen(true)}>{t("wizard.open")}</Button>
       </SettingsSection>
 
       <AlertDialog open={isWizardDialogOpen} onOpenChange={setIsWizardDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Open Wizard?</AlertDialogTitle>
+            <AlertDialogTitle>{t("wizard.confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will restart the app.
-              <p className="mt-3 font-semibold">Do you want to continue?</p>
+              {t("wizard.confirmRestart")}
+              <p className="mt-3 font-semibold">{t("wizard.confirmQuestion")}</p>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common:cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleOpenWizardConfirm}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              Continue
+              {t("common:continue")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

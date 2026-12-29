@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { CustomPrompt } from "@/types";
 import { Button } from "../../ui/button";
 
@@ -7,6 +8,7 @@ interface PromptCardProps {
 }
 
 export function PromptCard({ prompt, onEdit }: PromptCardProps) {
+  const { t } = useTranslation(["settings", "common"]);
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3 overflow-hidden">
       <div className="flex-1 min-w-0">
@@ -29,7 +31,7 @@ export function PromptCard({ prompt, onEdit }: PromptCardProps) {
           size="sm"
           className="cursor-pointer"
         >
-          Edit
+          {t("common:edit")}
         </Button>
       </div>
     </div>

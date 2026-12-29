@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OAuthTokens } from "@ai-sdk/mcp";
 import { shell } from "electron";
+import { AppError } from "../../../shared/utils/app-error";
 import { config } from "../../config/env";
 import { delay } from "../../utils/async-utils";
 import { formatAndReportError } from "../../utils/error-utils";
@@ -35,21 +36,23 @@ interface McpOAuthStartRequestOptions {
   attemptId?: string;
 }
 
-const OAUTH_TIMEOUT_ERROR = "MCP OAuth session timed out. Reconnect the MCP server.";
-
-class McpOAuthResultError extends Error {
+/** The backend refused the result for good, so polling again cannot help. */
+class McpOAuthResultError extends AppError<
+  "mcp.oauthSessionExpired" | "mcp.signInExpired" | "mcp.accountNotLinked"
+> {
   constructor(
-    message: string,
+    code: "mcp.oauthSessionExpired" | "mcp.signInExpired" | "mcp.accountNotLinked",
+    /** Read by `MCPServerClient.isAuthError()` to recognise a 401. */
     readonly status: number,
   ) {
-    super(message);
+    super(code);
     this.name = "McpOAuthResultError";
   }
 }
 
-class McpOAuthTimeoutError extends Error {
+class McpOAuthTimeoutError extends AppError<"mcp.oauthTimedOut"> {
   constructor() {
-    super(OAUTH_TIMEOUT_ERROR);
+    super("mcp.oauthTimedOut");
     this.name = "McpOAuthTimeoutError";
   }
 }
@@ -235,7 +238,7 @@ export function resolveMcpOAuthTimeoutMs(
 async function getPortalAccessToken(): Promise<string> {
   const accessToken = await IdentityServerAuthService.getInstance().getAccessToken();
   if (!accessToken) {
-    throw new Error("Sign in to YakShaver before connecting an MCP server");
+    throw new AppError("mcp.signInRequired");
   }
   return accessToken;
 }
@@ -273,19 +276,22 @@ function getOAuthRequestSignal(parentSignal?: AbortSignal): AbortSignal {
   return parentSignal ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
 }
 
-function createOAuthNetworkError(action: string, cause: unknown): Error {
+function createOAuthNetworkError(request: "Start" | "Result", cause: unknown): Error {
   const errorName = isRecord(cause) && typeof cause.name === "string" ? cause.name : undefined;
   if (errorName === "TimeoutError") {
-    return new Error(`Timed out while trying to ${action}. Try again.`, { cause });
+    return withCause(new AppError(`mcp.oauth${request}TimedOut`), cause);
   }
   if (errorName === "AbortError") {
+    const action = request === "Start" ? "start MCP OAuth" : "retrieve the MCP OAuth result";
     return new Error(`Cancelled while trying to ${action}.`, { cause });
   }
 
-  return new Error(
-    `Failed to ${action}. Ensure the YakShaver backend is running and its SSL certificate is trusted.`,
-    { cause },
-  );
+  return withCause(new AppError(`mcp.oauth${request}Unreachable`), cause);
+}
+
+function withCause(error: Error, cause: unknown): Error {
+  error.cause = cause;
+  return error;
 }
 
 async function requestMcpOAuthStart(
@@ -313,11 +319,13 @@ async function requestMcpOAuthStart(
       headers,
     });
   } catch (error) {
-    throw createOAuthNetworkError("start MCP OAuth", error);
+    throw createOAuthNetworkError("Start", error);
   }
 
   if (!response.ok) {
-    throw new Error(await getOAuthResponseError(response, "Failed to start MCP OAuth"));
+    throw new AppError("mcp.oauthStartFailed", {
+      detail: await getOAuthResponseError(response, "Failed to start MCP OAuth"),
+    });
   }
 
   return await response.json();
@@ -362,7 +370,7 @@ async function getRecoverableOAuthResult(
     if (signal.aborted) {
       throw new Error("MCP OAuth result polling was cancelled", { cause: error });
     }
-    throw createOAuthNetworkError("retrieve the MCP OAuth result", error);
+    throw createOAuthNetworkError("Result", error);
   }
 
   if (response.status === 202) {
@@ -370,10 +378,7 @@ async function getRecoverableOAuthResult(
   }
 
   if (response.status === 404) {
-    throw new McpOAuthResultError(
-      "MCP OAuth session expired or was already used. Reconnect the MCP server.",
-      response.status,
-    );
+    throw new McpOAuthResultError("mcp.oauthSessionExpired", response.status);
   }
 
   // Both are terminal, but they need different advice. 401 means the sign-in itself is no longer
@@ -381,24 +386,15 @@ async function getRecoverableOAuthResult(
   // not linked to a YakShaver tenant or user — signing in again cannot change that, so telling the
   // user to do it would send them round a loop.
   if (response.status === 401) {
-    throw new McpOAuthResultError(
-      "Your YakShaver sign-in expired. Sign in again before reconnecting.",
-      response.status,
-    );
+    throw new McpOAuthResultError("mcp.signInExpired", response.status);
   }
 
   if (response.status === 403) {
-    throw new McpOAuthResultError(
-      "This account is not linked to a YakShaver tenant. Ask your administrator to add it.",
-      response.status,
-    );
+    throw new McpOAuthResultError("mcp.accountNotLinked", response.status);
   }
 
   if (!response.ok) {
-    throw new McpOAuthResultError(
-      await getOAuthResponseError(response, "Failed to retrieve MCP OAuth result"),
-      response.status,
-    );
+    throw new Error(await getOAuthResponseError(response, "Failed to retrieve MCP OAuth result"));
   }
 
   const data: unknown = await response.json();
@@ -428,11 +424,7 @@ async function consumeRecoverableOAuthResultAfterDeepLink(
 }
 
 function isTerminalOAuthResultError(error: unknown): boolean {
-  return (
-    (error instanceof McpOAuthResultError &&
-      (error.status === 401 || error.status === 403 || error.status === 404)) ||
-    error instanceof McpOAuthTimeoutError
-  );
+  return error instanceof McpOAuthResultError || error instanceof McpOAuthTimeoutError;
 }
 
 function delayUntilNextPoll(ms: number, signal: AbortSignal): Promise<void> {
@@ -623,7 +615,7 @@ export async function waitForTokens(
       }
       console.warn(`[McpOAuth] Authorization failed for server ${serverId}`);
       cleanup();
-      reject(new Error("Authorization was cancelled or failed. Please try again."));
+      reject(new AppError("mcp.oauthDeclined"));
     };
 
     tokenStorage.on(McpOAuthTokenStorage.TOKENS_UPDATED_EVENT, onTokensUpdated);

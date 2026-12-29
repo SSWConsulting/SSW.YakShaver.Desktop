@@ -1,6 +1,7 @@
 import path from "node:path";
 import { app } from "electron";
 import tmp from "tmp";
+import { AppError } from "../../../shared/utils/app-error";
 import type { VideoUploadResult } from "../auth/types";
 import { defaultProcessSpawner, type IProcessSpawner } from "../process/process-spawner";
 
@@ -22,10 +23,14 @@ function getYtDlpPath(): string {
   return path.join(process.cwd(), "node_modules", "youtube-dl-exec", "bin", YT_DLP_EXECUTABLE);
 }
 
+function isMissingBinary(message: string): boolean {
+  return message.includes("ENOENT") || message.includes("no such file or directory");
+}
+
 function formatYtDlpError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
 
-  if (message.includes("ENOENT") || message.includes("no such file or directory")) {
+  if (isMissingBinary(message)) {
     if (app.isPackaged) {
       return `${message}. The bundled yt-dlp binary appears to be missing. Please reinstall or repair the app, and contact support if the problem persists.`;
     }
@@ -177,7 +182,10 @@ export class YouTubeDownloadService {
       await this.runYtDlp(args);
       return outputPath;
     } catch (error) {
-      throw new Error(`Failed to download video: ${formatYtDlpError(error)}`);
+      const detail = error instanceof Error ? error.message : String(error);
+      throw app.isPackaged && isMissingBinary(detail)
+        ? new AppError("video.downloaderMissing", { detail })
+        : new AppError("video.downloadFailed", { detail: formatYtDlpError(error) });
     }
   }
 }

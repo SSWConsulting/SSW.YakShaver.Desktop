@@ -1,6 +1,7 @@
 import type { TelemetrySettings } from "@shared/types/telemetry";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 
@@ -31,10 +32,12 @@ export function useTelemetryConsent(): UseTelemetryConsentReturn {
         setHasMadeDecision(result.data.consentStatus !== "pending");
         setIsEnabled(result.data.consentStatus === "granted");
       } else {
-        toast.error("Failed to load telemetry settings");
+        toast.error(i18n.t("settings:telemetry.loadFailed"));
       }
     } catch (error) {
-      toast.error(`Failed to load telemetry settings: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.loadFailedWithReason", { error: formatErrorMessage(error) }),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -49,12 +52,14 @@ export function useTelemetryConsent(): UseTelemetryConsentReturn {
         setSettings(result.data);
         setHasMadeDecision(result.data.consentStatus !== "pending");
         setIsEnabled(result.data.consentStatus === "granted");
-        toast.success("Telemetry settings updated");
+        toast.success(i18n.t("settings:telemetry.updated"));
       } else {
-        toast.error("Failed to update telemetry settings");
+        toast.error(i18n.t("settings:telemetry.updateFailed"));
       }
     } catch (error) {
-      toast.error(`Failed to update telemetry settings: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.updateFailedWithReason", { error: formatErrorMessage(error) }),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -72,12 +77,14 @@ export function useTelemetryConsent(): UseTelemetryConsentReturn {
 
       if (result.success) {
         await refreshSettings();
-        toast.success("Thank you! Telemetry is now enabled");
+        toast.success(i18n.t("settings:telemetry.enabled"));
       } else {
-        toast.error("Failed to save consent");
+        toast.error(i18n.t("settings:telemetry.consentFailed"));
       }
     } catch (error) {
-      toast.error(`Failed to save consent: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.consentFailedWithReason", { error: formatErrorMessage(error) }),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -92,12 +99,16 @@ export function useTelemetryConsent(): UseTelemetryConsentReturn {
 
       if (result.success) {
         await refreshSettings();
-        toast.success("Telemetry has been disabled");
+        toast.success(i18n.t("settings:telemetry.disabled"));
       } else {
-        toast.error("Failed to save preference");
+        toast.error(i18n.t("settings:telemetry.preferenceFailed"));
       }
     } catch (error) {
-      toast.error(`Failed to save preference: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.preferenceFailedWithReason", {
+          error: formatErrorMessage(error),
+        }),
+      );
     } finally {
       setIsLoading(false);
     }

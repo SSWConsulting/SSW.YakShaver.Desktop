@@ -1,5 +1,6 @@
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MCP_HEALTH_REFRESH_EVENT } from "../home/mcp-status";
 import { STATUS_DASHBOARD_REFRESH_EVENT } from "../layout/status-dashboard";
 import { Button } from "../ui/button";
@@ -27,45 +28,16 @@ const SETTINGS_PANEL_ID = "settings-tabpanel";
 
 type LeaveHandler = () => Promise<boolean>;
 
-interface SettingsTab {
-  id: string;
-  label: string;
-}
-
-const TABS: SettingsTab[] = [
-  {
-    id: "general",
-    label: "General",
-  },
-  {
-    id: "videoHost",
-    label: "Video Host",
-  },
-  {
-    id: "llm",
-    label: "Model Settings",
-  },
-  {
-    id: "mcp",
-    label: "MCP Settings",
-  },
-  {
-    id: "prompts",
-    label: "Custom Prompts",
-  },
-  {
-    id: "advanced",
-    label: "Advanced",
-  },
-  {
-    id: "account",
-    label: "Account",
-  },
-  {
-    id: "release",
-    label: "Releases",
-  },
-];
+const TABS = [
+  { id: "general", labelKey: "tabs.general" },
+  { id: "videoHost", labelKey: "tabs.videoHost" },
+  { id: "llm", labelKey: "tabs.llm" },
+  { id: "mcp", labelKey: "tabs.mcp" },
+  { id: "prompts", labelKey: "tabs.prompts" },
+  { id: "advanced", labelKey: "tabs.advanced" },
+  { id: "account", labelKey: "tabs.account" },
+  { id: "release", labelKey: "tabs.release" },
+] as const;
 
 const TAB_ALIASES: Record<string, string> = {
   github: "mcp",
@@ -77,6 +49,7 @@ const TAB_ALIASES: Record<string, string> = {
 };
 
 export function SettingsDialog() {
+  const { t } = useTranslation("settings");
   const [open, setOpen] = useState(false);
   const [activeTabId, setActiveTabId] = useState<string>(TABS[0]?.id ?? "release");
   const leaveHandlerRef = useRef<LeaveHandler | null>(null);
@@ -168,9 +141,10 @@ export function SettingsDialog() {
     [activeTabId, registerLeaveHandler],
   );
 
+  const tabs = useMemo(() => TABS.map(({ id, labelKey }) => ({ id, label: t(labelKey) })), [t]);
   const activeTab = useMemo(
-    () => TABS.find((tab) => tab.id === activeTabId) ?? TABS[0],
-    [activeTabId],
+    () => tabs.find((tab) => tab.id === activeTabId) ?? tabs[0],
+    [tabs, activeTabId],
   );
 
   // #878 — per-tab critical configuration state for the side-nav indicators.
@@ -182,10 +156,10 @@ export function SettingsDialog() {
         <Button
           size="chunky"
           className="flex items-center justify-start gap-2 text-white/60 bg-transparent hover:text-white hover:bg-white/10 transition-colors duration-300"
-          aria-label="Open settings"
+          aria-label={t("dialog.open")}
         >
           <Settings className="h-5 w-5" />
-          <span className="text-xl">Settings</span>
+          <span className="text-xl">{t("dialog.title")}</span>
         </Button>
       </DialogTrigger>
 
@@ -195,13 +169,15 @@ export function SettingsDialog() {
             Radix Dialog accessibility (aria-labelledby/aria-describedby + screen
             readers). The active tab name makes the accessible title specific. */}
         <DialogHeader className="sr-only">
-          <DialogTitle>{activeTab ? `Settings — ${activeTab.label}` : "Settings"}</DialogTitle>
-          <DialogDescription>Configure YakShaver preferences and integrations.</DialogDescription>
+          <DialogTitle>
+            {activeTab ? t("dialog.titleWithTab", { tab: activeTab.label }) : t("dialog.title")}
+          </DialogTitle>
+          <DialogDescription>{t("dialog.description")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex gap-6 flex-1 min-h-0 overflow-hidden">
           <SettingsNav
-            tabs={TABS}
+            tabs={tabs}
             activeTabId={activeTabId}
             panelId={SETTINGS_PANEL_ID}
             onSelect={attemptTabChange}

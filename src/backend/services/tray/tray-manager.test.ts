@@ -1,5 +1,6 @@
 import type { BrowserWindow } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mainI18n } from "../i18n/main-i18n";
 import { TrayManager } from "./tray-manager";
 
 const { mockTray, mockAppQuit } = vi.hoisted(() => ({
@@ -93,6 +94,25 @@ describe("TrayManager", () => {
 
     it("should not throw if tray not created", () => {
       expect(() => trayManager.updateTrayMenu()).not.toThrow();
+    });
+  });
+
+  describe("localisation", () => {
+    it("should show Chinese labels when the app language is Chinese", async () => {
+      await mainI18n.changeLanguage("zh-CN");
+      try {
+        trayManager.createTray();
+        trayManager.setRecordHotkey("PrintScreen");
+
+        const template = mockTray.setContextMenu.mock.lastCall?.[0] as Array<{ label?: string }>;
+        expect(template.map((item) => item.label).filter(Boolean)).toEqual([
+          "录制 Shave（PrintScreen）",
+          "打开 YakShaver",
+          "退出 YakShaver",
+        ]);
+      } finally {
+        await mainI18n.changeLanguage("en");
+      }
     });
   });
 

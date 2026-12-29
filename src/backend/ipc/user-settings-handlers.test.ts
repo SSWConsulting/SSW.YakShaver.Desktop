@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { LanguageManager } from "../services/i18n/language-manager";
 import { HotkeyManager } from "../services/settings/hotkey-manager";
 import { UserSettingsStorage } from "../services/storage/user-settings-storage";
 import type { TrayManager } from "../services/tray/tray-manager";
@@ -19,6 +20,7 @@ vi.mock("electron", () => ({
   },
 }));
 
+vi.mock("../services/i18n/language-manager");
 vi.mock("../services/settings/hotkey-manager");
 vi.mock("../services/storage/user-settings-storage");
 vi.mock("../services/tray/tray-manager");
@@ -28,9 +30,17 @@ describe("UserSettingsIPCHandlers", () => {
   let mockTrayManager: TrayManager;
   let mockStorage: Partial<UserSettingsStorage>;
   let mockHotkeyManager: Partial<HotkeyManager>;
+  const applyPreferenceAsync = vi.fn();
+  const getState = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    applyPreferenceAsync.mockResolvedValue(undefined);
+    getState.mockReturnValue({ language: "zh-CN", isSelectable: true });
+    vi.mocked(LanguageManager.getInstance).mockReturnValue({
+      applyPreferenceAsync,
+      getState,
+    } as unknown as LanguageManager);
 
     mockStorage = {
       getSettingsAsync: vi.fn().mockResolvedValue({
@@ -59,6 +69,14 @@ describe("UserSettingsIPCHandlers", () => {
   it("should register IPC handlers on instantiation", () => {
     expect(ipcMain.handle).toHaveBeenCalledWith(IPC_CHANNELS.SETTINGS_GET, expect.any(Function));
     expect(ipcMain.handle).toHaveBeenCalledWith(IPC_CHANNELS.SETTINGS_UPDATE, expect.any(Function));
+  });
+
+  it("should return the effective language", async () => {
+    const getLanguageCall = (ipcMain.handle as Mock).mock.calls.find(
+      (call) => call[0] === IPC_CHANNELS.SETTINGS_GET_LANGUAGE,
+    );
+
+    expect(await getLanguageCall?.[1]()).toEqual({ language: "zh-CN", isSelectable: true });
   });
 
   it("should sync hotkeys to tray on initialize", async () => {
@@ -161,6 +179,27 @@ describe("UserSettingsIPCHandlers", () => {
       expect(mockTrayManager.setRecordHotkey).toHaveBeenCalledWith("Ctrl+New");
     });
 
+    it("codes a shortcut that another application uses", async () => {
+      (mockHotkeyManager.registerHotkeys as Mock).mockReturnValue({
+        success: false,
+        failedActions: [
+          {
+            keybind: "Ctrl+R",
+            reason: 'Hotkey "Ctrl+R" is already in use by another application',
+            inUse: true,
+          },
+        ],
+      });
+
+      expect(await updateHandler({}, { hotkeys: { startRecording: "Ctrl+R" } })).toEqual({
+        success: false,
+        error:
+          'Failed to register "Ctrl+R": Hotkey "Ctrl+R" is already in use by another application',
+        errorCode: "shortcut.inUse",
+        errorParams: { shortcut: "Ctrl+R" },
+      });
+    });
+
     it("should handle hotkey update failure", async () => {
       const patch = { hotkeys: { startRecording: "Invalid" } };
       (mockHotkeyManager.registerHotkeys as Mock).mockReturnValue({
@@ -218,6 +257,43 @@ describe("UserSettingsIPCHandlers", () => {
         openAtLogin: true,
         openAsHidden: false,
       });
+    });
+
+    it("should save a language change and then apply it", async () => {
+      const result = await updateHandler({}, { language: "zh-CN" });
+
+      expect(result).toEqual({ success: true });
+      expect(mockStorage.updateSettingsAsync).toHaveBeenCalledWith({ language: "zh-CN" });
+      expect(applyPreferenceAsync).toHaveBeenCalledWith("zh-CN");
+      expect((mockStorage.updateSettingsAsync as Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        applyPreferenceAsync.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("should apply a language change sent together with hotkeys", async () => {
+      const result = await updateHandler(
+        {},
+        { language: "zh-CN", hotkeys: { startRecording: "Ctrl+Alt+S" } },
+      );
+
+      expect(result).toEqual({ success: true });
+      expect(mockTrayManager.setRecordHotkey).toHaveBeenCalledWith("Ctrl+Alt+S");
+      expect(applyPreferenceAsync).toHaveBeenCalledWith("zh-CN");
+    });
+
+    it("should not apply a language change that could not be saved", async () => {
+      (mockStorage.updateSettingsAsync as Mock).mockRejectedValue(new Error("disk full"));
+
+      await expect(updateHandler({}, { language: "zh-CN" })).rejects.toThrow("disk full");
+
+      expect(applyPreferenceAsync).not.toHaveBeenCalled();
+    });
+
+    it("should reject an unsupported language", async () => {
+      const result = await updateHandler({}, { language: "de" });
+
+      expect(result).toMatchObject({ success: false, error: "Invalid settings data" });
+      expect(applyPreferenceAsync).not.toHaveBeenCalled();
     });
 
     it("should broadcast hotkey changes to windows", async () => {

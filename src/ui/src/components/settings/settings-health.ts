@@ -2,7 +2,9 @@ import { PRESET_SERVER_IDS } from "@shared/mcp/preset-servers";
 import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { checkServerHealthWithTimeout } from "@/components/home/mcp-status";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import type { HealthStatusInfo } from "@/types";
 
@@ -98,7 +100,7 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
     map.llm = {
       tabId: "llm",
       severity: "critical",
-      message: "No language model API key is configured.",
+      message: i18n.t("settings:health.noApiKey"),
     };
   }
 
@@ -119,8 +121,8 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
       severity: "critical",
       message:
         readiness.state === "not-installed"
-          ? "Claude Code CLI not found."
-          : "Claude Code isn't signed in.",
+          ? i18n.t("settings:health.claudeNotFound")
+          : i18n.t("settings:health.claudeSignedOut"),
     };
   }
 
@@ -131,11 +133,13 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
     .filter((server) => inputs.mcpHealthById[server.id]?.isHealthy === false)
     .map((server) => server.name);
   if (disconnected.length > 0) {
-    const verb = disconnected.length === 1 ? "is" : "are";
     map.mcp = {
       tabId: "mcp",
       severity: "critical",
-      message: `${disconnected.join(", ")} ${verb} disconnected. New backlog items can't be created until reconnected.`,
+      message: i18n.t("settings:health.providersDisconnected", {
+        count: disconnected.length,
+        names: disconnected.join(i18n.t("common:listSeparator")),
+      }),
     };
   }
 
@@ -149,7 +153,9 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
  * the pages themselves.
  */
 export function useSettingsTabHealth(open: boolean): SettingsHealthMap {
-  const [health, setHealth] = useState<SettingsHealthMap>({});
+  // Re-renders on a language change, so messages already on screen are re-derived in the new one.
+  useTranslation();
+  const [inputs, setInputs] = useState<SettingsHealthInputs | null>(null);
 
   const check = useCallback(async () => {
     try {
@@ -186,17 +192,10 @@ export function useSettingsTabHealth(open: boolean): SettingsHealthMap {
         }),
       );
 
-      setHealth(
-        deriveSettingsHealth({
-          llmConfig,
-          mcpServers,
-          mcpHealthById,
-          orchestratorReadiness,
-        }),
-      );
+      setInputs({ llmConfig, mcpServers, mcpHealthById, orchestratorReadiness });
     } catch {
       // Couldn't read config — say nothing rather than show a misleading indicator.
-      setHealth({});
+      setInputs(null);
     }
   }, []);
 
@@ -214,5 +213,5 @@ export function useSettingsTabHealth(open: boolean): SettingsHealthMap {
     };
   }, [open, check]);
 
-  return health;
+  return inputs ? deriveSettingsHealth(inputs) : {};
 }

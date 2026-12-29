@@ -8,6 +8,7 @@ import { RecordingService } from "../services/recording/recording-service";
 import { ScreenFrameWindow } from "../services/recording/screen-frame-window";
 import { formatAndReportError, formatErrorMessage } from "../utils/error-utils";
 import { IPC_CHANNELS } from "./channels";
+import { withErrorCode } from "./coded-handler";
 
 export class ScreenRecordingIPCHandlers {
   private service = RecordingService.getInstance();
@@ -24,7 +25,7 @@ export class ScreenRecordingIPCHandlers {
       [IPC_CHANNELS.START_RECORDING_TIMER]: () => this.service.startRecordingTimer(),
       [IPC_CHANNELS.STOP_SCREEN_RECORDING]: (_: unknown, videoData: Uint8Array) =>
         this.service.handleStopRecording(videoData),
-      [IPC_CHANNELS.LIST_SCREEN_SOURCES]: () => this.service.listSources(),
+      [IPC_CHANNELS.LIST_SCREEN_SOURCES]: withErrorCode(() => this.service.listSources()),
       [IPC_CHANNELS.HIGHLIGHT_SCREEN_SOURCE_SELECTION]: async (
         _: unknown,
         sourceId?: string | null,

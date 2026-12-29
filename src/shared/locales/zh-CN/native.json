@@ -1,0 +1,41 @@
+{
+  "menu": {
+    "file": "文件",
+    "edit": "编辑",
+    "view": "视图",
+    "help": "帮助",
+    "quit": "退出",
+    "undo": "撤销",
+    "redo": "重做",
+    "cut": "剪切",
+    "copy": "复制",
+    "paste": "粘贴",
+    "selectAll": "全选",
+    "reload": "重新加载",
+    "forceReload": "强制重新加载",
+    "resetZoom": "实际大小",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "toggleDevTools": "切换开发者工具",
+    "about": "关于 YakShaver",
+    "services": "服务",
+    "hide": "隐藏 YakShaver",
+    "hideOthers": "隐藏其他",
+    "showAll": "全部显示",
+    "quitApp": "退出 YakShaver"
+  },
+  "about": {
+    "detail": "版本：{{version}}\n提交：{{commit}}",
+    "ok": "确定"
+  },
+  "tray": {
+    "record": "录制 Shave",
+    "recordWithHotkey": "录制 Shave（{{hotkey}}）",
+    "open": "打开 YakShaver",
+    "quit": "退出 YakShaver"
+  },
+  "databaseError": {
+    "title": "数据库初始化失败",
+    "message": "无法初始化数据库。应用会继续运行，但数据可能无法保存。\n\n错误：{{error}}"
+  }
+}

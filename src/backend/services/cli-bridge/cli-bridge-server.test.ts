@@ -7,17 +7,23 @@ import type { BridgeServices } from "./bridge-router";
 // A throwaway userData dir so the token file lands somewhere harmless.
 // vi.mock factories are hoisted above imports, so compute the path via
 // vi.hoisted so the electron mock can reference it.
-const { TEST_USER_DATA, setLoginItemSettingsMock, updateSettingsAsyncMock, getSettingsAsyncMock } =
-  vi.hoisted(() => {
-    const os = require("node:os") as typeof import("node:os");
-    const path = require("node:path") as typeof import("node:path");
-    return {
-      TEST_USER_DATA: path.join(os.tmpdir(), `yakshaver-bridge-test-${process.pid}`),
-      setLoginItemSettingsMock: vi.fn(),
-      updateSettingsAsyncMock: vi.fn().mockResolvedValue(undefined),
-      getSettingsAsyncMock: vi.fn().mockResolvedValue({}),
-    };
-  });
+const {
+  TEST_USER_DATA,
+  setLoginItemSettingsMock,
+  updateSettingsAsyncMock,
+  getSettingsAsyncMock,
+  applyPreferenceAsyncMock,
+} = vi.hoisted(() => {
+  const os = require("node:os") as typeof import("node:os");
+  const path = require("node:path") as typeof import("node:path");
+  return {
+    TEST_USER_DATA: path.join(os.tmpdir(), `yakshaver-bridge-test-${process.pid}`),
+    setLoginItemSettingsMock: vi.fn(),
+    updateSettingsAsyncMock: vi.fn().mockResolvedValue(undefined),
+    getSettingsAsyncMock: vi.fn().mockResolvedValue({}),
+    applyPreferenceAsyncMock: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 vi.mock("electron", () => ({
   app: {
@@ -37,6 +43,9 @@ vi.mock("../storage/user-settings-storage", () => ({
       updateSettingsAsync: updateSettingsAsyncMock,
     }),
   },
+}));
+vi.mock("../i18n/language-manager", () => ({
+  LanguageManager: { getInstance: () => ({ applyPreferenceAsync: applyPreferenceAsyncMock }) },
 }));
 vi.mock("../mcp/mcp-server-manager", () => ({ MCPServerManager: {} }));
 
@@ -159,6 +168,22 @@ describe("createDefaultServices - settings side effects", () => {
   beforeEach(() => {
     setLoginItemSettingsMock.mockClear();
     updateSettingsAsyncMock.mockClear();
+    applyPreferenceAsyncMock.mockClear();
+  });
+
+  it("applies a language change", async () => {
+    const services = createDefaultServices();
+    await services.settings.updateSettingsAsync({ language: "en" });
+
+    expect(updateSettingsAsyncMock).toHaveBeenCalledWith({ language: "en" });
+    expect(applyPreferenceAsyncMock).toHaveBeenCalledWith("en");
+  });
+
+  it("does not touch the language when it is absent from the patch", async () => {
+    const services = createDefaultServices();
+    await services.settings.updateSettingsAsync({ toolApprovalMode: "yolo" });
+
+    expect(applyPreferenceAsyncMock).not.toHaveBeenCalled();
   });
 
   it("registers the OS login item when openAtLogin is set", async () => {

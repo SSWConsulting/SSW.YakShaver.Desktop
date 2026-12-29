@@ -1,11 +1,13 @@
 import { FlaskConical } from "lucide-react";
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import { useAdvancedSettings } from "@/contexts/AdvancedSettingsContext";
 import { SettingsPageHeader } from "../SettingsPageHeader";
 import { SettingsSection } from "../SettingsSection";
 
 export function AdvancedSettingsPanel() {
+  const { t } = useTranslation("settings");
   const { isYoutubeUrlWorkflowEnabled, setYoutubeUrlWorkflowEnabled } = useAdvancedSettings();
   const inputId = useId();
 
@@ -13,13 +15,13 @@ export function AdvancedSettingsPanel() {
     <div className="flex flex-col gap-6">
       <SettingsPageHeader
         icon={FlaskConical}
-        title="Advanced Settings"
-        description="Toggle experimental workflows and power-user options. These settings affect how controls appear in the main workspace."
+        title={t("advanced.title")}
+        description={t("advanced.description")}
       />
 
       <SettingsSection
-        title="YouTube URL Workflow"
-        description="Adds an upload button next to the recording controls that opens a dialog where you can paste an existing YouTube link for processing without recording a new video."
+        title={t("advanced.youtubeUrl.title")}
+        description={t("advanced.youtubeUrl.description")}
         contentClassName="flex items-center justify-between gap-4"
       >
         <Switch

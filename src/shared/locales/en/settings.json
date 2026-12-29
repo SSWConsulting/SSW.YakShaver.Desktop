@@ -1,0 +1,427 @@
+{
+  "language": {
+    "title": "Language",
+    "description": "Choose the language YakShaver uses.",
+    "system": "Match system",
+    "updated": "Language updated",
+    "loadFailed": "Failed to load language setting: {{error}}",
+    "updateFailed": "Failed to update language: {{error}}"
+  },
+  "health": {
+    "noApiKey": "No language model API key is configured.",
+    "claudeNotFound": "Claude Code CLI not found.",
+    "claudeSignedOut": "Claude Code isn't signed in.",
+    "providersDisconnected_one": "{{names}} is disconnected. New backlog items can't be created until reconnected.",
+    "providersDisconnected_other": "{{names}} are disconnected. New backlog items can't be created until reconnected.",
+    "issue": "Configuration issue: {{message}}"
+  },
+  "tabs": {
+    "general": "General",
+    "videoHost": "Video Host",
+    "llm": "Model Settings",
+    "mcp": "MCP Settings",
+    "prompts": "Custom Prompts",
+    "advanced": "Advanced",
+    "account": "Account",
+    "release": "Releases"
+  },
+  "dialog": {
+    "open": "Open settings",
+    "titleWithTab": "Settings — {{tab}}",
+    "title": "Settings",
+    "description": "Configure YakShaver preferences and integrations.",
+    "sections": "Settings sections"
+  },
+  "account": {
+    "description": "Manage your YakShaver account settings and preferences."
+  },
+  "reset": {
+    "succeeded": "Account reset successfully. All services have been logged out, custom prompts cleared, and tool approval mode set to 'Ask'. Restarting app...",
+    "failed": "Failed to reset account. Some services may still be connected.",
+    "inProgress": "Resetting...",
+    "title": "Reset Account",
+    "description": "Log out of all services and clear all configurations. This action cannot be undone.",
+    "button": "Reset Account to Default",
+    "confirmTitle": "Are you absolutely sure?",
+    "confirmIntro": "This action will:",
+    "youtube": "Log you out of YouTube",
+    "microsoft": "Log you out of Microsoft services",
+    "mcp": "Remove all MCP server configurations",
+    "apiKeys": "Clear your LLM API keys",
+    "prompts": "Clear your custom prompts",
+    "toolApproval": "Reset the tool approval mode to \"Ask\"",
+    "onboarding": "Reset the onboarding wizard",
+    "irreversible": "This action cannot be undone."
+  },
+  "wizard": {
+    "restarting": "Onboarding wizard will open on next restart. Restarting app...",
+    "openFailed": "Failed to open wizard",
+    "title": "Setup Wizard",
+    "description": "Re-run the initial setup wizard to configure your services again.",
+    "open": "Open Wizard",
+    "confirmTitle": "Open Wizard?",
+    "confirmRestart": "This action will restart the app.",
+    "confirmQuestion": "Do you want to continue?"
+  },
+  "telemetry": {
+    "enableFirst": "Please enable telemetry first",
+    "title": "Telemetry & Usage Data",
+    "loading": "Loading settings...",
+    "intro": "We'd like to collect anonymous usage data to help improve YakShaver. Your privacy is important to us - no personal information or video content is ever collected.",
+    "prompt": "Help us improve YakShaver by sharing anonymous usage data. We never collect personal information or video content.",
+    "enable": "Enable Telemetry",
+    "errorReports": {
+      "title": "Error reports",
+      "description": "Stack traces and error messages to help us fix bugs"
+    },
+    "workflow": {
+      "title": "Workflow performance",
+      "description": "How long processing stages take (transcription, analysis, etc.)"
+    },
+    "usage": {
+      "title": "Usage metrics",
+      "description": "Feature usage counts and app version information"
+    },
+    "dialogTitle": "Help Us Improve YakShaver",
+    "collected": "What we collect:",
+    "decline": "Decline",
+    "accept": "Accept & Continue",
+    "loadFailed": "Failed to load telemetry settings",
+    "loadFailedWithReason": "Failed to load telemetry settings: {{error}}",
+    "updateFailed": "Failed to update telemetry settings",
+    "updateFailedWithReason": "Failed to update telemetry settings: {{error}}",
+    "consentFailed": "Failed to save consent",
+    "consentFailedWithReason": "Failed to save consent: {{error}}",
+    "preferenceFailed": "Failed to save preference",
+    "preferenceFailedWithReason": "Failed to save preference: {{error}}",
+    "updated": "Telemetry settings updated",
+    "enabled": "Thank you! Telemetry is now enabled",
+    "disabled": "Telemetry has been disabled"
+  },
+  "advanced": {
+    "title": "Advanced Settings",
+    "description": "Toggle experimental workflows and power-user options. These settings affect how controls appear in the main workspace.",
+    "youtubeUrl": {
+      "title": "YouTube URL Workflow",
+      "description": "Adds an upload button next to the recording controls that opens a dialog where you can paste an existing YouTube link for processing without recording a new video."
+    }
+  },
+  "videoHost": {
+    "description": "Choose a platform to host your videos."
+  },
+  "general": {
+    "description": "Configure general application settings."
+  },
+  "taskTimeout": {
+    "loadFailed": "Failed to load timeout setting: {{error}}",
+    "updateFailed": "Failed to update timeout setting: {{error}}",
+    "updateFailedNoReason": "Failed to update timeout setting",
+    "title": "Executing Task Timeout",
+    "description": "How long the AI agent can run on a single task before it's treated as stuck, fails with a timeout error, and offers a Retry.",
+    "inputLabel": "Executing Task timeout in minutes",
+    "minutes": "minutes"
+  },
+  "shortcut": {
+    "loadFailed": "Failed to load keyboard shortcut settings: {{error}}",
+    "empty": "Shortcut cannot be empty",
+    "registerFailed": "Failed to register shortcut",
+    "updated": "Record shortcut updated to {{shortcut}}",
+    "updateFailed": "Failed to update record shortcut: {{error}}",
+    "resetInUse": "Failed to reset shortcut to default: {{shortcut}}. Another application may be using it.",
+    "resetDone": "Record shortcut reset to default: {{shortcut}}",
+    "resetFailed": "Failed to reset shortcut: {{error}}",
+    "title": "Key Mapping",
+    "description": "Set the global shortcut used to start a YakShaver recording.",
+    "record": "Record shortcut",
+    "placeholder": "Press a key combination...",
+    "hint": "Press a key combination, for example Ctrl+F12 or Ctrl+Shift+R."
+  },
+  "startup": {
+    "loadFailed": "Failed to load startup setting: {{error}}",
+    "updateFailedNoReason": "Failed to update startup setting",
+    "enabled": "YakShaver will now start when you sign in",
+    "disabled": "YakShaver will no longer start automatically",
+    "updateFailed": "Failed to update startup setting: {{error}}",
+    "title": "Launch at Login",
+    "label": "Start YakShaver when you sign in to your computer"
+  },
+  "toolApproval": {
+    "ask": {
+      "title": "Ask",
+      "description": "Pause for your approval before the agent runs MCP tools that are not whitelisted."
+    },
+    "wait": {
+      "title": "Wait",
+      "description": "Show the approval dialog for 15 seconds, then approve automatically."
+    },
+    "yolo": {
+      "title": "YOLO",
+      "description": "Run every MCP tool immediately. Use only with trusted servers."
+    },
+    "loadFailed": "Failed to load tool approval settings: {{error}}",
+    "updateFailedNoReason": "Failed to update tool approval mode",
+    "updateFailed": "Failed to update tool approval mode: {{error}}",
+    "enabled": "{{mode}} mode enabled",
+    "title": "Tool Approval",
+    "description": "Choose how YakShaver handles MCP tool approval prompts."
+  },
+  "closeBehavior": {
+    "minimize-to-tray": {
+      "title": "Minimize to tray",
+      "description": "Keep YakShaver running in the background and accessible from the tray icon."
+    },
+    "quit": {
+      "title": "Quit application",
+      "description": "Fully exit YakShaver and remove the tray icon."
+    },
+    "loadFailed": "Failed to load close behavior setting: {{error}}",
+    "updateFailedNoReason": "Failed to update close behavior",
+    "updateFailed": "Failed to update close behavior: {{error}}",
+    "updated": "On close: {{behavior}}",
+    "title": "On Close",
+    "description": "Choose what happens when you close the YakShaver window."
+  },
+  "llm": {
+    "description": "Configure provider API keys for language and transcription models.",
+    "languageModel": {
+      "title": "Language Model",
+      "description": "Language model will be used to power YakShaver features",
+      "saved": "{{provider}} configuration saved"
+    },
+    "transcriptionModel": {
+      "title": "Transcription Model",
+      "description": "Transcription model will be used to convert audio input into text.",
+      "saved": "{{provider}} transcription configuration saved"
+    },
+    "saveFailed": "Failed to save configuration: {{error}}",
+    "cleared": "LLM configuration cleared",
+    "clearFailed": "Failed to clear configuration: {{error}}",
+    "keyStorage": "Stored securely on this device.",
+    "azureKeyPlaceholder": "Azure OpenAI API Key",
+    "resourceName": "Resource Name",
+    "clearConfig": "Clear Config",
+    "clearTitle": "Clear model configuration",
+    "clearMessage": "This removes the saved API key and model configuration for this provider. You will need to re-enter it to use this model.",
+    "provider": "Provider",
+    "apiKey": "API Key",
+    "selectProvider": "Select provider"
+  },
+  "orchestrator": {
+    "descriptions": {
+      "openai": "Drive backlog creation with the built-in language model loop. (Default)",
+      "local-claude": "Drive backlog creation with a local headless `claude` process. Requires the `claude` CLI installed and on PATH, and still needs a configured OpenAI/Azure language model to verify success. Under \"ask\" approval mode only whitelisted tools run (no runtime approval prompt), and YakShaver's built-in screenshot tools are unavailable.",
+      "cloud-360": "Process recordings in a cloud sandbox (no local Claude CLI needed). Requires sign-in and a GitHub project selected before recording."
+    },
+    "loadFailed": "Failed to load orchestrator setting: {{error}}",
+    "updateFailedNoReason": "Failed to update orchestrator backend",
+    "updated": "Orchestrator set to {{backend}}",
+    "updateFailed": "Failed to update orchestrator: {{error}}",
+    "title": "Orchestrator",
+    "description": "Choose which backend drives backlog creation. Claude Code requires the <code>claude</code> CLI installed, and uses your Claude Code sign-in instead of an Anthropic API key.",
+    "selectLabel": "Orchestrator backend",
+    "placeholder": "Select an orchestrator",
+    "recheck": "Re-check"
+  },
+  "prompts": {
+    "nameRequired": "Prompt name is required",
+    "nameTooLong": "Name must be {{max}} characters or less",
+    "descriptionTooLong": "Description must be {{max}} characters or less",
+    "contentRequired": "Prompt content is required",
+    "noServers": "No MCP servers configured. Please add a server in the MCP settings tab.",
+    "serverRequired": "Please select at least one MCP server (excluding built-in servers).",
+    "name": "Prompt Name *",
+    "namePlaceholder": "e.g., Documentation Writer, Code Reviewer",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Brief description of what this prompt does",
+    "instructions": "Prompt Instructions *",
+    "templateAppended": "Template appended",
+    "insertTemplate": "Insert template",
+    "instructionsPlaceholder": "Enter your custom instructions here...",
+    "replaceFields": "Replace the highlighted fields before using this prompt",
+    "servers": "MCP Servers *",
+    "serversDescription": "Select which MCP servers' tools can be used during this prompt's execution",
+    "selected": "Selected: ",
+    "noneSelected": "None",
+    "builtIn": "(Built-in)",
+    "notConnected": "(Not connected)",
+    "serversDisconnected": "Some selected servers are disconnected. Connect them in MCP settings tab to make their tools available.",
+    "noExternalServers": "No external MCP servers configured. You can add additional MCP servers in the MCP settings tab.",
+    "useTemplate": "Use Template",
+    "view": "View",
+    "use": "Use",
+    "empty": "No prompts available",
+    "builtInTemplate": {
+      "name": "Create Issues Template",
+      "description": "Template for creating issues from video recordings"
+    },
+    "search": "Search prompts...",
+    "new": "New",
+    "template": "Template",
+    "mine": "My Prompts",
+    "noMatches": "No prompts found matching your search",
+    "none": "No prompts yet. Create your first prompt.",
+    "description": "Manage your custom prompts. Use a template to get started quickly, or create your own prompt.",
+    "deleteTitle": "Delete Prompt",
+    "deleteMessage": "Are you sure you want to delete the prompt \"{{name}}\"?",
+    "loadFailed": "Failed to load prompts: {{error}}",
+    "saveFailed": "Failed to save: {{error}}",
+    "deleteFailed": "Failed to delete: {{error}}",
+    "created": "Prompt created successfully",
+    "updated": "Prompt updated successfully",
+    "deleted": "Prompt deleted successfully",
+    "cannotDeleteDefault": "Cannot delete default prompt"
+  },
+  "mcp": {
+    "reauthorizeFailed": "Failed to reauthorize: {{error}}",
+    "connectFailed": "Failed to connect: {{error}}",
+    "validation": {
+      "nameRequired": "Name is required",
+      "nameCharacters": "Only letters, numbers, underscores, hyphens, and dots allowed (no spaces)",
+      "nameDoubleUnderscore": "Double underscores (__) are not allowed",
+      "urlInvalid": "Must be a valid URL",
+      "timeoutPositive": "Timeout must be greater than zero",
+      "commandRequired": "Command is required for stdio transports",
+      "urlRequired": "URL is required for HTTP transports",
+      "jsonFormat": "Invalid JSON format",
+      "jsonObject": "Invalid JSON object",
+      "headers": "Headers must be a JSON object with string values",
+      "env": "Environment variables must be a JSON object with string values",
+      "jsonArray": "Invalid JSON array",
+      "args": "Args JSON must be an array of strings",
+      "serverObject": "Server configuration must be a JSON object",
+      "commandOrUrl": "Server '{{name}}' must provide either a command or URL",
+      "serverError": "Server '{{name}}': {{message}}",
+      "unknownSyntaxError": "Unknown syntax error",
+      "invalidJson": "Invalid JSON: {{detail}}",
+      "configObject": "MCP configuration must be a JSON object",
+      "serversObject": "The servers container must be a JSON object",
+      "noServers": "No MCP servers were found in the JSON",
+      "uniqueNames": "MCP server names must be unique",
+      "fieldError": "{{field}}: {{message}}"
+    },
+    "form": {
+      "transportHttp": "HTTP (streamableHttp)",
+      "transportStdio": "STDIO (local process)",
+      "example": "e.g., {{example}}",
+      "advanced": "Advanced Options",
+      "headersHelp": "JSON format, e.g., Authorization headers",
+      "timeoutMs": "Timeout (ms)",
+      "argsHelp": "One flag per line, or provide a JSON array such as {{example}}",
+      "env": "Environment Variables",
+      "envHelp": "JSON object mapping variable name to value",
+      "cwdPlaceholder": "Optional working directory",
+      "stderr": "stderr Handling",
+      "stderrInherit": "inherit (default)",
+      "manyOnlyWhenAdding": "Multiple MCP servers can only be imported from the Add Server form",
+      "editTitle": "Edit Server",
+      "addTitle": "Add New Server",
+      "mode": "Server configuration mode",
+      "modeForm": "Form",
+      "json": "MCP server JSON",
+      "jsonHelp": "Use a flat server object with name, transport, and either url or command.",
+      "save": "Save Server"
+    },
+    "field": {
+      "name": "Name",
+      "transport": "Transport",
+      "command": "Command",
+      "description": "Description",
+      "headers": "Headers",
+      "version": "Version",
+      "args": "Arguments",
+      "cwd": "Working Directory"
+    },
+    "deleteServer": "Delete Server",
+    "import": {
+      "hidden": "value hidden",
+      "title_one": "Import preview ({{count}} server)",
+      "title_other": "Import preview ({{count}} servers)",
+      "serverLabel": "Import preview for {{name}}",
+      "timeout": "Timeout",
+      "milliseconds": "{{value}} ms",
+      "env": "Environment"
+    },
+    "connected": "{{name}} connected!",
+    "connectedNext": "Next to configure your Custom Prompt to include {{name}} projects.",
+    "serverConnectFailed": "Failed to connect {{name}}",
+    "serverConnectFailedReason": "Failed to connect {{name}}: {{error}}",
+    "loadFailed": "Failed to load servers: {{error}}",
+    "removed": "Server '{{name}}' removed",
+    "updated": "Server '{{name}}' updated",
+    "added": "Server '{{name}}' added",
+    "removeFailed": "Failed to remove: {{error}}",
+    "saveFailed": "Failed to save: {{error}}",
+    "nameExists": "A server named '{{name}}' already exists",
+    "manyAdded": "{{total}} MCP servers added",
+    "importFailed": "Failed to import servers: {{error}}",
+    "description": "Connect backlog providers and built-in tools for creating work items.",
+    "or": "OR",
+    "addCustom": "+ Add custom MCP server",
+    "deleteTitle": "Delete {{name}}",
+    "deleteMessage": "Are you sure you want to remove server '{{name}}'? This action cannot be undone.",
+    "tools": {
+      "loadFailed": "Failed to load tools: {{error}}",
+      "saveFailed": "Failed to save whitelist: {{error}}",
+      "updated": "Whitelist updated for '{{name}}'",
+      "title": "MCP Tools",
+      "description": "Add or remove tool from whitelist for server '{{name}}'.",
+      "loading": "Loading tools…",
+      "none": "No tool available"
+    },
+    "card": {
+      "tools": "Tools",
+      "reauthorizing": "Reauthorizing…",
+      "reauthorize": "Reauthorize",
+      "logo": "{{name}} logo"
+    },
+    "presets": {
+      "github": "GitHub MCP Server",
+      "azureDevOps": "Azure DevOps MCP Server",
+      "jira": "Atlassian MCP Server"
+    },
+    "jira": {
+      "domainCopied": "Domain copied to clipboard",
+      "title": "One-time setup before connecting",
+      "instructions": "Trust YakShaver in your <admin>Atlassian admin <icon/></admin>. Go to <path>Apps › AI Settings › Rovo MCP server › Your domains</path> and add:",
+      "copyDomain": "Copy domain",
+      "setUp": "Set up"
+    }
+  },
+  "releases": {
+    "description": "Choose between the latest stable release and public PR release builds.",
+    "bump": {
+      "major": "Major update",
+      "minor": "Minor update",
+      "patch": "Patch update",
+      "prerelease": "Pre-release update",
+      "downgrade": "Downgrade",
+      "unknown": "Update"
+    },
+    "latest": "Latest",
+    "prPrerelease": "PR Pre-release: {{channel}}",
+    "channelLoadFailed": "Failed to load release channel settings: {{error}}",
+    "loadFailed": "Failed to load releases: {{error}}",
+    "versionLoadFailed": "Failed to load current version: {{error}}",
+    "checking": "Checking for updates...",
+    "checkingChannel": "Checking {{channel}}...",
+    "error": "Error: {{error}}",
+    "checkError": "Update check failed: {{error}}",
+    "availableStatus": "{{bump}} available: {{current}} → {{next}} - Download will start automatically",
+    "available": "{{bump}} available: {{current}} → {{next}}. Download will start automatically.",
+    "upToDateVersion": "You are on the latest version ({{version}})",
+    "upToDate": "You are on the latest version",
+    "failed": "Failed: {{error}}",
+    "checkFailed": "Failed to check for updates: {{error}}",
+    "channel": "Release Channel",
+    "channelDescription": "Choose the stable release or a PR release to test updates.",
+    "select": "Select Release Channel To Test",
+    "choose": "Choose a release",
+    "latestStable": "Latest Stable (default)",
+    "loading": "Loading releases...",
+    "none": "No PR releases available",
+    "check": "Check for Updates",
+    "currentVersion": "Current Version",
+    "build": "Build {{hash}}",
+    "newVersion": "New Version Available"
+  }
+}

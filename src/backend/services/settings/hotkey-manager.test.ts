@@ -121,3 +121,15 @@ describe("HotkeyManager", () => {
     });
   });
 });
+
+describe("HotkeyManager conflicts", () => {
+  it("marks a shortcut another application already uses", () => {
+    mockGlobalShortcut.register.mockReturnValue(false);
+
+    const result = HotkeyManager.getInstance().registerHotkeys({ startRecording: "Ctrl+R" });
+
+    expect(result.failedActions).toEqual([
+      expect.objectContaining({ keybind: "Ctrl+R", inUse: true }),
+    ]);
+  });
+});

@@ -1,4 +1,5 @@
 import { Youtube } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { YouTubeConnection } from "../../auth/YouTubeConnection";
 import { SettingsPageHeader } from "../SettingsPageHeader";
 
@@ -7,6 +8,7 @@ interface VideoHostSettingsPanelProps {
 }
 
 export function VideoHostSettingsPanel({ isActive }: VideoHostSettingsPanelProps) {
+  const { t } = useTranslation("settings");
   if (!isActive) {
     return null;
   }
@@ -15,8 +17,8 @@ export function VideoHostSettingsPanel({ isActive }: VideoHostSettingsPanelProps
     <div className="space-y-6">
       <SettingsPageHeader
         icon={Youtube}
-        title="Video Host"
-        description="Choose a platform to host your videos."
+        title={t("tabs.videoHost")}
+        description={t("videoHost.description")}
       />
 
       <div className="grid gap-4">

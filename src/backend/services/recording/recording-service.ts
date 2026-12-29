@@ -3,7 +3,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { desktopCapturer, systemPreferences } from "electron";
 import tmp from "tmp";
-import { SCREEN_RECORDING_ERRORS } from "../../../shared/constants/error-messages";
+import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { getMainWindow } from "../../index";
 import { formatAndReportError } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
@@ -47,13 +47,17 @@ export class RecordingService extends EventEmitter {
         types: ["screen", "window"],
         thumbnailSize: NO_THUMBNAIL,
       });
-      if (!sources.length) return { success: false, error: "No screen sources available" };
+      if (!sources.length) {
+        return { success: false, ...toErrorInfo(new AppError("recording.noSources")) };
+      }
 
       // BUG: it seems like it will always end up with source[0] which is the primary screen which causes the countdown not to have the right size
       const selected =
         sources.find((s) => s.id === sourceId) || sources.find((s) => s.display_id) || sources[0];
 
-      if (!selected) return { success: false, error: "Requested source not found" };
+      if (!selected) {
+        return { success: false, ...toErrorInfo(new AppError("recording.sourceNotFound")) };
+      }
 
       this.displayId = selected.display_id;
 
@@ -66,7 +70,9 @@ export class RecordingService extends EventEmitter {
   async handleStopRecording(videoData: Uint8Array): Promise<StopRecordingResult> {
     this.stopTimer();
     try {
-      if (!videoData?.length) return { success: false, error: "No video data provided" };
+      if (!videoData?.length) {
+        return { success: false, ...toErrorInfo(new AppError("recording.noVideoData")) };
+      }
 
       const tempFile = tmp.fileSync({ postfix: ".mp4", keep: true });
       await writeFile(tempFile.name, videoData);
@@ -108,7 +114,7 @@ export class RecordingService extends EventEmitter {
     if (process.platform === "darwin") {
       const status = systemPreferences.getMediaAccessStatus("screen");
       if (status === "denied" || status === "restricted") {
-        throw new Error(SCREEN_RECORDING_ERRORS.MACOS_PERMISSION_DENIED);
+        throw new AppError("recording.permissionDenied");
       }
     }
 

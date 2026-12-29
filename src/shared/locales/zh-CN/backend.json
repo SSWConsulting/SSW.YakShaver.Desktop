@@ -1,0 +1,115 @@
+{
+  "auth": {
+    "failed": "登录失败",
+    "timedOut": "登录超时",
+    "cancelled": "登录已取消",
+    "noAccessToken": "无法获取访问令牌，请重新登录 YakShaver"
+  },
+  "youtube": {
+    "notSignedIn": "尚未登录 YouTube",
+    "backendUnreachable": "无法连接 YakShaver 服务，因此无法开始登录 YouTube。请检查网络连接后重试。",
+    "authStartFailed": "无法开始登录 YouTube，请稍后重试。",
+    "authTimedOut": "没有收到 YouTube 的响应。如果没有出现验证提示，请查看你的 Google 应用或身份验证器应用，然后点击“连接”重试。",
+    "authDeclined": "授权已取消，因此未连接 YouTube。请点击“连接”重试。",
+    "authIncomplete": "YouTube 登录未完成，请点击“连接”重试。",
+    "noChannelOnConnect": "这个 Google 账号还没有 YouTube 频道。请先在 youtube.com 创建频道，然后重新连接。",
+    "noChannelOnUpload": "上传失败：这个 Google 账号还没有 YouTube 频道。请先在 youtube.com 创建频道，然后重新连接并重试。",
+    "uploadFailed": "视频上传失败",
+    "uploadFailedWithReason": "视频上传失败：{{detail}}",
+    "metadataUpdateFailed": "更新 YouTube 元数据失败：{{detail}}"
+  },
+  "video": {
+    "fileNotFound": "找不到视频文件",
+    "fileMissing": "视频文件不存在",
+    "originalFileMissing": "找不到原始视频文件，无法重试上传。",
+    "originalUrlMissing": "找不到原始下载链接，无法重试下载。",
+    "downloadFailed": "视频下载失败：{{detail}}",
+    "downloaderMissing": "视频下载失败：{{detail}}。应用自带的 yt-dlp 程序似乎缺失。请重新安装或修复应用；如果问题仍然存在，请联系支持人员。",
+    "noAudio": "这段视频中没有检测到声音。请重新录制，并确认选择了正确的麦克风且未静音。",
+    "noSpeech": "这段录制内容中没有检测到语音。请重新录制，并检查麦克风和音量。"
+  },
+  "workflow": {
+    "alreadyRunning": "这个 Shave 已有工作流正在运行。",
+    "stillRunning": "工作流仍在运行，请等待它完成。",
+    "retryInProgress": "这个工作流正在重试。",
+    "cannotRetryStage": "无法重试阶段 {{stage}}，它可能并未失败。",
+    "checkpointMissing": "找不到之前阶段保存的数据，无法重试。",
+    "cannotResume": "无法从 {{stage}} 继续：缺少之前阶段的数据（{{missing}}）。",
+    "stoppedByUser": "你在工作项创建之前停止了本次运行。",
+    "unverified": "Claude Code 可能已经创建了工作项，但由于没有配置 OpenAI/Azure 语言模型，无法验证。请在设置中配置语言模型以便确认结果；重新运行前请先检查待办列表，避免重复创建。",
+    "outOfRoom": "AI 工作流在创建完工作项之前就达到了长度或步数上限。没有创建任何 Issue，请重试。",
+    "contentFiltered": "AI 工作流在创建工作项之前被内容过滤器停止。",
+    "taskTimedOut": "执行任务耗时过长，在创建工作项之前就超时了。AI 反复重试不可用的工具或资源时可能出现这种情况。请重试，也可以提供更具体的提示词。",
+    "noWorkItem": "没有创建工作项。你的待办列表连接（例如 GitHub 或 Azure DevOps）可能已退出登录或不可用，请重新连接后重试。"
+  },
+  "recording": {
+    "permissionDenied": "macOS 需要授予屏幕录制权限。",
+    "noSources": "没有可录制的屏幕或窗口",
+    "sourceNotFound": "找不到所选的屏幕或窗口",
+    "noVideoData": "没有录制到视频内容"
+  },
+  "shortcut": {
+    "inUse": "无法注册“{{shortcut}}”：该快捷键已被其他应用占用"
+  },
+  "llm": {
+    "notConfigured": "尚未配置语言模型，请在设置中配置",
+    "requestFailed": "调用语言模型失败：{{detail}}",
+    "transcriptionNotConfigured": "尚未配置转录模型，请在设置中配置",
+    "transcriptionUnsupported": "YakShaver 暂不支持使用 {{provider}} 转录，请在设置中选择其他提供商。"
+  },
+  "mcp": {
+    "duplicateName": "已存在名为“{{name}}”的服务器",
+    "nameRequired": "服务器名称不能为空",
+    "nameReserved": "服务器名称“{{name}}”已保留给内置服务器",
+    "nameInvalid": "服务器名称“{{name}}”包含无效字符，只能使用字母、数字、空格、下划线和连字符。",
+    "urlRequired": "使用 HTTP 传输方式的服务器必须填写 URL",
+    "urlInvalid": "服务器“{{name}}”的 URL“{{url}}”无效",
+    "commandRequired": "使用 stdio 传输方式的服务器必须填写命令",
+    "noServers": "没有可用的 MCP 服务器，请在设置中连接并启用服务器。",
+    "noSelectedServers": "所选的 MCP 服务器均不可用：{{servers}}。请在设置中检查它们是否已启用并连接。",
+    "noTools": "没有可用的工具。已连接 {{total}} 个服务器，其中 {{succeeded}} 个成功获取工具列表，{{failed}} 个失败。",
+    "noSelectedTools": "所选服务器没有可用的工具：{{servers}}。已连接 {{total}} 个服务器，其中 {{succeeded}} 个成功获取工具列表，{{failed}} 个失败。",
+    "signInRequired": "请先登录 YakShaver，再连接 MCP 服务器",
+    "oauthTimedOut": "MCP 授权超时，请重新连接 MCP 服务器。",
+    "oauthSessionExpired": "MCP 授权会话已过期或已被使用，请重新连接 MCP 服务器。",
+    "signInExpired": "你的 YakShaver 登录已过期，请重新登录后再连接。",
+    "accountNotLinked": "这个账号没有关联 YakShaver 租户，请联系管理员添加。",
+    "oauthDeclined": "授权已取消或失败，请重试。",
+    "oauthStartTimedOut": "开始 MCP 授权时超时，请重试。",
+    "oauthStartUnreachable": "无法开始 MCP 授权。请确认 YakShaver 后端正在运行，并且其 SSL 证书受信任。",
+    "oauthStartFailed": "无法开始 MCP 授权：{{detail}}",
+    "oauthResultTimedOut": "获取 MCP 授权结果时超时，请重试。",
+    "oauthResultUnreachable": "无法获取 MCP 授权结果。请确认 YakShaver 后端正在运行，并且其 SSL 证书受信任。"
+  },
+  "claude": {
+    "notInstalled": "在 PATH 中找不到 Claude Code CLI。请安装它（npm i -g @anthropic-ai/claude-code），或将编排器切换为 OpenAI。",
+    "notSignedIn": "Claude Code 已安装，但尚未登录。请在终端运行 `claude` 并完成登录，然后重新检查；也可以将编排器切换为 OpenAI。",
+    "launchFailed": "无法启动 Claude Code CLI（{{detail}}）。请确认 `claude` CLI 已安装并位于 PATH 中，或在设置中将编排器切换为 OpenAI。",
+    "versionCheckFailed": "找到了 Claude Code CLI，但运行 `claude --version` 时出错。请重新安装 CLI，或在设置中将编排器切换为 OpenAI。",
+    "timedOut": "Claude Code 运行了 {{seconds}} 秒仍没有结果，已超时。Claude CLI 或某个 MCP 工具可能卡住了，请重试，或在设置中将编排器切换为 OpenAI。",
+    "startFailed": "无法启动 Claude Code：{{detail}}",
+    "exited": "Claude Code 进程已退出，退出代码为 {{exitCode}}。Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。",
+    "exitedWithOutput": "Claude Code 进程已退出，退出代码为 {{exitCode}}。错误：{{detail}} Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。"
+  },
+  "releases": {
+    "rateLimited": "已超出 GitHub API 速率限制，请稍后重试。",
+    "rateLimitedCached": "已达到 GitHub API 速率限制。当前显示缓存的发布数据，暂时无法确认是否有更新。",
+    "fetchFailed": "获取发布列表失败",
+    "fetchFailedWithReason": "获取发布列表失败：{{detail}}",
+    "packagedOnly": "只有打包后的应用才能检查更新",
+    "noneForPr": "没有找到 PR #{{number}} 的发布版本",
+    "manifestMissing": "没有找到更新。请确认该 PR 的发布版本包含正确的 beta.{PR}.yml 清单文件。"
+  },
+  "health": {
+    "ok": "正常",
+    "tools": "正常 - {{count}} 个可用工具",
+    "model": "正常 - 模型：{{model}}"
+  },
+  "step": {
+    "claudeStarted": "正在使用 Claude Code 编排……",
+    "toolCancelled": "用户已取消工具执行",
+    "toolCancelledWithFeedback": "用户已取消工具：{{feedback}}",
+    "feedback": "用户反馈：{{feedback}}",
+    "changesRequested": "用户要求修改工具调用"
+  }
+}

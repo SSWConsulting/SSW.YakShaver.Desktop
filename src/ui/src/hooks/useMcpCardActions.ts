@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import type { MCPServerConfig } from "@/components/settings/mcp/McpServerForm";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatIpcErrorMessage } from "@/utils";
 
@@ -16,7 +17,7 @@ export async function reauthorizeAndRefresh(
   try {
     await ipcClient.mcp.reauthorizeAsync(serverId);
   } catch (error) {
-    toast.error(`Failed to reauthorize: ${formatIpcErrorMessage(error)}`);
+    toast.error(i18n.t("settings:mcp.reauthorizeFailed", { error: formatIpcErrorMessage(error) }));
   } finally {
     await refresh();
   }
@@ -39,7 +40,7 @@ export function useMcpCardActions(
     try {
       await toggleSettings(true);
     } catch (error) {
-      toast.error(`Failed to connect: ${formatIpcErrorMessage(error)}`);
+      toast.error(i18n.t("settings:mcp.connectFailed", { error: formatIpcErrorMessage(error) }));
     }
   }
 

@@ -1,21 +1,22 @@
 import type { MCPServerConfig } from "@shared/types/mcp";
 import { z } from "zod";
+import { i18n } from "@/i18n";
 
 export const mcpServerSchema = z
   .object({
     name: z
       .string()
-      .min(1, "Name is required")
-      .regex(
-        /^[a-zA-Z0-9_.-]+$/,
-        "Only letters, numbers, underscores, hyphens, and dots allowed (no spaces)",
-      )
+      .min(1, { error: () => i18n.t("settings:mcp.validation.nameRequired") })
+      .regex(/^[a-zA-Z0-9_.-]+$/, { error: () => i18n.t("settings:mcp.validation.nameCharacters") })
       .refine((value) => !value.includes("__"), {
-        message: "Double underscores (__) are not allowed",
+        error: () => i18n.t("settings:mcp.validation.nameDoubleUnderscore"),
       }),
     description: z.string().optional(),
     transport: z.enum(["streamableHttp", "stdio", "inMemory"]),
-    url: z.url("Must be a valid URL").optional().or(z.literal("")),
+    url: z
+      .url({ error: () => i18n.t("settings:mcp.validation.urlInvalid") })
+      .optional()
+      .or(z.literal("")),
     headers: z.string().optional(),
     version: z.string().optional(),
     timeoutMs: z.number().positive().optional().or(z.literal("")),
@@ -30,7 +31,7 @@ export const mcpServerSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["url"],
-        message: "URL is required for HTTP transports",
+        message: i18n.t("settings:mcp.validation.urlRequired"),
       });
     }
 
@@ -38,7 +39,7 @@ export const mcpServerSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["command"],
-        message: "Command is required for stdio transports",
+        message: i18n.t("settings:mcp.validation.commandRequired"),
       });
     }
   });
@@ -81,16 +82,22 @@ const jsonServerSchema = z.discriminatedUnion("transport", [
     name: serverNameSchema,
     description: z.string().optional(),
     transport: z.literal("streamableHttp"),
-    url: z.url("Must be a valid URL"),
+    url: z.url({ error: () => i18n.t("settings:mcp.validation.urlInvalid") }),
     headers: stringRecordSchema.optional(),
     version: z.string().optional(),
-    timeoutMs: z.number().positive("Timeout must be greater than zero").optional(),
+    timeoutMs: z
+      .number()
+      .positive({ error: () => i18n.t("settings:mcp.validation.timeoutPositive") })
+      .optional(),
   }),
   z.object({
     name: serverNameSchema,
     description: z.string().optional(),
     transport: z.literal("stdio"),
-    command: z.string().trim().min(1, "Command is required for stdio transports"),
+    command: z
+      .string()
+      .trim()
+      .min(1, { error: () => i18n.t("settings:mcp.validation.commandRequired") }),
     args: z.array(z.string()).optional(),
     env: stringRecordSchema.optional(),
     cwd: z.string().optional(),
@@ -137,7 +144,10 @@ function parseStringRecord(
   } catch {
     return {
       success: false,
-      message: field === "headers" ? "Invalid JSON format" : "Invalid JSON object",
+      message:
+        field === "headers"
+          ? i18n.t("settings:mcp.validation.jsonFormat")
+          : i18n.t("settings:mcp.validation.jsonObject"),
     };
   }
 
@@ -147,8 +157,8 @@ function parseStringRecord(
       success: false,
       message:
         field === "headers"
-          ? "Headers must be a JSON object with string values"
-          : "Environment variables must be a JSON object with string values",
+          ? i18n.t("settings:mcp.validation.headers")
+          : i18n.t("settings:mcp.validation.env"),
     };
   }
 
@@ -174,11 +184,11 @@ function parseArgs(
   try {
     parsed = JSON.parse(rawArgs);
   } catch {
-    return { success: false, message: "Invalid JSON array" };
+    return { success: false, message: i18n.t("settings:mcp.validation.jsonArray") };
   }
 
   if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) {
-    return { success: false, message: "Args JSON must be an array of strings" };
+    return { success: false, message: i18n.t("settings:mcp.validation.args") };
   }
 
   return {
@@ -322,10 +332,13 @@ function formatJsonValidationError(result: z.ZodError): string {
   const path = issue.path.join(".");
   const fieldLabel =
     path === "url" ? "URL" : path ? `${path.charAt(0).toUpperCase()}${path.slice(1)}` : "";
+  // The "… is required" messages for a blank name or command already say which field they mean.
   const messageAlreadyNamesField =
-    fieldLabel && issue.message.toLowerCase().startsWith(fieldLabel.toLowerCase());
+    issue.code === "too_small" && (path === "name" || path === "command");
 
-  return path && !messageAlreadyNamesField ? `${fieldLabel}: ${issue.message}` : issue.message;
+  return path && !messageAlreadyNamesField
+    ? i18n.t("settings:mcp.validation.fieldError", { field: fieldLabel, message: issue.message })
+    : issue.message;
 }
 
 function normalizeTransport(server: object): "streamableHttp" | "stdio" | undefined {
@@ -347,31 +360,40 @@ function normalizeTransport(server: object): "streamableHttp" | "stdio" | undefi
 
 function parseServerObject(server: unknown, wrapperName?: string): MCPServerConfigResult {
   if (!isJsonObject(server)) {
-    return { success: false, message: "Server configuration must be a JSON object" };
+    return { success: false, message: i18n.t("settings:mcp.validation.serverObject") };
   }
 
   const configuredName = getJsonField(server, "name");
   const name =
     typeof configuredName === "string" && configuredName.trim() ? configuredName : wrapperName;
   if (!name) {
-    return { success: false, message: "Name is required" };
+    return { success: false, message: i18n.t("settings:mcp.validation.nameRequired") };
   }
 
   const transport = normalizeTransport(server);
   if (!transport) {
     return {
       success: false,
-      message: `Server '${name}' must provide either a command or URL`,
+      message: i18n.t("settings:mcp.validation.commandOrUrl", { name }),
     };
   }
 
   if (transport === "streamableHttp" && !getJsonField(server, "url")) {
-    return { success: false, message: `Server '${name}': URL is required for HTTP transports` };
+    return {
+      success: false,
+      message: i18n.t("settings:mcp.validation.serverError", {
+        name,
+        message: i18n.t("settings:mcp.validation.urlRequired"),
+      }),
+    };
   }
   if (transport === "stdio" && !getJsonField(server, "command")) {
     return {
       success: false,
-      message: `Server '${name}': Command is required for stdio transports`,
+      message: i18n.t("settings:mcp.validation.serverError", {
+        name,
+        message: i18n.t("settings:mcp.validation.commandRequired"),
+      }),
     };
   }
 
@@ -401,7 +423,10 @@ function parseServerObject(server: unknown, wrapperName?: string): MCPServerConf
   if (!result.success) {
     return {
       success: false,
-      message: `Server '${name}': ${formatJsonValidationError(result.error)}`,
+      message: i18n.t("settings:mcp.validation.serverError", {
+        name,
+        message: formatJsonValidationError(result.error),
+      }),
     };
   }
 
@@ -413,12 +438,13 @@ export function parseMcpServersJson(json: string): MCPServersConfigResult {
   try {
     parsed = JSON.parse(json);
   } catch (error) {
-    const detail = error instanceof Error ? error.message : "Unknown syntax error";
-    return { success: false, message: `Invalid JSON: ${detail}` };
+    const detail =
+      error instanceof Error ? error.message : i18n.t("settings:mcp.validation.unknownSyntaxError");
+    return { success: false, message: i18n.t("settings:mcp.validation.invalidJson", { detail }) };
   }
 
   if (!isJsonObject(parsed)) {
-    return { success: false, message: "MCP configuration must be a JSON object" };
+    return { success: false, message: i18n.t("settings:mcp.validation.configObject") };
   }
 
   const wrappedServers = getJsonField(parsed, "mcpServers") ?? getJsonField(parsed, "servers");
@@ -427,7 +453,7 @@ export function parseMcpServersJson(json: string): MCPServersConfigResult {
     serverEntries = [[undefined, parsed]];
   } else {
     if (!isJsonObject(wrappedServers)) {
-      return { success: false, message: "The servers container must be a JSON object" };
+      return { success: false, message: i18n.t("settings:mcp.validation.serversObject") };
     }
     serverEntries = Object.keys(wrappedServers).map(
       (name) => [name, getJsonField(wrappedServers, name)] as const,
@@ -435,7 +461,7 @@ export function parseMcpServersJson(json: string): MCPServersConfigResult {
   }
 
   if (serverEntries.length === 0) {
-    return { success: false, message: "No MCP servers were found in the JSON" };
+    return { success: false, message: i18n.t("settings:mcp.validation.noServers") };
   }
 
   const configs: MCPServerConfig[] = [];
@@ -449,7 +475,7 @@ export function parseMcpServersJson(json: string): MCPServersConfigResult {
 
   const normalizedNames = configs.map((config) => config.name.toLowerCase());
   if (new Set(normalizedNames).size !== normalizedNames.length) {
-    return { success: false, message: "MCP server names must be unique" };
+    return { success: false, message: i18n.t("settings:mcp.validation.uniqueNames") };
   }
 
   return { success: true, configs };

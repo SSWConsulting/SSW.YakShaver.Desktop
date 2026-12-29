@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgressStage } from "../../../shared/types/workflow";
+import { AppError } from "../../../shared/utils/app-error";
 import { IPC_CHANNELS } from "../../ipc/channels";
 import { WorkflowStateManager } from "./workflow-state-manager";
 
@@ -96,5 +97,23 @@ describe("WorkflowStateManager.failStage", () => {
     expect(testState.trackWorkflowStage).toHaveBeenCalledWith(
       expect.objectContaining({ status: "cancelled" }),
     );
+  });
+});
+
+describe("WorkflowStateManager.failStage error codes", () => {
+  it("keeps the code next to the English message, so the UI can translate it", () => {
+    vi.clearAllMocks();
+    const manager = new WorkflowStateManager("shave-1");
+
+    manager.failStage(ProgressStage.SELECTING_PROMPT, new AppError("workflow.stoppedByUser"), {
+      cancelled: true,
+    });
+
+    const { payload } = manager.getStepState(ProgressStage.SELECTING_PROMPT);
+    expect(JSON.parse(payload ?? "{}")).toEqual({
+      error: "You stopped this run before a work item was created.",
+      errorCode: "workflow.stoppedByUser",
+      cancelled: true,
+    });
   });
 });

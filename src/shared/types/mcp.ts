@@ -1,3 +1,5 @@
+import type { ErrorCodeFields, MessageCodeFields } from "./backend-message";
+
 export type StepType =
   | "start"
   | "reasoning"
@@ -11,7 +13,7 @@ export type ToolApprovalDecision =
   | { kind: "deny_stop"; feedback?: string }
   | { kind: "request_changes"; feedback: string };
 
-export interface MCPStep {
+export interface MCPStep extends MessageCodeFields {
   type: StepType;
   message?: string;
   reasoning?: string;
@@ -72,7 +74,7 @@ export interface MCPToolSummary {
  * produces it, UI consumes it), so it lives here as the single shared contract
  * rather than being duplicated in backend and UI type modules (#982).
  */
-export interface HealthStatusInfo {
+export interface HealthStatusInfo extends ErrorCodeFields, MessageCodeFields {
   isHealthy: boolean;
   error?: string;
   successMessage?: string;

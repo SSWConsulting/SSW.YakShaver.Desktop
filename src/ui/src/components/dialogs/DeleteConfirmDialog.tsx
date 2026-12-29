@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,19 +25,22 @@ export function DeleteConfirmDialog({
   open,
   onOpenChange,
   onConfirm,
-  deleteTitle = "Delete Item",
-  deleteConfirmMessage = "Are you sure you want to delete this item?",
-  confirmLabel = "Delete",
+  deleteTitle,
+  deleteConfirmMessage,
+  confirmLabel,
 }: DeleteConfirmDialogProps) {
+  const { t } = useTranslation("common");
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{deleteTitle}</AlertDialogTitle>
-          <AlertDialogDescription>{deleteConfirmMessage}</AlertDialogDescription>
+          <AlertDialogTitle>{deleteTitle ?? t("deleteItemTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {deleteConfirmMessage ?? t("deleteItemMessage")}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="cursor-pointer">Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="cursor-pointer">{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className={buttonVariants({
@@ -44,7 +48,7 @@ export function DeleteConfirmDialog({
               className: "cursor-pointer",
             })}
           >
-            {confirmLabel}
+            {confirmLabel ?? t("delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

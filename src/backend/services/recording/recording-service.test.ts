@@ -9,7 +9,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("../../index", () => ({ getMainWindow: vi.fn() }));
 
-import { desktopCapturer } from "electron";
+import { desktopCapturer, systemPreferences } from "electron";
 import { RecordingService } from "./recording-service";
 
 describe("RecordingService timer (#870)", () => {
@@ -97,5 +97,30 @@ describe("RecordingService source capture cost", () => {
     expect(desktopCapturer.getSources).toHaveBeenCalledWith(
       expect.objectContaining({ thumbnailSize: { width: 0, height: 0 } }),
     );
+  });
+});
+
+describe("RecordingService error codes", () => {
+  it("reports a missing macOS screen permission by code", async () => {
+    vi.stubGlobal("process", { ...process, platform: "darwin" });
+    vi.mocked(systemPreferences.getMediaAccessStatus).mockReturnValue("denied");
+    try {
+      await expect(RecordingService.getInstance().listSources()).rejects.toMatchObject({
+        code: "recording.permissionDenied",
+        message: "MacOS - Permission required to record screen.",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports that nothing was recorded", async () => {
+    await expect(
+      RecordingService.getInstance().handleStopRecording(new Uint8Array()),
+    ).resolves.toEqual({
+      success: false,
+      error: "No video data provided",
+      errorCode: "recording.noVideoData",
+    });
   });
 });

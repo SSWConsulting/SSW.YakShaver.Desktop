@@ -1,7 +1,9 @@
 import { AlertTriangle } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { resetOnboarding } from "@/components/onboarding/OnboardingWizard";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import {
   AlertDialog,
@@ -17,6 +19,7 @@ import { Button, buttonVariants } from "../../ui/button";
 import { SettingsSection } from "../SettingsSection";
 
 export function ResetAccountSetting() {
+  const { t } = useTranslation(["settings", "common"]);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
@@ -38,23 +41,21 @@ export function ResetAccountSetting() {
       await ipcClient.userSettings.update({ toolApprovalMode: "ask" });
       resetOnboarding();
 
-      toast.success(
-        "Account reset successfully. All services have been logged out, custom prompts cleared, and tool approval mode set to 'Ask'. Restarting app...",
-      );
+      toast.success(i18n.t("settings:reset.succeeded"));
 
       setTimeout(async () => {
         try {
           await ipcClient.app.restart();
         } catch (error) {
           console.error("Failed to restart app:", error);
-          toast.error("Failed to restart app. Please restart manually.");
+          toast.error(i18n.t("common:restartFailed"));
         }
       }, 1000);
 
       setIsResetDialogOpen(false);
     } catch (error) {
       console.error("Failed to reset account", error);
-      toast.error("Failed to reset account. Some services may still be connected.");
+      toast.error(i18n.t("settings:reset.failed"));
     } finally {
       setIsResetting(false);
     }
@@ -66,43 +67,43 @@ export function ResetAccountSetting() {
         title={
           <span className="flex items-center gap-2 text-danger">
             <AlertTriangle className="h-5 w-5" />
-            Reset Account
+            {t("reset.title")}
           </span>
         }
-        description="Log out of all services and clear all configurations. This action cannot be undone."
+        description={t("reset.description")}
       >
         {/* #880 AC17: no longer full-width — a single confirmation-gated action doesn't warrant it on desktop. */}
         <Button onClick={() => setIsResetDialogOpen(true)} variant="destructiveOutline">
-          Reset Account to Default
+          {t("reset.button")}
         </Button>
       </SettingsSection>
 
       <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>{t("reset.confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will:
+              {t("reset.confirmIntro")}
               <ul className="list-disc list-inside mt-2 space-y-1">
-                <li>Log you out of YouTube</li>
-                <li>Log you out of Microsoft services</li>
-                <li>Remove all MCP server configurations</li>
-                <li>Clear your LLM API keys</li>
-                <li>Clear your custom prompts</li>
-                <li>Reset the tool approval mode to "Ask"</li>
-                <li>Reset the onboarding wizard</li>
+                <li>{t("reset.youtube")}</li>
+                <li>{t("reset.microsoft")}</li>
+                <li>{t("reset.mcp")}</li>
+                <li>{t("reset.apiKeys")}</li>
+                <li>{t("reset.prompts")}</li>
+                <li>{t("reset.toolApproval")}</li>
+                <li>{t("reset.onboarding")}</li>
               </ul>
-              <p className="mt-3 font-semibold">This action cannot be undone.</p>
+              <p className="mt-3 font-semibold">{t("reset.irreversible")}</p>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isResetting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isResetting}>{t("common:cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleResetAccount}
               disabled={isResetting}
               className={buttonVariants({ variant: "destructiveOutline" })}
             >
-              {isResetting ? "Resetting..." : "Reset Account"}
+              {isResetting ? t("reset.inProgress") : t("reset.title")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

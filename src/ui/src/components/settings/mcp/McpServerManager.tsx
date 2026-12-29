@@ -1,9 +1,12 @@
 import { Globe, Plug } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { reauthorizeAndRefresh } from "@/hooks/useMcpCardActions";
+import { i18n } from "@/i18n";
 import type { HealthStatusInfo } from "@/types";
 import { formatErrorMessage } from "@/utils";
+import { translateError } from "@/utils/backend-message";
 import { ipcClient } from "../../../services/ipc-client";
 import {
   AlertDialog,
@@ -48,6 +51,7 @@ export function McpSettingsPanel({
   includeBuiltin = true,
   viewMode = "compact",
 }: McpSettingsPanelProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const [servers, setServers] = useState<MCPServerConfig[]>([]);
   const [allServerNames, setAllServerNames] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -78,7 +82,6 @@ export function McpSettingsPanel({
         [server.id as string]: {
           isHealthy: false,
           isChecking: false,
-          successMessage: "Disabled",
         },
       }));
       return;
@@ -99,13 +102,13 @@ export function McpSettingsPanel({
       }));
       if (isConnecting) {
         if (result.isHealthy) {
-          toast.success(`${server.name} connected!`, {
-            description: `Next to configure your Custom Prompt to include ${server.name} projects.`,
+          toast.success(i18n.t("settings:mcp.connected", { name: server.name }), {
+            description: i18n.t("settings:mcp.connectedNext", { name: server.name }),
             duration: 8000,
           });
         } else if (!result.authFailed) {
-          toast.error(`Failed to connect ${server.name}`, {
-            description: result.error,
+          toast.error(i18n.t("settings:mcp.serverConnectFailed", { name: server.name }), {
+            description: translateError(result),
           });
         }
       }
@@ -119,7 +122,12 @@ export function McpSettingsPanel({
         },
       }));
       if (isConnecting) {
-        toast.error(`Failed to connect ${server.name}: ${formatErrorMessage(e)}`);
+        toast.error(
+          i18n.t("settings:mcp.serverConnectFailedReason", {
+            name: server.name,
+            error: formatErrorMessage(e),
+          }),
+        );
       }
     } finally {
       connectingServerIds.current.delete(server.id);
@@ -138,7 +146,6 @@ export function McpSettingsPanel({
             initialStatus[server.id] = {
               isHealthy: false,
               isChecking: false,
-              successMessage: "Disabled",
             };
           }
         });
@@ -178,7 +185,7 @@ export function McpSettingsPanel({
           await checkAllServersHealth(filteredList);
         }
       } catch (e) {
-        toast.error(`Failed to load servers: ${formatErrorMessage(e)}`);
+        toast.error(i18n.t("settings:mcp.loadFailed", { error: formatErrorMessage(e) }));
       } finally {
         setIsLoading(false);
       }
@@ -210,10 +217,10 @@ export function McpSettingsPanel({
 
     try {
       await ipcClient.mcp.removeServerAsync(serverToDelete.serverId);
-      toast.success(`Server '${serverToDelete.serverName}' removed`);
+      toast.success(i18n.t("settings:mcp.removed", { name: serverToDelete.serverName }));
       await loadServers({ skipHealthCheck: true });
     } catch (e) {
-      toast.error(`Failed to remove: ${formatErrorMessage(e)}`);
+      toast.error(i18n.t("settings:mcp.removeFailed", { error: formatErrorMessage(e) }));
     } finally {
       setIsLoading(false);
       setServerToDelete(null);
@@ -235,19 +242,19 @@ export function McpSettingsPanel({
     try {
       if (config.id) {
         await ipcClient.mcp.updateServerAsync(config.id, config);
-        toast.success(`Server '${config.name}' updated`);
+        toast.success(i18n.t("settings:mcp.updated", { name: config.name }));
         setShowAddCustomMcpForm(false);
         setEditingServer(null);
         await loadServers({ serverIdToRefresh: config.id });
       } else {
         const result = await ipcClient.mcp.addServerAsync(config);
-        toast.success(`Server '${config.name}' added`);
+        toast.success(i18n.t("settings:mcp.added", { name: config.name }));
         setShowAddCustomMcpForm(false);
         setEditingServer(null);
         await loadServers({ serverIdToRefresh: result.data.id });
       }
     } catch (e) {
-      toast.error(`Failed to save: ${formatErrorMessage(e)}`);
+      toast.error(i18n.t("settings:mcp.saveFailed", { error: formatErrorMessage(e) }));
     } finally {
       setIsLoading(false);
     }
@@ -262,7 +269,7 @@ export function McpSettingsPanel({
     try {
       const duplicate = findDuplicateMcpServerName(allServerNames, configs);
       if (duplicate) {
-        throw new Error(`A server named '${duplicate}' already exists`);
+        throw new Error(i18n.t("settings:mcp.nameExists", { name: duplicate }));
       }
 
       for (const config of configs) {
@@ -270,7 +277,7 @@ export function McpSettingsPanel({
         addedServerIds.push(result.data.id);
       }
 
-      toast.success(`${configs.length} MCP servers added`);
+      toast.success(i18n.t("settings:mcp.manyAdded", { total: configs.length }));
       setShowAddCustomMcpForm(false);
       setEditingServer(null);
       await loadServers({ skipHealthCheck: true });
@@ -282,7 +289,7 @@ export function McpSettingsPanel({
           console.error(`Failed to roll back MCP server '${serverId}':`, rollbackError);
         }
       }
-      toast.error(`Failed to import servers: ${formatErrorMessage(error)}`);
+      toast.error(i18n.t("settings:mcp.importFailed", { error: formatErrorMessage(error) }));
       await loadServers({ skipHealthCheck: true });
     } finally {
       setIsLoading(false);
@@ -343,8 +350,8 @@ export function McpSettingsPanel({
         <div className="mb-4">
           <SettingsPageHeader
             icon={Plug}
-            title="MCP Settings"
-            description="Connect backlog providers and built-in tools for creating work items."
+            title={t("tabs.mcp")}
+            description={t("mcp.description")}
           />
         </div>
       ) : null}
@@ -412,7 +419,7 @@ export function McpSettingsPanel({
       </div>
       {!showAddCustomMcpForm && (
         <div className="flex flex-col items-center mb-4">
-          <span className="font-light text-sm my-4">OR</span>
+          <span className="font-light text-sm my-4">{t("mcp.or")}</span>
           {/* biome-ignore lint : lint message can be ignored for now as we don't support fully keyboard navigation and waiting for new designs */}
           <div
             className={`w-full max-w-xl cursor-pointer mt-2 flex items-center justify-center rounded-lg border border-[rgba(255,255,255,0.24)] bg-[rgba(255,255,255,0.04)] py-4 px-6 opacity-100 text-base font-medium text-center select-none transition hover:bg-[rgba(255,255,255,0.08)]`}
@@ -420,7 +427,7 @@ export function McpSettingsPanel({
               setShowAddCustomMcpForm(true);
             }}
           >
-            + Add custom MCP server
+            {t("mcp.addCustom")}
           </div>
         </div>
       )}
@@ -453,19 +460,20 @@ export function McpSettingsPanel({
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {serverToDelete?.serverName}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("mcp.deleteTitle", { name: serverToDelete?.serverName })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to remove server '{serverToDelete?.serverName}'? This action
-              cannot be undone.
+              {t("mcp.deleteMessage", { name: serverToDelete?.serverName })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common:cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               className={buttonVariants({ variant: "destructiveOutline" })}
             >
-              Delete Server
+              {t("mcp.deleteServer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

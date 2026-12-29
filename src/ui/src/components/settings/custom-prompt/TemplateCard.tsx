@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { CustomPrompt } from "@/types";
 import { Button } from "../../ui/button";
 import { Card } from "../../ui/card";
@@ -9,6 +10,7 @@ interface TemplateCardProps {
 }
 
 export function TemplateCard({ template, onView, onUseTemplate }: TemplateCardProps) {
+  const { t } = useTranslation("settings");
   return (
     <Card className="p-4 overflow-hidden">
       <div className="flex items-center justify-between gap-3">
@@ -33,7 +35,7 @@ export function TemplateCard({ template, onView, onUseTemplate }: TemplateCardPr
             size="sm"
             className="flex-1 min-w-0 cursor-pointer"
           >
-            View
+            {t("prompts.view")}
           </Button>
           <Button
             onClick={() => onUseTemplate(template)}
@@ -41,7 +43,7 @@ export function TemplateCard({ template, onView, onUseTemplate }: TemplateCardPr
             size="sm"
             className="flex-1 min-w-0 cursor-pointer"
           >
-            Use
+            {t("prompts.use")}
           </Button>
         </div>
       </div>

@@ -1,11 +1,15 @@
 import { BrowserWindow, type IpcMainInvokeEvent, ipcMain } from "electron";
+import type { ErrorInfo } from "../../shared/types/backend-message";
 import {
   type Hotkeys,
   type PartialUserSettings,
   PartialUserSettingsSchema,
 } from "../../shared/types/user-settings";
+import { AppError, toErrorInfo } from "../../shared/utils/app-error";
+import { LanguageManager } from "../services/i18n/language-manager";
 import { HotkeyManager } from "../services/settings/hotkey-manager";
 import { applyOpenAtLoginSetting } from "../services/settings/login-item";
+import { applySettingsSideEffectsAsync } from "../services/settings/settings-side-effects";
 import { UserSettingsStorage } from "../services/storage/user-settings-storage";
 import type { TrayManager } from "../services/tray/tray-manager";
 import { IPC_CHANNELS } from "./channels";
@@ -65,7 +69,7 @@ export class UserSettingsIPCHandlers {
 
   private async handleHotkeysUpdate(
     hotkeys: PartialUserSettings["hotkeys"],
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean } & Partial<ErrorInfo>> {
     if (!hotkeys) {
       return { success: true };
     }
@@ -79,6 +83,10 @@ export class UserSettingsIPCHandlers {
       this.hotkeyManager.registerHotkeys(currentSettings.hotkeys);
 
       const failedHotkey = result.failedActions[0];
+      if (failedHotkey.inUse) {
+        const error = new AppError("shortcut.inUse", { shortcut: failedHotkey.keybind });
+        return { success: false, ...toErrorInfo(error) };
+      }
       return {
         success: false,
         error: `Failed to register "${failedHotkey.keybind}": ${failedHotkey.reason}`,
@@ -92,14 +100,14 @@ export class UserSettingsIPCHandlers {
     return { success: true };
   }
 
-  private async handleOpenAtLoginUpdate(openAtLogin: boolean): Promise<void> {
-    applyOpenAtLoginSetting(openAtLogin);
-  }
-
   private registerHandlers(): void {
     ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
       return await this.storage.getSettingsAsync();
     });
+
+    ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_LANGUAGE, () =>
+      LanguageManager.getInstance().getState(),
+    );
 
     ipcMain.handle(
       IPC_CHANNELS.SETTINGS_UPDATE,
@@ -126,19 +134,12 @@ export class UserSettingsIPCHandlers {
           // Save remaining settings
           if (Object.keys(restOfPatch).length > 0) {
             await this.storage.updateSettingsAsync(restOfPatch);
-
-            // Apply side effects for other settings
-            if (restOfPatch.openAtLogin !== undefined) {
-              await this.handleOpenAtLoginUpdate(restOfPatch.openAtLogin);
-            }
+            await applySettingsSideEffectsAsync(restOfPatch);
           }
         } else {
           // No hotkeys, just save and apply side effects
           await this.storage.updateSettingsAsync(validPatch);
-
-          if (validPatch.openAtLogin !== undefined) {
-            await this.handleOpenAtLoginUpdate(validPatch.openAtLogin);
-          }
+          await applySettingsSideEffectsAsync(validPatch);
         }
 
         return { success: true };

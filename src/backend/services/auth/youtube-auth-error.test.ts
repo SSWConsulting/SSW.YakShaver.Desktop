@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyYouTubeAuthError,
-  describeYouTubeAuthError,
+  toYouTubeAuthAppError,
   YouTubeAuthError,
   type YouTubeAuthErrorReason,
 } from "./youtube-auth-error";
@@ -35,7 +35,7 @@ describe("classifyYouTubeAuthError", () => {
   });
 });
 
-describe("describeYouTubeAuthError", () => {
+describe("toYouTubeAuthAppError", () => {
   it("returns distinct, non-empty, honest copy per reason", () => {
     const reasons: YouTubeAuthErrorReason[] = [
       "backend_unreachable",
@@ -43,7 +43,7 @@ describe("describeYouTubeAuthError", () => {
       "timeout",
       "unknown",
     ];
-    const messages = reasons.map(describeYouTubeAuthError);
+    const messages = reasons.map((reason) => toYouTubeAuthAppError(reason).message);
     for (const m of messages) {
       expect(m.length).toBeGreaterThan(0);
       // Honest copy never claims success.
@@ -54,12 +54,14 @@ describe("describeYouTubeAuthError", () => {
   });
 
   it("the timeout message (the #596 symptom) is actionable — points at the device + retry", () => {
-    const msg = describeYouTubeAuthError("timeout").toLowerCase();
+    const msg = toYouTubeAuthAppError("timeout").message.toLowerCase();
     expect(msg).toContain("verification");
     expect(msg).toContain("connect");
   });
 
   it("the backend_unreachable message points at connectivity", () => {
-    expect(describeYouTubeAuthError("backend_unreachable").toLowerCase()).toContain("connection");
+    expect(toYouTubeAuthAppError("backend_unreachable").message.toLowerCase()).toContain(
+      "connection",
+    );
   });
 });

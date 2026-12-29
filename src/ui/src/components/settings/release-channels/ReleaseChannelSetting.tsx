@@ -1,5 +1,6 @@
 import type { ProcessedRelease } from "@shared/types/release-channel";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -10,8 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getFormatLocale, i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
-import { formatErrorMessage, getVersionBumpType, type VersionBumpType } from "@/utils";
+import { formatErrorMessage, getVersionBumpType } from "@/utils";
+import { translateError, translateMessage } from "@/utils/backend-message";
 import { SettingsSection } from "../SettingsSection";
 import type { ReleaseChannel } from "./types";
 
@@ -28,16 +31,8 @@ interface DropdownOption {
 
 const SELECT_LATEST = "channel:latest";
 
-const BUMP_TYPE_LABEL: Record<VersionBumpType, string> = {
-  major: "Major update",
-  minor: "Minor update",
-  patch: "Patch update",
-  prerelease: "Pre-release update",
-  downgrade: "Downgrade",
-  unknown: "Update",
-};
-
 export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) {
+  const { t } = useTranslation("settings");
   const selectId = useId();
   const [channel, setChannel] = useState<ReleaseChannel>({ type: "latest" });
   const [releases, setReleases] = useState<ProcessedRelease[]>([]);
@@ -55,12 +50,14 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
 
   const getChannelDisplay = useCallback((currentChannel: ReleaseChannel) => {
     if (currentChannel.type === "latest") {
-      return "Latest";
+      return i18n.t("settings:releases.latest");
     }
 
     if (currentChannel.type === "pr" && currentChannel.channel) {
       const prMatch = currentChannel.channel.match(/beta\.(\d+)/);
-      return prMatch ? `PR #${prMatch[1]}` : `PR Pre-release: ${currentChannel.channel}`;
+      return prMatch
+        ? `PR #${prMatch[1]}`
+        : i18n.t("settings:releases.prPrerelease", { channel: currentChannel.channel });
     }
 
     return currentChannel.type;
@@ -71,7 +68,9 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       const currentChannel = await ipcClient.releaseChannel.get();
       setChannel(currentChannel);
     } catch (error) {
-      toast.error(`Failed to load release channel settings: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:releases.channelLoadFailed", { error: formatErrorMessage(error) }),
+      );
     }
   }, []);
 
@@ -85,12 +84,12 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
           break;
         case "warning":
           setReleases(response.releases);
-          toast.warning(response.warning);
+          toast.warning(translateMessage(response.warning, response));
           break;
         case "error":
           // Clear previously loaded releases so the dropdown matches the latest API result.
           setReleases([]);
-          toast.error(`Failed to load releases: ${response.error}`);
+          toast.error(i18n.t("settings:releases.loadFailed", { error: translateError(response) }));
           break;
         default: {
           const exhaustiveCheck: never = response;
@@ -99,7 +98,7 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       }
     } catch (error) {
       setReleases([]);
-      toast.error(`Failed to load releases: ${formatErrorMessage(error)}`);
+      toast.error(i18n.t("settings:releases.loadFailed", { error: formatErrorMessage(error) }));
     } finally {
       setIsLoadingReleases(false);
     }
@@ -111,7 +110,9 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       setCurrentVersion(info.version);
       setCommitHash(info.commitHash ?? "");
     } catch (error) {
-      toast.error(`Failed to load current version: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:releases.versionLoadFailed", { error: formatErrorMessage(error) }),
+      );
     }
   }, []);
 
@@ -127,14 +128,14 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
 
   const handleCheckUpdates = useCallback(async () => {
     setIsLoading(true);
-    setUpdateStatus("Checking for updates...");
+    setUpdateStatus(i18n.t("settings:releases.checking"));
     setAvailableVersion("");
 
     try {
       await ipcClient.releaseChannel.set(channel);
 
       const channelDisplay = getChannelDisplay(channel);
-      setUpdateStatus(`Checking ${channelDisplay}...`);
+      setUpdateStatus(i18n.t("settings:releases.checkingChannel", { channel: channelDisplay }));
 
       const result = await ipcClient.releaseChannel.checkUpdates();
       // Sync `currentVersion` state from the authoritative result so the version
@@ -146,30 +147,36 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       }
 
       switch (result.status) {
-        case "error":
-          setUpdateStatus(`Error: ${result.error}`);
-          toast.error(`Update check failed: ${result.error}`);
+        case "error": {
+          const error = translateError(result);
+          setUpdateStatus(i18n.t("settings:releases.error", { error }));
+          toast.error(i18n.t("settings:releases.checkError", { error }));
           break;
-        case "warning":
-          setUpdateStatus(result.warning);
-          toast.warning(result.warning);
+        }
+        case "warning": {
+          const warning = translateMessage(result.warning, result);
+          setUpdateStatus(warning);
+          toast.warning(warning);
           break;
+        }
         case "update-available": {
           const newVersion = result.version;
           setAvailableVersion(newVersion);
           const bump = getVersionBumpType(effectiveCurrentVersion, newVersion);
-          const bumpLabel = BUMP_TYPE_LABEL[bump];
-          setUpdateStatus(
-            `${bumpLabel} available: ${effectiveCurrentVersion} → ${newVersion} - Download will start automatically`,
-          );
-          toast.success(
-            `${bumpLabel} available: ${effectiveCurrentVersion} → ${newVersion}. Download will start automatically.`,
-          );
+          const versions = {
+            bump: i18n.t(`settings:releases.bump.${bump}`),
+            current: effectiveCurrentVersion,
+            next: newVersion,
+          };
+          setUpdateStatus(i18n.t("settings:releases.availableStatus", versions));
+          toast.success(i18n.t("settings:releases.available", versions));
           break;
         }
         case "up-to-date":
-          setUpdateStatus(`You are on the latest version (${effectiveCurrentVersion})`);
-          toast.info("You are on the latest version");
+          setUpdateStatus(
+            i18n.t("settings:releases.upToDateVersion", { version: effectiveCurrentVersion }),
+          );
+          toast.info(i18n.t("settings:releases.upToDate"));
           break;
         default: {
           const exhaustiveCheck: never = result;
@@ -178,8 +185,8 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
       }
     } catch (error) {
       const message = formatErrorMessage(error);
-      setUpdateStatus(`Failed: ${message}`);
-      toast.error(`Failed to check for updates: ${message}`);
+      setUpdateStatus(i18n.t("settings:releases.failed", { error: message }));
+      toast.error(i18n.t("settings:releases.checkFailed", { error: message }));
     } finally {
       setIsLoading(false);
     }
@@ -222,35 +229,35 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
 
   return (
     <SettingsSection
-      title="Release Channel"
-      description="Choose the stable release or a PR release to test updates."
+      title={t("releases.channel")}
+      description={t("releases.channelDescription")}
       contentClassName="space-y-4"
     >
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={selectId}>Select Release Channel To Test</Label>
+          <Label htmlFor={selectId}>{t("releases.select")}</Label>
           <Select value={selectValue} onValueChange={handleSelectionChange}>
             <SelectTrigger id={selectId}>
-              <SelectValue placeholder="Choose a release">
+              <SelectValue placeholder={t("releases.choose")}>
                 {selectValue === SELECT_LATEST
-                  ? "Latest Stable (default)"
+                  ? t("releases.latestStable")
                   : selectValue
                     ? `PR #${selectValue}`
-                    : "Choose a release"}
+                    : t("releases.choose")}
               </SelectValue>
             </SelectTrigger>
             <SelectContent className="max-h-80">
-              <SelectItem value={SELECT_LATEST} textValue="Latest Stable (default)">
-                Latest Stable (default)
+              <SelectItem value={SELECT_LATEST} textValue={t("releases.latestStable")}>
+                {t("releases.latestStable")}
               </SelectItem>
               {isLoadingReleases && (
                 <SelectItem value="__loading" disabled>
-                  Loading releases...
+                  {t("releases.loading")}
                 </SelectItem>
               )}
               {!isLoadingReleases && dropdownOptions.length === 0 && (
                 <SelectItem value="__empty" disabled>
-                  No PR releases available
+                  {t("releases.none")}
                 </SelectItem>
               )}
               {!isLoadingReleases &&
@@ -265,7 +272,7 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
                       <span>{option.label}</span>
                       <span className="text-xs">{option.version}</span>
                       <span className="text-xs">
-                        {new Date(option.publishedAt).toLocaleString()}
+                        {new Date(option.publishedAt).toLocaleString(getFormatLocale())}
                       </span>
                     </div>
                   </SelectItem>
@@ -275,18 +282,18 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
         </div>
 
         <Button onClick={handleCheckUpdates} disabled={isLoading || !selectValue}>
-          Check for Updates
+          {t("releases.check")}
         </Button>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         {currentVersion && (
           <div className="rounded-md border border-border bg-card p-3">
-            <p className="text-sm text-muted-foreground">Current Version</p>
+            <p className="text-sm text-muted-foreground">{t("releases.currentVersion")}</p>
             <p className="text-lg">{currentVersion}</p>
             {commitHash && (
               <p className="text-xs text-muted-foreground font-mono break-all mt-1">
-                Build {commitHash}
+                {t("releases.build", { hash: commitHash })}
               </p>
             )}
           </div>
@@ -294,11 +301,13 @@ export function ReleaseChannelSetting({ isActive }: ReleaseChannelSettingProps) 
 
         {availableVersion && (
           <div className="rounded-md border border-border bg-card p-3">
-            <p className="text-sm text-muted-foreground">New Version Available</p>
+            <p className="text-sm text-muted-foreground">{t("releases.newVersion")}</p>
             <p className="text-lg">
               {availableVersion}{" "}
               {bumpType !== "unknown" && (
-                <span className="text-sm text-muted-foreground">({BUMP_TYPE_LABEL[bumpType]})</span>
+                <span className="text-sm text-muted-foreground">
+                  ({t(`releases.bump.${bumpType}`)})
+                </span>
               )}
             </p>
           </div>

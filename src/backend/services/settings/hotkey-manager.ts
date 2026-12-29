@@ -6,6 +6,8 @@ export interface FailedHotkeyAction {
   action: HotkeyAction;
   keybind: string;
   reason: string;
+  /** Another application already uses the shortcut. */
+  inUse?: boolean;
 }
 
 export interface HotkeyRegistrationResult {
@@ -48,7 +50,7 @@ export class HotkeyManager {
   registerHotkey(
     action: HotkeyAction,
     keybind: string | null,
-  ): { success: boolean; error?: string } {
+  ): { success: boolean; error?: string; inUse?: boolean } {
     const handler = this.handlers[action];
     if (!handler) {
       const error = `No handler found for hotkey action: ${action}`;
@@ -65,7 +67,7 @@ export class HotkeyManager {
       if (!success) {
         const error = `Hotkey "${keybind}" is already in use by another application`;
         console.error(`Failed to register hotkey: ${action} (${keybind})`);
-        return { success: false, error };
+        return { success: false, error, inUse: true };
       }
       return { success: true };
     } catch (error) {
@@ -89,6 +91,7 @@ export class HotkeyManager {
             action,
             keybind,
             reason: result.error || "Unknown error",
+            ...(result.inUse ? { inUse: true } : {}),
           });
         }
       }

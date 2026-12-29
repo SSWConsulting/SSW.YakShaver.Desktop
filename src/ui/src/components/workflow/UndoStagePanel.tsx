@@ -1,65 +1,57 @@
-import { Check, ChevronRight, Undo2, Wrench, X } from "lucide-react";
+import { Check, Undo2, Wrench, X } from "lucide-react";
 import type React from "react";
+import { useTranslation } from "react-i18next";
+import { getStepMessage } from "@/utils/backend-message";
 import { type MCPStep, MCPStepType } from "../../types";
-import { deepParseJson, formatToolName } from "../../utils";
+import { formatToolName } from "../../utils";
 import { LoadingState } from "../common/LoadingState";
+import { JsonDetails } from "./JsonDetails";
 import { ReasoningStep } from "./ReasoningStep";
 
-const handleDetailsToggle = (data: unknown) => (e: React.SyntheticEvent<HTMLDetailsElement>) => {
-  const details = e.currentTarget;
-  if (details.open) {
-    const pre = details.querySelector("pre");
-    if (pre && !pre.dataset.parsed) {
-      pre.textContent = JSON.stringify(deepParseJson(data), null, 2);
-      pre.dataset.parsed = "true";
-    }
-  }
-};
-
 function ToolResultError({ error }: { error: string }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="text-red-400 flex items-center gap-1">
       <X className="w-3 h-3" />
-      Error: {error}
+      {t("steps.error", { error })}
     </div>
   );
 }
 
 function ToolResultSuccess({ result }: { result: unknown }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="space-y-1">
       {result !== undefined && result !== null && (
-        <details className="text-xs group" onToggle={handleDetailsToggle(result)}>
-          <summary className="flex items-center gap-2 text-zinc-300 cursor-pointer hover:text-zinc-200 transition-colors list-none [&::-webkit-details-marker]:hidden">
-            <span>Result</span>
-            <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-          </summary>
-          <pre className="mt-1 p-2 bg-black rounded text-zinc-200 overflow-x-auto max-h-[200px] overflow-y-auto">
-            Loading...
-          </pre>
-        </details>
+        <JsonDetails
+          label={t("steps.result")}
+          data={result}
+          summaryClassName="text-zinc-300 hover:text-zinc-200 transition-colors"
+          contentClassName="text-zinc-200 max-h-[200px] overflow-y-auto"
+        />
       )}
     </div>
   );
 }
 
 function ToolCallStep({ toolName, args }: { toolName?: string; args?: unknown }) {
+  const { t } = useTranslation("workflow");
   const hasArgs = typeof args === "object" && args !== null && Object.keys(args).length > 0;
 
   return (
     <div className="space-y-1">
       <div className="text-purple-200 font-medium flex items-center gap-2">
         <Wrench className="w-4 h-4" />
-        {toolName ? formatToolName(toolName) : "Unknown tool"}
+        {toolName ? formatToolName(toolName) : t("steps.unknownTool")}
       </div>
       {hasArgs && (
-        <details className="ml-4 text-xs group" onToggle={handleDetailsToggle(args)}>
-          <summary className="flex items-center gap-2 text-zinc-300 cursor-pointer hover:text-zinc-100 transition-colors list-none [&::-webkit-details-marker]:hidden">
-            <span>Arguments</span>
-            <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-          </summary>
-          <pre className="mt-1 p-2 bg-black rounded text-zinc-200 overflow-x-auto">Loading...</pre>
-        </details>
+        <JsonDetails
+          label={t("steps.arguments")}
+          data={args}
+          className="ml-4"
+          summaryClassName="text-zinc-300 hover:text-zinc-100 transition-colors"
+          contentClassName="text-zinc-200"
+        />
       )}
     </div>
   );
@@ -85,12 +77,13 @@ const StatusBadge = ({ status }: { status: UndoStagePanelProps["status"] }) => {
 };
 
 export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="border border-purple-500/40 rounded-xl bg-purple-500/10 backdrop-blur px-4 py-3 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-purple-100 font-semibold">
           <Undo2 className="w-4 h-4" />
-          Undo Workflow
+          {t("undo.title")}
         </div>
         <StatusBadge status={status} />
       </div>
@@ -100,7 +93,7 @@ export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps)
         className="bg-black/40 border border-purple-500/30 rounded-md p-3 max-h-[400px] overflow-y-auto space-y-2"
       >
         {steps.length === 0 ? (
-          <p className="text-sm text-purple-100/70">Undo is starting up...</p>
+          <p className="text-sm text-purple-100/70">{t("undo.starting")}</p>
         ) : (
           steps.map((step) => (
             <div
@@ -110,7 +103,7 @@ export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps)
               {step.type === MCPStepType.START && (
                 <div className="text-purple-200 font-medium flex items-center gap-2">
                   <Undo2 className="w-4 h-4" />
-                  {step.message || "Undo workflow started"}
+                  {getStepMessage(step) || t("undo.started")}
                 </div>
               )}
               {step.type === MCPStepType.REASONING && step.reasoning && (
@@ -131,7 +124,7 @@ export function UndoStagePanel({ steps, status, stepsRef }: UndoStagePanelProps)
               {step.type === MCPStepType.FINAL_RESULT && (
                 <div className="text-purple-100 font-medium flex items-center gap-2">
                   <Check className="w-4 h-4" />
-                  {step.message || "Undo completed"}
+                  {getStepMessage(step) || t("undo.completed")}
                 </div>
               )}
             </div>

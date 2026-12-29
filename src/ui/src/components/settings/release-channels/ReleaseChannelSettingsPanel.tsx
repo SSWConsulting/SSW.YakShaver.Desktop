@@ -1,4 +1,5 @@
 import { Package } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SettingsPageHeader } from "../SettingsPageHeader";
 import { ReleaseChannelSetting } from "./ReleaseChannelSetting";
 
@@ -7,12 +8,13 @@ interface ReleaseChannelSettingsPanelProps {
 }
 
 export function ReleaseChannelSettingsPanel({ isActive }: ReleaseChannelSettingsPanelProps) {
+  const { t } = useTranslation("settings");
   return (
     <div className="space-y-6">
       <SettingsPageHeader
         icon={Package}
-        title="Releases"
-        description="Choose between the latest stable release and public PR release builds."
+        title={t("tabs.release")}
+        description={t("releases.description")}
       />
 
       <ReleaseChannelSetting isActive={isActive} />

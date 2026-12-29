@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { TelemetryConsentDialog } from "@/components/settings/telemetry";
+import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { formatErrorMessage } from "@/utils";
 
@@ -63,11 +64,13 @@ export function TelemetryConsentInitializer({ children }: TelemetryConsentInitia
         });
 
         if (settingsResult.success) {
-          toast.success("Thank you! Telemetry is now enabled");
+          toast.success(i18n.t("settings:telemetry.enabled"));
         }
       }
     } catch (error) {
-      toast.error(`Failed to save consent: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.consentFailedWithReason", { error: formatErrorMessage(error) }),
+      );
     } finally {
       setShowConsentDialog(false);
     }
@@ -76,9 +79,13 @@ export function TelemetryConsentInitializer({ children }: TelemetryConsentInitia
   const handleDeclineConsent = async () => {
     try {
       await ipcClient.telemetry.requestConsent({ granted: false });
-      toast.success("Telemetry has been disabled");
+      toast.success(i18n.t("settings:telemetry.disabled"));
     } catch (error) {
-      toast.error(`Failed to save preference: ${formatErrorMessage(error)}`);
+      toast.error(
+        i18n.t("settings:telemetry.preferenceFailedWithReason", {
+          error: formatErrorMessage(error),
+        }),
+      );
     } finally {
       setShowConsentDialog(false);
     }

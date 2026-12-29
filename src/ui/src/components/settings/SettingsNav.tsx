@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ScrollArea } from "../ui/scroll-area";
 import { SettingsNavHealthIndicator } from "./SettingsNavHealthIndicator";
 import type { SettingsHealthMap } from "./settings-health";
@@ -48,6 +49,7 @@ interface SettingsNavProps {
  *    thumb consistently across OSes, matching AC3/AC4/AC5.
  */
 export function SettingsNav({ tabs, activeTabId, panelId, onSelect, tabHealth }: SettingsNavProps) {
+  const { t } = useTranslation("settings");
   const activeIndex = Math.max(
     0,
     tabs.findIndex((tab) => tab.id === activeTabId),
@@ -74,7 +76,7 @@ export function SettingsNav({ tabs, activeTabId, panelId, onSelect, tabHealth }:
   return (
     <ScrollArea type="auto" className="w-48 h-full flex-shrink-0 min-h-0">
       <div
-        aria-label="Settings sections"
+        aria-label={t("dialog.sections")}
         role="tablist"
         aria-orientation="vertical"
         onKeyDown={handleKeyDown}

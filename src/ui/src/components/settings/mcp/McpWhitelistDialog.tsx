@@ -1,6 +1,8 @@
 import { AlertCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { ipcClient } from "../../../services/ipc-client";
 import { formatIpcErrorMessage, formatToolName } from "../../../utils";
 import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
@@ -26,6 +28,7 @@ type McpWhitelistDialogProps = {
 };
 
 export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDialogProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const open = !!server;
   const [tools, setTools] = useState<ToolSummary[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -59,7 +62,7 @@ export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDia
       })
       .catch((e) => {
         if (cancelled) return;
-        setError(`Failed to load tools: ${formatIpcErrorMessage(e)}`);
+        setError(i18n.t("settings:mcp.tools.loadFailed", { error: formatIpcErrorMessage(e) }));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -90,10 +93,10 @@ export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDia
         toolWhitelist: Array.from(selected),
       };
       await ipcClient.mcp.updateServerAsync(server.id, updated);
-      toast.success(`Whitelist updated for '${server.name}'`);
+      toast.success(i18n.t("settings:mcp.tools.updated", { name: server.name }));
       onSaved();
     } catch (e) {
-      setError(`Failed to save whitelist: ${formatIpcErrorMessage(e)}`);
+      setError(i18n.t("settings:mcp.tools.saveFailed", { error: formatIpcErrorMessage(e) }));
     } finally {
       setIsSaving(false);
     }
@@ -103,16 +106,16 @@ export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDia
     <Dialog open={open} onOpenChange={(value) => (!value ? onClose() : undefined)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>MCP Tools</DialogTitle>
+          <DialogTitle>{t("mcp.tools.title")}</DialogTitle>
           <DialogDescription>
-            Add or remove tool from whitelist for server '{server?.name}'.
+            {t("mcp.tools.description", { name: server?.name })}
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[50vh] pr-2">
           <div className="flex flex-col gap-3">
-            {isLoading && <p className="text-sm text-muted-foreground">Loading tools…</p>}
+            {isLoading && <p className="text-sm text-muted-foreground">{t("mcp.tools.loading")}</p>}
             {!isLoading && tools.length === 0 && !error && (
-              <p className="text-sm text-muted-foreground">No tool available</p>
+              <p className="text-sm text-muted-foreground">{t("mcp.tools.none")}</p>
             )}
             {!isLoading && tools.length > 0 && (
               <div className="flex flex-col gap-2">
@@ -157,7 +160,7 @@ export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDia
             {/* text-ssw-red! overrides the Alert primitive's [&>svg]:text-current,
                 which would otherwise force the icon to the container's white. */}
             <AlertCircle className="text-ssw-red!" />
-            <AlertTitle className="font-semibold text-ssw-red">No tool available</AlertTitle>
+            <AlertTitle className="font-semibold text-ssw-red">{t("mcp.tools.none")}</AlertTitle>
             <AlertDescription className="wrap-break-word whitespace-normal text-foreground/80">
               {error}
             </AlertDescription>
@@ -168,15 +171,15 @@ export function McpWhitelistDialog({ server, onClose, onSaved }: McpWhitelistDia
             // On a load error there's nothing to select, so Cancel/Save are
             // meaningless — offer a single neutral Close instead (#982).
             <Button variant="outline" onClick={onClose}>
-              Close
+              {t("common:close")}
             </Button>
           ) : (
             <>
               <Button variant="outline" onClick={onClose} disabled={disabled}>
-                Cancel
+                {t("common:cancel")}
               </Button>
               <Button onClick={handleSave} disabled={disabled}>
-                Save
+                {t("common:save")}
               </Button>
             </>
           )}
