@@ -9,6 +9,11 @@ import { formatAndReportError } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
 import type { ScreenSource, StartRecordingResult, StopRecordingResult } from "./types";
 
+// The picker shows small cards, and each thumbnail crosses IPC as a PNG data URL.
+const PICKER_THUMBNAIL_SIZE = { width: 960, height: 540 };
+// Skips capturing thumbnails when only the source list is needed.
+const NO_THUMBNAIL = { width: 0, height: 0 };
+
 export class RecordingService extends EventEmitter {
   private static instance: RecordingService;
   private tempFiles = new Map<string, tmp.FileResult>();
@@ -40,6 +45,7 @@ export class RecordingService extends EventEmitter {
 
       const sources = await desktopCapturer.getSources({
         types: ["screen", "window"],
+        thumbnailSize: NO_THUMBNAIL,
       });
       if (!sources.length) return { success: false, error: "No screen sources available" };
 
@@ -106,10 +112,12 @@ export class RecordingService extends EventEmitter {
       }
     }
 
+    // The picker only offers screens while window capture is hidden (#287). Every extra source is
+    // captured and then PNG-encoded synchronously on the main process, so don't request windows
+    // (or their icons) until the picker shows them again.
     const sources = await desktopCapturer.getSources({
-      types: ["screen", "window"],
-      thumbnailSize: { width: 1920, height: 1080 },
-      fetchWindowIcons: true,
+      types: ["screen"],
+      thumbnailSize: PICKER_THUMBNAIL_SIZE,
     });
 
     const mainWindowId = getMainWindow()?.getMediaSourceId();

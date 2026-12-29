@@ -20,17 +20,22 @@ import { ShaveFilters } from "../components/shaves/ShaveFilters";
 import { createShaveColumns } from "../components/shaves/shave-columns";
 import { Button } from "../components/ui/button";
 import { ScrollArea, ScrollBar } from "../components/ui/scroll-area";
+import { pageCache } from "../lib/page-cache";
 import { ipcClient } from "../services/ipc-client";
 import type { Shave } from "../types";
 import { parseWorkflowProgressNeoPayload } from "../utils";
 
+// A run reports progress many times a second; the list doesn't need to re-fetch more often than this.
+const PROGRESS_REFRESH_INTERVAL_MS = 250;
+
 interface LoadShavesOptions {
   showLoadingState?: boolean;
+  reportErrors?: boolean;
 }
 
 export function HomePage() {
-  const [shaves, setShaves] = useState<Shave[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [shaves, setShaves] = useState<Shave[]>(() => pageCache.shaves ?? []);
+  const [loading, setLoading] = useState(pageCache.shaves === null);
   const [error, setError] = useState<string | null>(null);
   const [shaveDisplayMode, setShaveDisplayMode] = useState<"table" | "card">("table");
   const nextLoadRequestIdRef = useRef(0);
@@ -42,6 +47,7 @@ export function HomePage() {
 
   const loadShaves = useCallback(async (options?: LoadShavesOptions) => {
     const showLoadingState = options?.showLoadingState ?? true;
+    const reportErrors = options?.reportErrors ?? showLoadingState;
     const requestId = nextLoadRequestIdRef.current + 1;
     nextLoadRequestIdRef.current = requestId;
 
@@ -54,7 +60,7 @@ export function HomePage() {
       const result = await ipcClient.shave.getAll();
 
       if (!result.success) {
-        if (showLoadingState && requestId >= latestAppliedLoadRequestIdRef.current) {
+        if (reportErrors && requestId >= latestAppliedLoadRequestIdRef.current) {
           setError(result.error || "Failed to load shaves");
           toast.error(result.error || "Failed to load shaves");
         }
@@ -66,10 +72,12 @@ export function HomePage() {
       }
 
       latestAppliedLoadRequestIdRef.current = requestId;
-      setShaves(result.data ?? []);
+      const loadedShaves = result.data ?? [];
+      setShaves(loadedShaves);
+      pageCache.shaves = loadedShaves;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load shaves";
-      if (showLoadingState && requestId >= latestAppliedLoadRequestIdRef.current) {
+      if (reportErrors && requestId >= latestAppliedLoadRequestIdRef.current) {
         setError(message);
         toast.error("Failed to load shaves");
       }
@@ -82,7 +90,7 @@ export function HomePage() {
   }, []);
 
   useEffect(() => {
-    loadShaves();
+    void loadShaves({ showLoadingState: pageCache.shaves === null, reportErrors: true });
   }, [loadShaves]);
 
   // #591: MyShaves previously only fetched the shave list once on mount, so a shave
@@ -92,14 +100,38 @@ export function HomePage() {
   // DB as workflow.onProgressNeo events arrive, but nothing told this page's list to
   // re-fetch. Subscribe here too and silently re-fetch (no loading skeleton) on every
   // progress event so the list picks up the persisted change as soon as it lands.
+  // The first event of a burst re-fetches at once, the rest share one re-fetch per interval.
   useEffect(() => {
-    return ipcClient.workflow.onProgressNeo((data: unknown) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let refreshPending = false;
+
+    const refresh = () => {
+      if (timer !== undefined) {
+        refreshPending = true;
+        return;
+      }
+      void loadShaves({ showLoadingState: false });
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (refreshPending) {
+          refreshPending = false;
+          refresh();
+        }
+      }, PROGRESS_REFRESH_INTERVAL_MS);
+    };
+
+    const unsubscribe = ipcClient.workflow.onProgressNeo((data: unknown) => {
       const { shaveId } = parseWorkflowProgressNeoPayload(data);
       if (!shaveId) {
         return;
       }
-      void loadShaves({ showLoadingState: false });
+      refresh();
     });
+
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
   }, [loadShaves]);
 
   const projectNames = useMemo(() => {

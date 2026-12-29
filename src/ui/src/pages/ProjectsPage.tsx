@@ -5,10 +5,11 @@ import { Heading } from "@/components/typography/heading-tag";
 import { LoadingState } from "../components/common/LoadingState";
 import { NoProjects } from "../components/projects/NoProjects";
 import { Button } from "../components/ui/button";
+import { pageCache } from "../lib/page-cache";
 import { ipcClient } from "../services/ipc-client";
 
 export function ProjectsPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[]>(() => pageCache.projects ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -22,12 +23,16 @@ export function ProjectsPage() {
       if (!result.success) {
         if (result.code === "NOT_SIGNED_IN") {
           setSignedOut(true);
+          setProjects([]);
+          pageCache.projects = null;
         } else {
           setError(result.error || "Failed to load projects");
         }
         return;
       }
-      setProjects(result.data?.items ?? []);
+      const items = result.data?.items ?? [];
+      setProjects(items);
+      pageCache.projects = items;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects");
       console.error(err);
@@ -50,7 +55,7 @@ export function ProjectsPage() {
         </Button>
       </div>
 
-      {loading ? (
+      {loading && projects.length === 0 ? (
         <LoadingState />
       ) : signedOut ? (
         <div className="rounded-md border border-white/10 bg-white/5 p-8 text-center">

@@ -4,6 +4,7 @@ import { type TranscriptionModel, experimental_transcribe as transcribe } from "
 import { LLM_PROVIDER_CONFIGS } from "../../../shared/llm/llm-providers";
 import type { LLMConfig } from "../../../shared/types/llm";
 import { LlmStorage } from "../storage/llm-storage";
+import { LLM_PROVIDER_FACTORIES } from "./llm-provider-factories";
 
 export class TranscriptionModelProvider {
   private static instance: TranscriptionModelProvider | null = null;
@@ -38,7 +39,7 @@ export class TranscriptionModelProvider {
       `[TranscriptionModelProvider]: updateTranscriptionModel - configuring ${llmConfig.provider}`,
     );
 
-    const client = config.factory({ apiKey: llmConfig.apiKey });
+    const client = LLM_PROVIDER_FACTORIES[llmConfig.provider]({ apiKey: llmConfig.apiKey });
     const modelName = llmConfig.model ?? config.defaultTranscriptionModel;
     if (!modelName)
       throw new Error("[TranscriptionModelProvider]: No transcription model specified");

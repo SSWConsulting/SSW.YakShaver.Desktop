@@ -6,6 +6,7 @@ import type { LLMConfig } from "../../../shared/types/llm";
 import type { HealthStatusInfo } from "../../types";
 import { formatAndReportError } from "../../utils/error-utils";
 import { LlmStorage } from "../storage/llm-storage";
+import { LLM_PROVIDER_FACTORIES } from "./llm-provider-factories";
 
 type StepType =
   | "start"
@@ -63,7 +64,7 @@ export class LanguageModelProvider {
 
     console.log(`[LanguageModelProvider]: updateLanguageModel - configuring ${llmConfig.provider}`);
 
-    const client = config.factory({ apiKey: llmConfig.apiKey });
+    const client = LLM_PROVIDER_FACTORIES[llmConfig.provider]({ apiKey: llmConfig.apiKey });
     const modelName = llmConfig.model ?? config.defaultLanguageModel;
     console.log(`[LanguageModelProvider]: Using model: ${modelName}`);
     this.languageModel = client.languageModel(modelName);

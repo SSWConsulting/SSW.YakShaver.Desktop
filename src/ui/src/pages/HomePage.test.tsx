@@ -7,6 +7,7 @@ import {
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pageCache } from "../lib/page-cache";
 import { type Shave, ShaveStatus } from "../types";
 import { HomePage } from "./HomePage";
 
@@ -118,6 +119,7 @@ function deferredGetAllFailure(error: string) {
 
 describe("HomePage (#591 MyShaves re-render on shave completion)", () => {
   beforeEach(() => {
+    pageCache.shaves = null;
     progressCallbacks.length = 0;
     getAll.mockReset();
     listServers.mockReset();
@@ -164,6 +166,57 @@ describe("HomePage (#591 MyShaves re-render on shave completion)", () => {
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2));
     await screen.findByText("My Finished Work Item");
     expect(screen.getByText(ShaveStatus.Completed)).toBeInTheDocument();
+  });
+
+  it("coalesces a burst of progress events into two re-fetches", async () => {
+    getAll.mockResolvedValue({ success: true, data: [makeShave({})] });
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    await screen.findByText("Untitled");
+
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 20; i++) {
+        emit(completedRun("{}"));
+      }
+      expect(getAll).toHaveBeenCalledTimes(2);
+
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(getAll).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the last list at once when the page is opened again, then refreshes it", async () => {
+    pageCache.shaves = [makeShave({ title: "Cached Shave" })];
+    getAll.mockResolvedValueOnce({ success: true, data: [makeShave({ title: "Fresh Shave" })] });
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Cached Shave")).toBeInTheDocument();
+    await screen.findByText("Fresh Shave");
+    expect(screen.queryByText("Cached Shave")).not.toBeInTheDocument();
+  });
+
+  it("still reports a failed load when the page is opened again", async () => {
+    pageCache.shaves = [makeShave({ title: "Cached Shave" })];
+    getAll.mockResolvedValueOnce({ success: false, error: "Database unavailable" });
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Something went wrong loading your shaves.");
   });
 
   it("does not let an older background refresh overwrite a newer response", async () => {
