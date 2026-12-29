@@ -6,8 +6,6 @@ import { LanguageManager } from "./language-manager";
 import { mainI18n } from "./main-i18n";
 
 const mockApp = vi.hoisted(() => ({
-  isPackaged: false,
-  getVersion: vi.fn(),
   getLocale: vi.fn(),
   getPreferredSystemLanguages: vi.fn(),
 }));
@@ -19,7 +17,6 @@ vi.mock("electron", () => ({
 vi.mock("../storage/user-settings-storage");
 
 const getSettingsAsync = vi.fn();
-const updateSettingsAsync = vi.fn();
 
 function createWindow(options: { destroyed: boolean }) {
   return {
@@ -38,14 +35,11 @@ describe("LanguageManager", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockApp.isPackaged = false;
-    mockApp.getVersion.mockReturnValue("0.6.0");
     mockApp.getLocale.mockReturnValue("en-US");
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(["en-AU"]);
     getSettingsAsync.mockReset().mockResolvedValue({ language: "system" });
     vi.mocked(UserSettingsStorage.getInstance).mockReturnValue({
       getSettingsAsync,
-      updateSettingsAsync,
     } as unknown as UserSettingsStorage);
     setWindows();
     // @ts-expect-error - resetting the private singleton for test isolation
@@ -62,7 +56,7 @@ describe("LanguageManager", () => {
 
     await manager.initializeAsync();
 
-    expect(manager.getState()).toEqual({ language: "zh-CN", isSelectable: true });
+    expect(manager.getLanguage()).toBe("zh-CN");
     expect(mainI18n.language).toBe("zh-CN");
   });
 
@@ -72,17 +66,15 @@ describe("LanguageManager", () => {
 
     await manager.initializeAsync();
 
-    expect(manager.getState().language).toBe("zh-CN");
+    expect(manager.getLanguage()).toBe("zh-CN");
   });
 
-  it("stays English in a stable build even when zh-CN is stored", async () => {
-    mockApp.isPackaged = true;
+  it("prefers the stored language over the system's", async () => {
     getSettingsAsync.mockResolvedValue({ language: "zh-CN" });
 
     await manager.initializeAsync();
 
-    expect(manager.getState()).toEqual({ language: "en", isSelectable: false });
-    expect(updateSettingsAsync).not.toHaveBeenCalled();
+    expect(manager.getLanguage()).toBe("zh-CN");
   });
 
   it("falls back to the system language when settings cannot be read", async () => {
@@ -92,7 +84,7 @@ describe("LanguageManager", () => {
 
     await manager.initializeAsync();
 
-    expect(manager.getState().language).toBe("zh-CN");
+    expect(manager.getLanguage()).toBe("zh-CN");
   });
 
   it("notifies listeners and windows after switching", async () => {

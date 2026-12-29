@@ -1,0 +1,103 @@
+{
+  "nav": {
+    "shaves": "Shave",
+    "projects": "项目"
+  },
+  "title": "我的 Shave",
+  "tableView": "表格视图",
+  "cardView": "卡片视图",
+  "loadFailed": "无法加载 Shave",
+  "loadError": "加载 Shave 时出错。",
+  "retry": "重试",
+  "noMatches": "没有符合筛选条件的 Shave。",
+  "empty": {
+    "title": "😢 你还没有任何 Shave！",
+    "intro": "只需 3 步即可开始：",
+    "steps": {
+      "record": "录制屏幕并描述问题",
+      "analyze": "AI 自动转录并分析你的视频",
+      "open": "打开生成的工作项"
+    }
+  },
+  "columns": {
+    "video": "视频",
+    "title": "标题",
+    "updated": "更新时间",
+    "location": "位置",
+    "status": "状态"
+  },
+  "filters": {
+    "search": "搜索 Shave……",
+    "status": "状态",
+    "allStatuses": "所有状态",
+    "project": "项目",
+    "allProjects": "所有项目",
+    "clear": "清除"
+  },
+  "shave": {
+    "unnamed": "未命名的 Shave",
+    "untitled": "未命名",
+    "openProgress": "打开“{{title}}”的工作流进度",
+    "openProgressUnnamed": "打开此 Shave 的工作流进度",
+    "openVideo": "打开视频",
+    "stop": "停止",
+    "viewWorkItem": "查看工作项",
+    "saved": "已保存到“我的 Shave”",
+    "savedDescription": "你的视频已保存到“我的 Shave”。",
+    "updateFailed": "无法更新 Shave 记录",
+    "updateFailedDescription": "用工作流的最终结果更新 Shave 记录时出错。{{error}}"
+  },
+  "mcpBanner": {
+    "disconnected_other": "<name>{{names}}</name> 已断开连接。重新连接之前无法创建新的工作项。",
+    "openSettings": "打开 MCP 设置"
+  },
+  "projects": {
+    "title": "项目",
+    "refresh": "刷新",
+    "loadFailed": "无法加载项目",
+    "loadError": "无法加载你的项目。",
+    "signIn": "登录后即可查看你的项目。",
+    "tryAgain": "重试",
+    "emptyTitle": "📁 - 暂无项目",
+    "emptyDescription": "有可用的项目后会显示在这里，请稍后再来查看。"
+  },
+  "status": {
+    "title": "状态",
+    "login": "登录",
+    "videoHost": "视频平台",
+    "mcp": "MCP 服务器",
+    "languageModel": "语言模型",
+    "levels": {
+      "green": "：正常",
+      "yellow": "：警告",
+      "red": "：有问题"
+    },
+    "connected": "已连接：{{name}}。",
+    "signedIn": "已登录。",
+    "signingIn": "正在登录……",
+    "notSynced": "你的 Shave 不会同步到门户。",
+    "connecting": "正在连接……",
+    "checking": "正在检查连接……",
+    "anywhereSignIn": "登录 YakShaver Anywhere 后才能开始录制",
+    "noVideoHost": "尚未连接视频平台，无法开始录制",
+    "noMcp": "尚未连接 MCP 服务器，Shave 或请求可能会失败",
+    "claudeNotFound": "未找到 Claude Code CLI，Shave 很可能会失败",
+    "claudeSignedOut": "尚未登录 Claude Code，Shave 很可能会失败",
+    "noLanguageModel": "尚未连接语言模型，Shave 很可能会失败"
+  },
+  "upload": {
+    "invalidUrl": "链接无效",
+    "uploading": "正在上传",
+    "success": "成功",
+    "failed": "失败",
+    "external": "外部",
+    "youtubeUpload": "YouTube 上传",
+    "openInBrowser": "在浏览器中打开",
+    "copyUrl": "复制链接",
+    "openInYouTube": "在 YouTube 中打开",
+    "uploadFailed": "上传失败",
+    "watchVideo": "观看视频",
+    "uploadingToYouTube": "正在上传到 YouTube",
+    "preparing": "正在准备你的录制内容……"
+  }
+}

@@ -1,16 +1,21 @@
 import type { Project } from "@shared/types/portal";
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Heading } from "@/components/typography/heading-tag";
+import { i18n } from "@/i18n";
+import { formatErrorMessage } from "@/utils";
+import { resultError, TranslatedError } from "@/utils/backend-message";
 import { LoadingState } from "../components/common/LoadingState";
 import { NoProjects } from "../components/projects/NoProjects";
 import { Button } from "../components/ui/button";
 import { ipcClient } from "../services/ipc-client";
 
 export function ProjectsPage() {
+  const { t } = useTranslation("home");
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [signedOut, setSignedOut] = useState(false);
 
   const loadProjects = useCallback(async () => {
@@ -23,13 +28,15 @@ export function ProjectsPage() {
         if (result.code === "NOT_SIGNED_IN") {
           setSignedOut(true);
         } else {
-          setError(result.error || "Failed to load projects");
+          setError(resultError(result, i18n.t("home:projects.loadFailed")));
         }
         return;
       }
       setProjects(result.data?.items ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load projects");
+      setError(
+        err instanceof Error ? err : new TranslatedError(i18n.t("home:projects.loadFailed")),
+      );
       console.error(err);
     } finally {
       setLoading(false);
@@ -43,10 +50,10 @@ export function ProjectsPage() {
   return (
     <main className="z-10 flex flex-col p-8 h-full gap-6 w-full min-w-0">
       <div className="flex items-center justify-between">
-        <Heading>Projects</Heading>
+        <Heading>{t("projects.title")}</Heading>
         <Button variant="outline" size="sm" onClick={loadProjects} disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          {t("projects.refresh")}
         </Button>
       </div>
 
@@ -54,14 +61,14 @@ export function ProjectsPage() {
         <LoadingState />
       ) : signedOut ? (
         <div className="rounded-md border border-white/10 bg-white/5 p-8 text-center">
-          <p className="text-muted-foreground">Sign in to see your projects.</p>
+          <p className="text-muted-foreground">{t("projects.signIn")}</p>
         </div>
       ) : error ? (
         <div className="rounded-md border border-white/10 bg-white/5 p-8 text-center">
-          <p className="text-muted-foreground">Couldn't load your projects.</p>
-          <p className="mt-1 text-sm text-muted-foreground/70">{error}</p>
+          <p className="text-muted-foreground">{t("projects.loadError")}</p>
+          <p className="mt-1 text-sm text-muted-foreground/70">{formatErrorMessage(error)}</p>
           <Button variant="outline" size="sm" className="mt-4" onClick={loadProjects}>
-            Try again
+            {t("projects.tryAgain")}
           </Button>
         </div>
       ) : projects.length === 0 ? (

@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { getFormatLocale, i18n } from "@/i18n";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -7,14 +8,14 @@ export function cn(...inputs: ClassValue[]) {
 
 export function timeAgo(date: Date): string {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return i18n.t("common:relativeTime.justNow");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return i18n.t("common:relativeTime.minutes", { value: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hrs ago`;
+  if (hours < 24) return i18n.t("common:relativeTime.hours", { value: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} days ago`;
-  return date.toLocaleDateString();
+  if (days < 30) return i18n.t("common:relativeTime.days", { value: days });
+  return date.toLocaleDateString(getFormatLocale());
 }
 
 export function getYouTubeThumbnail(url: string): string | null {

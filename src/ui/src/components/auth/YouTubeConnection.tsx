@@ -1,5 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { FaYoutube } from "react-icons/fa";
+import { describeError } from "@/utils/backend-message";
 import { useYouTubeAuth } from "../../contexts/YouTubeAuthContext";
 import { useCountdown } from "../../hooks/useCountdown";
 import { AuthStatus } from "../../types";
@@ -11,6 +13,7 @@ export interface YouTubeConnectionProps {
 }
 
 export function YouTubeConnection({ buttonSize = "lg", onStatusChange }: YouTubeConnectionProps) {
+  const { t } = useTranslation(["onboarding", "common"]);
   const { authState, startAuth, disconnect } = useYouTubeAuth();
   const {
     countdown,
@@ -25,7 +28,8 @@ export function YouTubeConnection({ buttonSize = "lg", onStatusChange }: YouTube
   const isConnected = status === AuthStatus.AUTHENTICATED;
   // Surface auth failures (e.g. the #596 "no verification prompt" timeout) instead of
   // silently reverting to "Connect" with no feedback.
-  const errorMessage = status === AuthStatus.ERROR ? authState.error : undefined;
+  const errorMessage =
+    status === AuthStatus.ERROR && authState.error ? describeError(authState) : undefined;
 
   const handleConnect = async () => {
     startCountdown();
@@ -42,9 +46,9 @@ export function YouTubeConnection({ buttonSize = "lg", onStatusChange }: YouTube
   };
 
   const getYouTubeButtonText = () => {
-    if (isConnected) return "Disconnect";
-    if (isConnecting) return `Connecting... (${countdown}s)`;
-    return "Connect";
+    if (isConnected) return t("common:disconnect");
+    if (isConnecting) return t("auth.connecting", { seconds: countdown });
+    return t("common:connect");
   };
 
   return (
@@ -58,12 +62,12 @@ export function YouTubeConnection({ buttonSize = "lg", onStatusChange }: YouTube
       actionDisabled={isConnecting && !isConnected}
       buttonVariant="default"
       buttonSize={buttonSize}
-      connectedLabel={isConnected ? "Connected" : undefined}
+      connectedLabel={isConnected ? t("auth.connected") : undefined}
       connectedIndicator={
         isConnected ? <CheckCircle2 className="size-4" aria-hidden="true" /> : undefined
       }
       onSecondaryAction={isConnected ? handleDisconnect : undefined}
-      secondaryActionLabel={isConnected ? "Disconnect" : undefined}
+      secondaryActionLabel={isConnected ? t("common:disconnect") : undefined}
     />
   );
 }

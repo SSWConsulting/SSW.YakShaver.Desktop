@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   type DisconnectedProvider,
@@ -51,12 +52,12 @@ function openMcpSettings() {
  * Settings. Renders nothing when every provider is connected.
  */
 export function HomeMcpStatusBanner() {
+  const { t } = useTranslation(["home", "common"]);
   const disconnected = useDisconnectedBacklogProviders();
 
   if (disconnected.length === 0) return null;
 
-  const names = disconnected.map((provider) => provider.name).join(", ");
-  const verb = disconnected.length === 1 ? "is" : "are";
+  const names = disconnected.map((provider) => provider.name).join(t("common:listSeparator"));
 
   return (
     <div
@@ -66,12 +67,17 @@ export function HomeMcpStatusBanner() {
       <div className="flex items-start gap-2 text-yellow-100">
         <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-300" />
         <span className="text-sm">
-          <span className="font-medium text-yellow-200">{names}</span> {verb} disconnected. New
-          backlog items can&rsquo;t be created until reconnected.
+          <Trans
+            t={t}
+            i18nKey="mcpBanner.disconnected"
+            count={disconnected.length}
+            values={{ names }}
+            components={{ name: <span className="font-medium text-yellow-200" /> }}
+          />
         </span>
       </div>
       <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={openMcpSettings}>
-        Open MCP Settings
+        {t("mcpBanner.openSettings")}
       </Button>
     </div>
   );

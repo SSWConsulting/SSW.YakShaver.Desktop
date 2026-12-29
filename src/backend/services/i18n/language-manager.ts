@@ -1,14 +1,13 @@
 import { app, BrowserWindow } from "electron";
 import {
+  type AppLanguage,
   DEFAULT_LANGUAGE,
   type LanguagePreference,
-  type LanguageState,
   resolveLanguage,
 } from "../../../shared/types/language";
 import { IPC_CHANNELS } from "../../ipc/channels";
 import { formatErrorMessage } from "../../utils/error-utils";
 import { UserSettingsStorage } from "../storage/user-settings-storage";
-import { isLocalizationEnabled } from "./localization-gate";
 import { mainI18n } from "./main-i18n";
 
 type LanguageChangeListener = () => void;
@@ -18,7 +17,7 @@ export class LanguageManager {
   private static instance: LanguageManager | undefined;
   private readonly listeners = new Set<LanguageChangeListener>();
   private preference: LanguagePreference | undefined;
-  private state: LanguageState = { language: DEFAULT_LANGUAGE, isSelectable: false };
+  private language: AppLanguage = DEFAULT_LANGUAGE;
 
   private constructor() {}
 
@@ -31,20 +30,18 @@ export class LanguageManager {
     await this.applyPreferenceAsync(await this.readPreferenceAsync());
   }
 
-  public getState(): LanguageState {
-    return { ...this.state };
+  /** The language the app is showing now, after resolving "system". */
+  public getLanguage(): AppLanguage {
+    return this.language;
   }
 
   /** Switches the running app to `preference`. Saving it is the caller's job. */
   public async applyPreferenceAsync(preference: LanguagePreference): Promise<void> {
-    const isSelectable = isLocalizationEnabled(app.isPackaged, app.getVersion());
-    const language = isSelectable
-      ? resolveLanguage(preference, this.getSystemLocale())
-      : DEFAULT_LANGUAGE;
-    const hasLanguageChanged = language !== this.state.language;
+    const language = resolveLanguage(preference, this.getSystemLocale());
+    const hasLanguageChanged = language !== this.language;
     const hasPreferenceChanged = preference !== this.preference;
     this.preference = preference;
-    this.state = { language, isSelectable };
+    this.language = language;
 
     if (hasLanguageChanged) {
       await mainI18n.changeLanguage(language);
@@ -79,7 +76,7 @@ export class LanguageManager {
   private broadcast(): void {
     for (const window of BrowserWindow.getAllWindows()) {
       if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
-      window.webContents.send(IPC_CHANNELS.SETTINGS_LANGUAGE_UPDATE, this.state.language);
+      window.webContents.send(IPC_CHANNELS.SETTINGS_LANGUAGE_UPDATE, this.language);
     }
   }
 }

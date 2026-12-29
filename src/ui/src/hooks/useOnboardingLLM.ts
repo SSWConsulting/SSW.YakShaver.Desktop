@@ -1,8 +1,10 @@
 import { LLM_PROVIDER_CONFIGS } from "@shared/llm/llm-providers";
 import type { LLMConfigV2, ModelConfig, ProviderName } from "@shared/types/llm";
+import { toErrorInfo } from "@shared/utils/app-error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { formatErrorMessage } from "@/utils";
 import { ipcClient } from "../services/ipc-client";
 import type { HealthStatusInfo } from "../types";
@@ -74,27 +76,14 @@ export function useOnboardingLLM(currentStep: number) {
             try {
               const healthResult = await ipcClient.llm.checkHealth();
               if (cancelled || activeHealthCheckProvider.current !== loadProvider) return;
-              if (!healthResult.isHealthy) {
-                setHealthStatus({
-                  isHealthy: false,
-                  isChecking: false,
-                  error: healthResult.error || "Failed to connect to LLM provider",
-                });
-                setHasLLMConfig(false);
-              } else {
-                setHealthStatus({
-                  isHealthy: true,
-                  isChecking: false,
-                  successMessage: healthResult.successMessage || "API key validated successfully",
-                });
-                setHasLLMConfig(true);
-              }
+              setHealthStatus(healthResult);
+              setHasLLMConfig(healthResult.isHealthy);
             } catch (e) {
               if (cancelled || activeHealthCheckProvider.current !== loadProvider) return;
               setHealthStatus({
                 isHealthy: false,
                 isChecking: false,
-                error: formatErrorMessage(e),
+                ...toErrorInfo(e),
               });
               setHasLLMConfig(false);
             } finally {
@@ -165,13 +154,17 @@ export function useOnboardingLLM(currentStep: number) {
           },
         };
         await ipcClient.llm.setConfig(configToSave);
-        toast.success(`${LLM_PROVIDER_CONFIGS[provider].label} configuration saved`);
+        toast.success(
+          i18n.t("settings:llm.languageModel.saved", {
+            provider: LLM_PROVIDER_CONFIGS[provider].label,
+          }),
+        );
         setHasLLMConfig(true);
         if (supportsTranscription) {
           setHasTranscriptionConfig(true);
         }
       } catch (e) {
-        toast.error(`Failed to save configuration: ${formatErrorMessage(e)}`);
+        toast.error(i18n.t("settings:llm.saveFailed", { error: formatErrorMessage(e) }));
       } finally {
         setIsLLMSaving(false);
       }
@@ -284,28 +277,15 @@ export function useOnboardingLLM(currentStep: number) {
 
             const healthResult = await ipcClient.llm.checkHealth();
             if (activeHealthCheckProvider.current !== provider) return;
-            if (!healthResult.isHealthy) {
-              setHealthStatus({
-                isHealthy: false,
-                isChecking: false,
-                error: healthResult.error || "Failed to connect to LLM provider",
-              });
-              setHasLLMConfig(false);
-            } else {
-              setHealthStatus({
-                isHealthy: true,
-                isChecking: false,
-                successMessage: healthResult.successMessage || "API key validated successfully",
-              });
-              setHasLLMConfig(true);
-            }
+            setHealthStatus(healthResult);
+            setHasLLMConfig(healthResult.isHealthy);
           } catch (e) {
             const provider = llmForm.getValues("provider") as ProviderName;
             if (activeHealthCheckProvider.current !== provider) return;
             setHealthStatus({
               isHealthy: false,
               isChecking: false,
-              error: formatErrorMessage(e),
+              ...toErrorInfo(e),
             });
             setHasLLMConfig(false);
           } finally {

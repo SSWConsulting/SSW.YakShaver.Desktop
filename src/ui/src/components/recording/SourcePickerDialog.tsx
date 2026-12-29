@@ -1,7 +1,9 @@
 import { AppError } from "@shared/utils/app-error";
 import { Camera } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { CAMERA_ONLY_SOURCE_ID } from "../../constants/recording";
 import { useMicrophoneLevel } from "../../hooks/useMicrophoneLevel";
@@ -21,6 +23,7 @@ type SourcePickerDialogProps = {
 };
 
 export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePickerDialogProps) {
+  const { t } = useTranslation(["recording", "common"]);
   const [loading, setLoading] = useState(false);
   const [sources, setSources] = useState<ScreenSource[]>([]);
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
@@ -59,7 +62,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
       if (e instanceof AppError && e.code === "recording.permissionDenied") {
         setShowPermissionDialog(true);
       } else {
-        toast.error("Failed to fetch screen sources, please try again.");
+        toast.error(i18n.t("recording:source.fetchFailed"));
       }
     } finally {
       setLoading(false);
@@ -77,9 +80,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
         });
       } catch (permissionError) {
         if (permissionError instanceof DOMException && permissionError.name === "NotAllowedError") {
-          toast.error(
-            "Camera and microphone permissions are required. Please grant permissions in your system settings.",
-          );
+          toast.error(i18n.t("recording:source.devicePermission"));
         }
       } finally {
         if (permissionStream) {
@@ -219,10 +220,8 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl p-4 flex flex-col min-h-[500px] max-h-[85vh]">
         <DialogHeader>
-          <DialogTitle>Choose a source to record</DialogTitle>
-          <DialogDescription>
-            Select a screen to capture, then click Start to begin recording.
-          </DialogDescription>
+          <DialogTitle>{t("source.title")}</DialogTitle>
+          <DialogDescription>{t("source.description")}</DialogDescription>
         </DialogHeader>
 
         <MacScreenRecordingPermissionDialog
@@ -234,7 +233,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <span className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-                Camera
+                {t("source.camera")}
               </span>
               <Select
                 value={selectedCameraId ?? NO_CAMERA_VALUE}
@@ -249,10 +248,10 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
                 }}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select camera" />
+                  <SelectValue placeholder={t("source.selectCamera")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_CAMERA_VALUE}>No camera</SelectItem>
+                  <SelectItem value={NO_CAMERA_VALUE}>{t("source.noCamera")}</SelectItem>
                   {cameraDevices.map((d) => (
                     <SelectItem key={d.deviceId} value={d.deviceId}>
                       {d.label || d.deviceId}
@@ -263,7 +262,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
             </div>
             <div className="flex flex-col gap-2">
               <span className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-                Microphone
+                {t("source.microphone")}
               </span>
               <Select
                 value={selectedMicrophoneId ?? ""}
@@ -273,7 +272,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
                 }}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select microphone" />
+                  <SelectValue placeholder={t("source.selectMicrophone")} />
                 </SelectTrigger>
                 <SelectContent>
                   {microphoneDevices.map((d) => (
@@ -314,7 +313,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
               {selectedCameraId && (
                 <section>
                   <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400">
-                    Camera Only
+                    {t("source.cameraOnly")}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 gap-5">
                     <CameraOnlyTile
@@ -326,7 +325,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
               )}
 
               <SourceSection
-                label="Screens"
+                label={t("source.screens")}
                 sources={screens}
                 selectedSourceId={selectedSourceId}
                 onSelect={setSelectedSourceId}
@@ -344,7 +343,7 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
 
               {screens.length === 0 && !selectedCameraId && (
                 <div className="flex items-center justify-center min-h-[250px] text-sm text-muted-foreground">
-                  No screens available
+                  {t("source.noScreens")}
                 </div>
               )}
             </>
@@ -352,10 +351,10 @@ export function SourcePickerDialog({ open, onOpenChange, onSelect }: SourcePicke
         </div>
         <div className="flex justify-end gap-2 border-t border-border pt-3">
           <Button type="button" variant="secondary" onClick={handleCancel}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button type="button" onClick={handleConfirm} disabled={!canConfirm}>
-            Start
+            {t("source.start")}
           </Button>
         </div>
       </DialogContent>
@@ -423,11 +422,12 @@ function ImageTile({
 }
 
 function CameraOnlyTile({ isSelected, onClick }: { isSelected: boolean; onClick: () => void }) {
+  const { t } = useTranslation("recording");
   return (
     <Button
       variant="ghost"
       onClick={onClick}
-      title="Camera Only - No Screen"
+      title={t("source.cameraOnlyTooltip")}
       className={cn(
         "group relative block aspect-video w-full h-auto overflow-hidden rounded-lg bg-neutral-800 p-4 ring-offset-neutral-900 transition-all hover:ring-2 hover:ring-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 hover:bg-neutral-800",
         isSelected && "ring-2 ring-primary-500",
@@ -436,10 +436,10 @@ function CameraOnlyTile({ isSelected, onClick }: { isSelected: boolean; onClick:
       <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-neutral-400">
         <Camera className="h-12 w-12" />
         <span className="w-full max-w-full text-center text-sm font-medium">
-          No Screen / Camera Only
+          {t("source.cameraOnlyTitle")}
         </span>
         <span className="w-full max-w-full text-center text-xs text-neutral-500 whitespace-normal wrap-break-word">
-          Record camera feed without screen capture
+          {t("source.cameraOnlyDescription")}
         </span>
       </div>
     </Button>

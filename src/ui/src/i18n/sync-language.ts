@@ -21,7 +21,7 @@ export async function syncLanguageWithMainAsync(): Promise<void> {
       void applyLanguageAsync(language);
     });
 
-    const { language } = await ipcClient.userSettings.getLanguage();
+    const language = await ipcClient.userSettings.getLanguage();
     if (!hasNewerUpdate) await applyLanguageAsync(language);
   } catch (error) {
     console.error("Failed to sync the app language:", formatErrorMessage(error));

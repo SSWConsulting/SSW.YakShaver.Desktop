@@ -1,5 +1,7 @@
+import { AppError } from "@shared/utils/app-error";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { STATUS_DASHBOARD_REFRESH_EVENT } from "@/components/layout/status-dashboard";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,15 +14,17 @@ import {
 import { ipcClient } from "@/services/ipc-client";
 import { IS_AUTH_CHANGED_EVENT } from "@/types";
 import { getInitials } from "@/utils";
+import { describeError } from "@/utils/backend-message";
 
 export function IdentityServerAuthManager() {
+  const { t } = useTranslation("onboarding");
   const [status, setStatus] = useState<{
     isAuthenticated: boolean;
     name?: string;
     email?: string;
   } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -40,7 +44,7 @@ export function IdentityServerAuthManager() {
         setStatus({ isAuthenticated: false });
       }
     } catch (e) {
-      setError(String(e));
+      setError(e);
     } finally {
       setLoading(false);
       // Let sign-in-gated views (e.g. useCloud360Mode) re-read status without a remount.
@@ -61,7 +65,7 @@ export function IdentityServerAuthManager() {
       // #948 — tell the sidebar status dashboard to re-check now that sign-in succeeded.
       window.dispatchEvent(new CustomEvent(STATUS_DASHBOARD_REFRESH_EVENT));
     } else {
-      setError(res.error || "Authentication failed");
+      setError(res.error ? res : new AppError("auth.failed"));
     }
     setLoading(false);
   };
@@ -80,9 +84,11 @@ export function IdentityServerAuthManager() {
     return (
       <div className="flex items-center">
         <Button className="w-full" onClick={login}>
-          Sign In
+          {t("auth.signIn")}
         </Button>
-        {error && <span className="text-ssw-red text-xs ml-2">{error}</span>}
+        {error !== null && (
+          <span className="text-ssw-red text-xs ml-2">{describeError(error)}</span>
+        )}
       </div>
     );
   }
@@ -112,12 +118,12 @@ export function IdentityServerAuthManager() {
               className="text-red-400 hover:bg-red-500/10"
             >
               <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              <span>{t("auth.signOut")}</span>
             </DropdownMenuItem>
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && <span className="text-ssw-red text-xs ml-2">{error}</span>}
+      {error !== null && <span className="text-ssw-red text-xs ml-2">{describeError(error)}</span>}
     </div>
   );
 }

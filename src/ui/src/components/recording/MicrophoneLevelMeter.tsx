@@ -1,4 +1,5 @@
 import { Mic } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 interface MicrophoneLevelMeterProps {
@@ -12,6 +13,7 @@ interface MicrophoneLevelMeterProps {
  * The bar fills from left to right proportional to the current audio level.
  */
 export function MicrophoneLevelMeter({ level, className }: MicrophoneLevelMeterProps) {
+  const { t } = useTranslation("recording");
   const clampedLevel = Math.max(0, Math.min(1, level));
 
   // Choose colour: green at low levels, amber in the middle, red when hot
@@ -23,7 +25,7 @@ export function MicrophoneLevelMeter({ level, className }: MicrophoneLevelMeterP
       <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <meter
         className="relative flex-1 h-2 rounded-full bg-white/10 overflow-hidden"
-        aria-label="Microphone input level"
+        aria-label={t("source.microphoneLevel")}
         aria-valuenow={Math.round(clampedLevel * 100)}
         aria-valuemin={0}
         aria-valuemax={100}

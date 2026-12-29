@@ -5,15 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { LanguageSetting } from "./LanguageSetting";
 
-const { get, update, getLanguage, onLanguageUpdate } = vi.hoisted(() => ({
+const { get, update, onLanguageUpdate } = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
-  getLanguage: vi.fn(),
   onLanguageUpdate: vi.fn(),
 }));
 
 vi.mock("@/services/ipc-client", () => ({
-  ipcClient: { userSettings: { get, update, getLanguage, onLanguageUpdate } },
+  ipcClient: { userSettings: { get, update, onLanguageUpdate } },
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -22,7 +21,6 @@ describe("LanguageSetting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     get.mockReset().mockResolvedValue({ language: "system" });
-    getLanguage.mockReset().mockResolvedValue({ language: "en", isSelectable: true });
     update.mockReset().mockResolvedValue({ success: true });
     onLanguageUpdate.mockReset().mockReturnValue(() => {});
   });
@@ -33,12 +31,12 @@ describe("LanguageSetting", () => {
     });
   });
 
-  it("renders nothing when the build does not offer a language choice", async () => {
-    getLanguage.mockResolvedValue({ language: "en", isSelectable: false });
+  it("renders nothing until the saved language is known", async () => {
+    get.mockReturnValue(new Promise(() => {}));
 
     const { container } = render(<LanguageSetting isActive={true} />);
 
-    await waitFor(() => expect(getLanguage).toHaveBeenCalled());
+    await waitFor(() => expect(get).toHaveBeenCalled());
     await act(async () => {});
     expect(container).toBeEmptyDOMElement();
   });

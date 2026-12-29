@@ -912,7 +912,7 @@ export function FinalResultPanel({ selectedShaveId }: FinalResultPanelProps = {}
       <Card className="bg-black/30 backdrop-blur-sm border-white/20 shadow-xl">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-semibold">{t("result.title")}</CardTitle>
+            <CardTitle className="text-xl">{t("result.title")}</CardTitle>
             {status && <StatusBadge status={status} />}
           </div>
         </CardHeader>

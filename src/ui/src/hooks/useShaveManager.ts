@@ -2,6 +2,7 @@ import type { WorkflowState } from "@shared/types/workflow";
 import { parseFinalOutput } from "@shared/utils/final-output";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import type {
   CreateShaveData,
   CreateVideoData,
@@ -11,6 +12,7 @@ import { normalizeYouTubeUrl } from "../../../backend/utils/youtube-url-utils";
 import { ipcClient } from "../services/ipc-client";
 import { ShaveStatus, type VideoUploadOrigin, type VideoUploadResult } from "../types";
 import {
+  formatErrorMessage,
   isWorkflowReadyForFinalOutput,
   parseWorkflowProgressNeoPayload,
   parseWorkflowStepPayload,
@@ -120,8 +122,8 @@ export function useShaveManager() {
           return result;
         }
 
-        toast.success("Saved to My Shaves", {
-          description: "Your video was saved to My Shaves.",
+        toast.success(i18n.t("home:shave.saved"), {
+          description: i18n.t("home:shave.savedDescription"),
         });
         return result;
       } catch (error) {
@@ -246,9 +248,10 @@ export function useShaveManager() {
       }
     } catch (error) {
       console.error("[Shave] Failed to save/update shave record::", error);
-      const updateErrorMsg = error instanceof Error ? error.message : "Unknown error";
-      toast.error("Failed to update shave record", {
-        description: `There was an error updating the shave record with the final output from the workflow. ${updateErrorMsg}`,
+      toast.error(i18n.t("home:shave.updateFailed"), {
+        description: i18n.t("home:shave.updateFailedDescription", {
+          error: formatErrorMessage(error),
+        }),
       });
     }
   }, []);

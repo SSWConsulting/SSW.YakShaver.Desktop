@@ -1,6 +1,7 @@
 import type { ToolApprovalMode } from "@shared/types/user-settings";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +49,7 @@ export function VideoPreviewModal({
   onDurationLoad,
   is360Mode = false,
 }: VideoPreviewModalProps) {
+  const { t } = useTranslation(["recording", "common"]);
   const navigateToWorkflow = useWorkflowNavigation();
   const [videoUrl, setVideoUrl] = useState("");
   const [showConfirmExit, setShowConfirmExit] = useState(false);
@@ -57,7 +59,7 @@ export function VideoPreviewModal({
     | { status: "checking" }
     | { status: "has_audio" }
     | { status: "no_audio" }
-    | { status: "error"; error: string }
+    | { status: "error" }
   >({ status: "idle" });
 
   useEffect(() => {
@@ -81,7 +83,7 @@ export function VideoPreviewModal({
       if (cancelled) return;
 
       if (!result?.success) {
-        setAudioCheck({ status: "error", error: result?.error || "Audio check failed" });
+        setAudioCheck({ status: "error" });
         return;
       }
 
@@ -112,7 +114,7 @@ export function VideoPreviewModal({
       <Dialog open={open} onOpenChange={() => setShowConfirmExit(true)}>
         <DialogContent className="max-w-4xl">
           <DialogHeader className="flex flex-row items-center justify-between">
-            <DialogTitle className="text-xl">Recording Preview</DialogTitle>
+            <DialogTitle className="text-xl">{t("preview.title")}</DialogTitle>
           </DialogHeader>
 
           {videoUrl && (
@@ -124,12 +126,11 @@ export function VideoPreviewModal({
           )}
 
           {audioCheck.status === "checking" && (
-            <p className="text-sm text-muted-foreground">Checking audio…</p>
+            <p className="text-sm text-muted-foreground">{t("preview.checkingAudio")}</p>
           )}
           {audioCheck.status === "no_audio" && (
             <div className="rounded-md border border-ssw-red/30 bg-ssw-red/10 px-3 py-2 text-sm text-ssw-red-foreground">
-              No audio detected in this recording. Please re-record and make sure the correct
-              microphone is selected and unmuted.
+              {t("noAudio")}
             </div>
           )}
 
@@ -148,14 +149,14 @@ export function VideoPreviewModal({
                   htmlFor="auto-approve"
                   className="text-sm font-normal text-muted-foreground self-stretch flex items-center cursor-pointer"
                 >
-                  Auto-approve all confirmations
+                  {t("preview.autoApprove")}
                 </Label>
               </div>
             )}
             <div className="flex w-full justify-end gap-2">
               <Button variant="outline" onClick={handleRetry}>
                 <RotateCcw className="w-4 h-4" />
-                Re-record
+                {t("preview.reRecord")}
               </Button>
               <Button
                 variant="default"
@@ -166,7 +167,7 @@ export function VideoPreviewModal({
                 disabled={audioCheck.status === "checking" || audioCheck.status === "no_audio"}
               >
                 <ArrowRight className="w-4 h-4" />
-                Shave it
+                {t("preview.shaveIt")}
               </Button>
             </div>
           </DialogFooter>
@@ -176,18 +177,16 @@ export function VideoPreviewModal({
       <AlertDialog open={showConfirmExit} onOpenChange={setShowConfirmExit}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Exit</AlertDialogTitle>
-            <AlertDialogDescription>
-              Exiting will discard this recording. Are you sure you want to continue?
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("preview.exitTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("preview.exitDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common:cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmExit}
               className="bg-ssw-red text-ssw-red-foreground hover:bg-ssw-red/90"
             >
-              Confirm Delete
+              {t("preview.confirmDelete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

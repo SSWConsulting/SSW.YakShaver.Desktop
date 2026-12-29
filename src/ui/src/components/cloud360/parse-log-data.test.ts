@@ -44,9 +44,7 @@ describe("parseLogData", () => {
       type: "user",
       message: { content: [{ type: "tool_result", content: [{ type: "image" }] }] },
     });
-    expect(parseLogData(line, "stdout")).toEqual([
-      { kind: "tool-result", text: "[Image frame viewed by agent]" },
-    ]);
+    expect(parseLogData(line, "stdout")).toEqual([{ kind: "image-viewed" }]);
   });
 
   it("skips system/start/ping noise", () => {

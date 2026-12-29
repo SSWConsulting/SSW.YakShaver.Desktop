@@ -1,0 +1,41 @@
+{
+  "stepOf": "Step {{step}} of {{total}}",
+  "intro": "Get started by setting up your workspace.",
+  "currentStep": "(current step)",
+  "previous": "< Previous",
+  "next": "Next",
+  "finish": "Finish",
+  "steps": {
+    "videoHosting": {
+      "title": "Video Hosting",
+      "description": "Choose a platform to host your videos.",
+      "sidebarDescription": "Authorise YakShaver to publish videos for you."
+    },
+    "llm": {
+      "title": "Connecting an LLM",
+      "description": "Connect an LLM to transcribe your recording and process your request.",
+      "sidebarDescription": "Setup your LLM provider"
+    },
+    "mcp": {
+      "title": "Connect an MCP Server",
+      "description": "Choose which MCP server YakShaver will connect to and use.",
+      "sidebarDescription": "Connect MCP servers so YakShaver can use their tools."
+    }
+  },
+  "mcpHelp": {
+    "label": "What is an MCP server?",
+    "text": "YakShaver connects to MCP servers to use tools from GitHub, Jira, Azure DevOps, and other services. MCP means Model Context Protocol."
+  },
+  "llm": {
+    "saved": "LLM configuration saved",
+    "transcriptionRequired": "Transcription Model Required",
+    "transcriptionUnsupported": "{{provider}} doesn't support video transcription. Please add a model for transcription.",
+    "transcriptionModel": "Transcription Model"
+  },
+  "auth": {
+    "signIn": "Sign In",
+    "signOut": "Sign Out",
+    "connected": "Connected",
+    "connecting": "Connecting... ({{seconds}}s)"
+  }
+}

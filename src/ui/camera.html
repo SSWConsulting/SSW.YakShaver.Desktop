@@ -43,7 +43,8 @@
       left: 50%;
       transform: translate(-50%, -50%);
       color: white;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+        sans-serif;
       font-size: 14px;
       text-align: center;
       padding: 20px;
@@ -62,6 +63,10 @@
     const video = document.getElementById("camera-video");
     const errorMsg = document.getElementById("error-message");
     let currentStream = null;
+
+    // Translated by the main process, which opens this window; the English text is the fallback.
+    const urlParams = new URLSearchParams(window.location.search);
+    errorMsg.textContent = urlParams.get("unavailableText") ?? errorMsg.textContent;
 
     async function startCamera(deviceId) {
       try {
@@ -90,11 +95,10 @@
         console.error("Error accessing camera:", error);
         video.style.display = "none";
         errorMsg.style.display = "block";
-        errorMsg.textContent = "Camera access denied";
+        errorMsg.textContent = urlParams.get("deniedText") ?? "Camera access denied";
       }
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
     const deviceId = urlParams.get("deviceId");
 
     window.addEventListener("DOMContentLoaded", () => {

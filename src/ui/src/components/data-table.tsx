@@ -4,14 +4,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 interface DataTableProps<TData> {
   table: TanstackTable<TData>;
   columns: ColumnDef<TData, unknown>[];
-  emptyMessage?: string;
+  emptyMessage: string;
   className?: string;
 }
 
 export function DataTable<TData>({
   table,
   columns,
-  emptyMessage = "No results.",
+  emptyMessage,
   className,
 }: DataTableProps<TData>) {
   return (
