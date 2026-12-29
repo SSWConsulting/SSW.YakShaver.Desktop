@@ -10,21 +10,6 @@ import { ipcClient } from "../services/ipc-client";
 import type { HealthStatusInfo } from "../types";
 import { LLM_STEP_ID } from "../types/onboarding";
 
-/** The checked provider's status, keeping the code that lets the UI translate its text. */
-function toCheckedStatus(result: HealthStatusInfo): HealthStatusInfo {
-  return result.isHealthy
-    ? {
-        ...result,
-        isChecking: false,
-        successMessage: result.successMessage || i18n.t("onboarding:llm.validated"),
-      }
-    : {
-        ...result,
-        isChecking: false,
-        error: result.error || i18n.t("onboarding:llm.connectFailed"),
-      };
-}
-
 export function useOnboardingLLM(currentStep: number) {
   const [currentLLMConfig, setCurrentLLMConfig] = useState<LLMConfigV2 | null>(null);
   const [hasLLMConfig, setHasLLMConfig] = useState(false);
@@ -91,7 +76,7 @@ export function useOnboardingLLM(currentStep: number) {
             try {
               const healthResult = await ipcClient.llm.checkHealth();
               if (cancelled || activeHealthCheckProvider.current !== loadProvider) return;
-              setHealthStatus(toCheckedStatus(healthResult));
+              setHealthStatus(healthResult);
               setHasLLMConfig(healthResult.isHealthy);
             } catch (e) {
               if (cancelled || activeHealthCheckProvider.current !== loadProvider) return;
@@ -292,7 +277,7 @@ export function useOnboardingLLM(currentStep: number) {
 
             const healthResult = await ipcClient.llm.checkHealth();
             if (activeHealthCheckProvider.current !== provider) return;
-            setHealthStatus(toCheckedStatus(healthResult));
+            setHealthStatus(healthResult);
             setHasLLMConfig(healthResult.isHealthy);
           } catch (e) {
             const provider = llmForm.getValues("provider") as ProviderName;

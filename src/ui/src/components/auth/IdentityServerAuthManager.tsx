@@ -1,4 +1,4 @@
-import { AppError, fromErrorInfo } from "@shared/utils/app-error";
+import { AppError } from "@shared/utils/app-error";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -65,9 +65,7 @@ export function IdentityServerAuthManager() {
       // #948 — tell the sidebar status dashboard to re-check now that sign-in succeeded.
       window.dispatchEvent(new CustomEvent(STATUS_DASHBOARD_REFRESH_EVENT));
     } else {
-      setError(
-        res.error ? fromErrorInfo({ ...res, error: res.error }) : new AppError("auth.failed"),
-      );
+      setError(res.error ? res : new AppError("auth.failed"));
     }
     setLoading(false);
   };

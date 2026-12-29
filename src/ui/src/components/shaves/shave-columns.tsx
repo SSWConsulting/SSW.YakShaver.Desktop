@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
 import { Link } from "react-router-dom";
-import { getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
+import { getShaveLinkTitle, getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { timeAgo } from "@/lib/utils";
 import type { Shave } from "../../types";
 import { Badge } from "../ui/badge";
@@ -29,11 +29,7 @@ export function createShaveColumns(t: TFunction<["home", "workflow"]>): ColumnDe
         <Link
           to={`/workflow/${row.original.id}`}
           className={`[contain:inline-size] truncate block hover:underline ${row.original.title ? "font-medium" : "font-medium text-muted-foreground italic"}`}
-          title={
-            row.original.title
-              ? t("shave.openProgress", { title: getShaveTitle(row.original) })
-              : t("shave.openProgressUnnamed")
-          }
+          title={getShaveLinkTitle(row.original)}
         >
           {getShaveTitle(row.original)}
         </Link>

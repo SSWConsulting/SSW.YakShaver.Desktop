@@ -248,10 +248,10 @@ export function useShaveManager() {
       }
     } catch (error) {
       console.error("[Shave] Failed to save/update shave record::", error);
-      const updateErrorMsg =
-        error instanceof Error ? formatErrorMessage(error) : i18n.t("home:shave.unknownError");
       toast.error(i18n.t("home:shave.updateFailed"), {
-        description: i18n.t("home:shave.updateFailedDescription", { error: updateErrorMsg }),
+        description: i18n.t("home:shave.updateFailedDescription", {
+          error: formatErrorMessage(error),
+        }),
       });
     }
   }, []);

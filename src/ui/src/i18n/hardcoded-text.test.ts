@@ -5,38 +5,16 @@ import { findHardcodedText } from "./hardcoded-text";
 
 const SOURCE_ROOT = path.resolve(__dirname, "..");
 
-/** Everything here must be fully translated. Add a path when its text has been moved to locales. */
-const TRANSLATED_PATHS: readonly string[] = [
-  "components/auth",
-  "components/cloud360",
-  "components/common",
-  "components/data-table.tsx",
-  "components/dialogs",
-  "components/health-status",
-  "components/home",
-  "components/layout",
-  "components/llm",
-  "components/onboarding",
-  "components/projects",
-  "components/recording",
-  "components/settings",
-  "components/shaves",
-  "components/ui",
-  "components/user-interaction",
-  "components/video",
-  "components/workflow",
-  "contexts",
-  "hooks",
-  "lib",
-  "pages",
-  "types",
-];
+/** These hold sample texts for tests and the checker, not text that users see. */
+const EXCLUDED_FOLDERS: readonly string[] = ["i18n", "test"];
 
-function listSourceFiles(target: string): string[] {
-  if (/\.tsx?$/.test(target)) return [target];
-  return readdirSync(path.join(SOURCE_ROOT, target), { recursive: true, encoding: "utf8" })
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .map((file) => path.join(target, file));
+function listSourceFiles(): string[] {
+  return readdirSync(SOURCE_ROOT, { recursive: true, encoding: "utf8" }).filter(
+    (file) =>
+      /\.tsx?$/.test(file) &&
+      !/\.test\.tsx?$/.test(file) &&
+      !EXCLUDED_FOLDERS.includes(file.split(path.sep)[0]),
+  );
 }
 
 function textsIn(source: string): string[] {
@@ -78,9 +56,12 @@ describe("findHardcodedText", () => {
   });
 });
 
-describe("translated screens", () => {
-  it.each(TRANSLATED_PATHS)("%s has no hardcoded text", (target) => {
-    const problems = listSourceFiles(target).flatMap((file) =>
+describe("source files", () => {
+  it("have no hardcoded text", () => {
+    const files = listSourceFiles();
+    expect(files).toContain("App.tsx");
+
+    const problems = files.flatMap((file) =>
       findHardcodedText(file, readFileSync(path.join(SOURCE_ROOT, file), "utf8")).map(
         ({ line, text }) => `${file.split(path.sep).join("/")}:${line} ${text}`,
       ),

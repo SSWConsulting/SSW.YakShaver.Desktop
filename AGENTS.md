@@ -550,8 +550,8 @@ English.
 - **Fonts**: every window that loads `App.css` uses `--font-sans`. `:root:lang(zh)` there adds Chinese
   punctuation and turns off `italic` and `tracking-*`, so components need no language checks. Use
   `text-xs` (12px) or larger; Chinese is hard to read below that.
-- **New text is checked**: `src/ui/src/i18n/hardcoded-text.test.ts` fails on hardcoded text in
-  `TRANSLATED_PATHS`. Add a path there once its text has moved to the locale files.
+- **New text is checked**: `src/ui/src/i18n/hardcoded-text.test.ts` fails on hardcoded text
+  anywhere in `src/ui/src`. Move the text to the locale files instead.
 - **Language choice**: the `language` user setting is `system` (default), `en` or `zh-CN`.
   Settings and the onboarding wizard both change it through `useLanguagePreference`.
   `LanguageManager` resolves it and tells every window. `src/shared` must not import i18next.

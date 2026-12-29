@@ -28,8 +28,6 @@
   },
   "llm": {
     "saved": "LLM configuration saved",
-    "validated": "API key validated successfully",
-    "connectFailed": "Failed to connect to LLM provider",
     "transcriptionRequired": "Transcription Model Required",
     "transcriptionUnsupported": "{{provider}} doesn't support video transcription. Please add a model for transcription.",
     "transcriptionModel": "Transcription Model"

@@ -20,3 +20,10 @@ export function getShaveTitle({ title }: Pick<Shave, "title">): string {
   if (!title) return i18n.t("home:shave.unnamed");
   return title === UNTITLED_SHAVE_TITLE ? i18n.t("home:shave.untitled") : title;
 }
+
+/** The tooltip of a link to a shave's workflow page. */
+export function getShaveLinkTitle(shave: Pick<Shave, "title">): string {
+  return shave.title
+    ? i18n.t("home:shave.openProgress", { title: getShaveTitle(shave) })
+    : i18n.t("home:shave.openProgressUnnamed");
+}

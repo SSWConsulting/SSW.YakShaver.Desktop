@@ -10,7 +10,6 @@
   "loadError": "Something went wrong loading your shaves.",
   "retry": "Retry",
   "noMatches": "No shaves match your filters.",
-  "noResults": "No results.",
   "empty": {
     "title": "😢 You don't have any YakShaves yet!",
     "intro": "Get started in 3 easy steps:",
@@ -46,8 +45,7 @@
     "saved": "Saved to My Shaves",
     "savedDescription": "Your video was saved to My Shaves.",
     "updateFailed": "Failed to update shave record",
-    "updateFailedDescription": "There was an error updating the shave record with the final output from the workflow. {{error}}",
-    "unknownError": "Unknown error"
+    "updateFailedDescription": "There was an error updating the shave record with the final output from the workflow. {{error}}"
   },
   "mcpBanner": {
     "disconnected_one": "<name>{{names}}</name> is disconnected. New backlog items can’t be created until reconnected.",

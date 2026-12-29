@@ -1,7 +1,7 @@
 import { Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
+import { getShaveLinkTitle, getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { getYouTubeThumbnail, timeAgo } from "@/lib/utils";
 import type { Shave } from "../../types";
 import { Badge } from "../ui/badge";
@@ -28,7 +28,6 @@ function ShaveCardFooter({ shave }: { shave: Shave }) {
 }
 
 function ShaveCard({ shave }: { shave: Shave }) {
-  const { t } = useTranslation("home");
   const thumbnail = shave.videoEmbedUrl ? getYouTubeThumbnail(shave.videoEmbedUrl) : null;
   const videoUrl = shave.videoEmbedUrl?.replace("embed/", "watch?v=") || null;
 
@@ -55,11 +54,7 @@ function ShaveCard({ shave }: { shave: Shave }) {
         <Link
           to={`/workflow/${shave.id}`}
           className={`font-medium text-sm line-clamp-2 hover:underline ${!shave.title ? "text-muted-foreground italic" : ""}`}
-          title={
-            shave.title
-              ? t("shave.openProgress", { title: getShaveTitle(shave) })
-              : t("shave.openProgressUnnamed")
-          }
+          title={getShaveLinkTitle(shave)}
         >
           {getShaveTitle(shave)}
         </Link>

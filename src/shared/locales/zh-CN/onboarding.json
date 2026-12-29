@@ -28,8 +28,6 @@
   },
   "llm": {
     "saved": "LLM 配置已保存",
-    "validated": "API Key 验证成功",
-    "connectFailed": "无法连接到 LLM 提供商",
     "transcriptionRequired": "需要转录模型",
     "transcriptionUnsupported": "{{provider}} 不支持视频转录，请添加一个转录模型。",
     "transcriptionModel": "转录模型"

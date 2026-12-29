@@ -1,4 +1,4 @@
-import { AppError, fromErrorInfo } from "@shared/utils/app-error";
+import { AppError } from "@shared/utils/app-error";
 import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,9 +59,7 @@ export function MicrosoftAuthManager() {
     if (res.success) {
       await refresh();
     } else {
-      setError(
-        res.error ? fromErrorInfo({ ...res, error: res.error }) : new AppError("auth.failed"),
-      );
+      setError(res.error ? res : new AppError("auth.failed"));
     }
     setLoading(false);
   };

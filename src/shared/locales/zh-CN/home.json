@@ -10,7 +10,6 @@
   "loadError": "加载 Shave 时出错。",
   "retry": "重试",
   "noMatches": "没有符合筛选条件的 Shave。",
-  "noResults": "没有结果。",
   "empty": {
     "title": "😢 你还没有任何 Shave！",
     "intro": "只需 3 步即可开始：",
@@ -46,8 +45,7 @@
     "saved": "已保存到“我的 Shave”",
     "savedDescription": "你的视频已保存到“我的 Shave”。",
     "updateFailed": "无法更新 Shave 记录",
-    "updateFailedDescription": "用工作流的最终结果更新 Shave 记录时出错。{{error}}",
-    "unknownError": "未知错误"
+    "updateFailedDescription": "用工作流的最终结果更新 Shave 记录时出错。{{error}}"
   },
   "mcpBanner": {
     "disconnected_other": "<name>{{names}}</name> 已断开连接。重新连接之前无法创建新的工作项。",
