@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useLocation, useParams } from "react-router-dom";
 import { Heading } from "@/components/typography/heading-tag";
 import { Cloud360LiveView } from "../components/cloud360/Cloud360LiveView";
@@ -6,6 +7,7 @@ import { ShaveOutcomeView } from "../components/workflow/ShaveOutcomeView";
 import { WorkflowProgressPanel } from "../components/workflow/WorkflowProgressPanel";
 
 export function WorkflowPage() {
+  const { t } = useTranslation("workflow");
   // #821: when reached by navigation (`/workflow/:shaveId`), render the persisted outcome for
   // that shave. With no id (the live run just after recording) keep the original live behaviour.
   const { shaveId } = useParams<{ shaveId?: string }>();
@@ -14,7 +16,7 @@ export function WorkflowPage() {
 
   return (
     <main className="z-10 flex flex-col p-8 h-full gap-6 w-full min-w-0">
-      <Heading>Workflow Progress</Heading>
+      <Heading>{t("pageTitle")}</Heading>
       {shaveId ? (
         <ShaveOutcomeView shaveId={shaveId} />
       ) : is360 ? (

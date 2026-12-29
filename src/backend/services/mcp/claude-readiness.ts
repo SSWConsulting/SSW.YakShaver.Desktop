@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { OrchestratorReadiness } from "../../../shared/types/llm";
+import { codedMessage } from "../../../shared/utils/app-error";
 import type { IProcessSpawner } from "../process/process-spawner";
 
 export type { OrchestratorReadiness } from "../../../shared/types/llm";
@@ -19,12 +20,6 @@ export interface ClaudeReadinessDeps {
   /** Command used to invoke the CLI. */
   claudeCommand: string;
 }
-
-const INSTALL_MESSAGE =
-  "Claude Code CLI not found on PATH. Install it (npm i -g @anthropic-ai/claude-code), or switch the Orchestrator to OpenAI.";
-
-const SIGN_IN_MESSAGE =
-  "Claude Code is installed but not signed in. Run `claude` in a terminal and complete the login, then re-check — or switch the Orchestrator to OpenAI.";
 
 /**
  * Auth env vars that let `claude -p` run without an interactive login. Mirrors Claude Code's
@@ -131,7 +126,7 @@ export async function checkClaudeReadiness(
       authenticated: false,
       ready: false,
       state: "not-installed",
-      message: INSTALL_MESSAGE,
+      ...codedMessage("claude.notInstalled"),
     };
   }
 
@@ -142,7 +137,7 @@ export async function checkClaudeReadiness(
       authenticated: false,
       ready: false,
       state: "not-authenticated",
-      message: SIGN_IN_MESSAGE,
+      ...codedMessage("claude.notSignedIn"),
     };
   }
 

@@ -292,6 +292,18 @@ describe("WorkflowRetryService", () => {
     expect(result.error).toContain("Cannot retry stage");
   });
 
+  it("codes a stage that cannot be retried", async () => {
+    const manager = new WorkflowStateManager(SHAVE_ID);
+    (deps.getOrCreateWorkflowManager as ReturnType<typeof vi.fn>).mockReturnValue(manager);
+
+    const result = await service.retryFromStage(ProgressStage.CONVERTING_AUDIO, SHAVE_ID);
+
+    expect(result).toMatchObject({
+      errorCode: "workflow.cannotRetryStage",
+      errorParams: { stage: ProgressStage.CONVERTING_AUDIO },
+    });
+  });
+
   it("retries uploading_video by re-uploading the file", async () => {
     const manager = setupFailedWorkflow(ProgressStage.UPLOADING_VIDEO);
     manager.createCheckpoint(ProgressStage.UPLOADING_VIDEO, { filePath: "/tmp/test.mp4" });

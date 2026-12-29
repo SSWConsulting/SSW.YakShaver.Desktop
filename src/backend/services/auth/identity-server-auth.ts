@@ -8,6 +8,7 @@ import type {
   TokenEndpointResponseHelpers,
   UserInfoResponse,
 } from "openid-client";
+import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { config } from "../../config/env";
 import { formatAndReportError } from "../../utils/error-utils";
 import { IdentityServerTokenStorage } from "../storage/identity-server-token-storage";
@@ -351,7 +352,7 @@ export class IdentityServerAuthService extends EventEmitter {
         const timer = setTimeout(() => {
           if (this.pendingAuth) {
             this.pendingAuth = null;
-            resolve({ success: false, error: "Authentication timed out" });
+            resolve({ success: false, ...toErrorInfo(new AppError("auth.timedOut")) });
           }
         }, AUTH_TIMEOUT_MS);
 
@@ -548,7 +549,10 @@ export class IdentityServerAuthService extends EventEmitter {
   private cancelPendingAuth(): void {
     if (this.pendingAuth) {
       clearTimeout(this.pendingAuth.timer);
-      this.pendingAuth.resolve({ success: false, error: "Authentication cancelled" });
+      this.pendingAuth.resolve({
+        success: false,
+        ...toErrorInfo(new AppError("auth.cancelled")),
+      });
       this.pendingAuth = null;
     }
   }

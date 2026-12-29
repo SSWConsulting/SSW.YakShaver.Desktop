@@ -1,10 +1,12 @@
-export interface StartRecordingResult {
+import type { ErrorCodeFields } from "../../../shared/types/backend-message";
+
+export interface StartRecordingResult extends ErrorCodeFields {
   success: boolean;
   sourceId?: string;
   error?: string;
 }
 
-export interface StopRecordingResult {
+export interface StopRecordingResult extends ErrorCodeFields {
   success: boolean;
   filePath?: string;
   fileName?: string;

@@ -10,6 +10,7 @@ import {
   type WorkflowState,
 } from "../../shared/types/workflow";
 import type { OrchestratorBackend } from "../../shared/types/workflow-payloads";
+import { AppError, toErrorInfo } from "../../shared/utils/app-error";
 import { INITIAL_SUMMARY_PROMPT, TASK_EXECUTION_PROMPT } from "../constants/prompts";
 import { IdentityServerAuthService } from "../services/auth/identity-server-auth";
 import type { VideoUploadResult } from "../services/auth/types";
@@ -36,7 +37,7 @@ import { VideoMetadataBuilder } from "../services/video/video-metadata-builder";
 import { YouTubeDownloadService } from "../services/video/youtube-service";
 import { runManualLoopWithTimeout } from "../services/workflow/executing-task-timeout";
 import { McpWorkflowAdapter } from "../services/workflow/mcp-workflow-adapter";
-import { formatNoWorkItemError } from "../services/workflow/no-work-item-error";
+import { createNoWorkItemError } from "../services/workflow/no-work-item-error";
 import { PromptSelectionService } from "../services/workflow/prompt-selection-service";
 import { reconcileWorkItemTitleAsync } from "../services/workflow/title-reconciliation";
 import {
@@ -162,10 +163,10 @@ export class ProcessVideoIPCHandlers {
             // The user hit Stop in the prompt-confirmation dialog. End the re-run here with the
             // stage marked failed (so it doesn't spin forever) and no telemetry error report.
             if (error instanceof WorkflowCancelledError) {
-              workflowManager.failStage(WorkflowProgressStage.SELECTING_PROMPT, error.message, {
+              workflowManager.failStage(WorkflowProgressStage.SELECTING_PROMPT, error, {
                 cancelled: true,
               });
-              return { success: false, error: error.message } satisfies RetryResult;
+              return { success: false, ...toErrorInfo(error) } satisfies RetryResult;
             }
             throw error;
           }
@@ -212,12 +213,12 @@ export class ProcessVideoIPCHandlers {
 
           // #833: only report success if a backlog item was actually created/updated.
           if (!loopResult.backlogActionSucceeded) {
-            const failureMessage = formatNoWorkItemError(loopResult.terminationReason);
-            mcpAdapter.fail(mcpResult, finalOutput, failureMessage, {
+            const failure = createNoWorkItemError(loopResult.terminationReason);
+            mcpAdapter.fail(mcpResult, finalOutput, failure, {
               cancelled: loopResult.terminationReason === "cancelled",
             });
             workflowManager.skipStage(WorkflowProgressStage.UPDATING_METADATA);
-            return { success: false, error: failureMessage } satisfies RetryResult;
+            return { success: false, ...toErrorInfo(failure) } satisfies RetryResult;
           }
 
           mcpAdapter.complete(mcpResult, finalOutput);
@@ -237,8 +238,8 @@ export class ProcessVideoIPCHandlers {
             mcpResult,
           } satisfies RetryResult;
         } catch (error) {
-          const errorMessage = formatAndReportError(error, "rerun_task");
-          return { success: false, error: errorMessage } satisfies RetryResult;
+          formatAndReportError(error, "rerun_task");
+          return { success: false, ...toErrorInfo(error) } satisfies RetryResult;
         }
       },
     );
@@ -259,11 +260,14 @@ export class ProcessVideoIPCHandlers {
         if (shaveId && this.activeWorkflows.has(shaveId)) {
           return {
             success: false,
-            error: "The workflow is still running. Please wait for it to finish.",
+            ...toErrorInfo(new AppError("workflow.stillRunning")),
           };
         }
         if (shaveId && this.activeRetries.has(shaveId)) {
-          return { success: false, error: "A retry is already in progress for this workflow." };
+          return {
+            success: false,
+            ...toErrorInfo(new AppError("workflow.retryInProgress")),
+          };
         }
 
         if (shaveId) this.activeRetries.add(shaveId);
@@ -274,8 +278,8 @@ export class ProcessVideoIPCHandlers {
             customPrompt?.trim() || undefined,
           );
         } catch (error) {
-          const errorMessage = formatAndReportError(error, "retry_from_stage");
-          return { success: false, error: errorMessage };
+          formatAndReportError(error, "retry_from_stage");
+          return { success: false, ...toErrorInfo(error) };
         } finally {
           if (shaveId) this.activeRetries.delete(shaveId);
         }
@@ -341,13 +345,13 @@ export class ProcessVideoIPCHandlers {
   private async processFileVideo(filePath: string, shaveId?: string, shaveAutoApprove?: boolean) {
     // check file exists
     if (!fs.existsSync(filePath)) {
-      throw new Error("video-process-handler: Video file does not exist");
+      throw new AppError("video.fileMissing");
     }
 
     const effectiveShaveId = shaveId || crypto.randomUUID();
 
     if (this.activeWorkflows.has(effectiveShaveId)) {
-      return { success: false, error: "A workflow is already in progress for this shave." };
+      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
     }
 
     this.activeWorkflows.add(effectiveShaveId);
@@ -403,9 +407,13 @@ export class ProcessVideoIPCHandlers {
           workflowManager,
         );
       } catch (uploadError) {
-        const errorMessage = formatAndReportError(uploadError, "video_upload");
-        workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, errorMessage);
-        return { success: false, error: errorMessage, workflowId: workflowManager.getWorkflowId() };
+        formatAndReportError(uploadError, "video_upload");
+        workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, uploadError);
+        return {
+          success: false,
+          ...toErrorInfo(uploadError),
+          workflowId: workflowManager.getWorkflowId(),
+        };
       }
     } finally {
       this.activeWorkflows.delete(effectiveShaveId);
@@ -416,7 +424,7 @@ export class ProcessVideoIPCHandlers {
     const effectiveShaveId = shaveId || crypto.randomUUID();
 
     if (this.activeWorkflows.has(effectiveShaveId)) {
-      return { success: false, error: "A workflow is already in progress for this shave." };
+      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
     }
 
     this.activeWorkflows.add(effectiveShaveId);
@@ -465,9 +473,13 @@ export class ProcessVideoIPCHandlers {
           workflowManager,
         );
       } catch (error) {
-        const errorMessage = formatAndReportError(error, "video_download");
-        workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, errorMessage);
-        return { success: false, error: errorMessage, workflowId: workflowManager.getWorkflowId() };
+        formatAndReportError(error, "video_download");
+        workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, error);
+        return {
+          success: false,
+          ...toErrorInfo(error),
+          workflowId: workflowManager.getWorkflowId(),
+        };
       }
     } finally {
       this.activeWorkflows.delete(effectiveShaveId);
@@ -481,7 +493,7 @@ export class ProcessVideoIPCHandlers {
   ): Promise<RetryResult> {
     // check file exists
     if (!fs.existsSync(filePath)) {
-      throw new Error("video-process-handler: Video file does not exist");
+      throw new AppError("video.fileMissing");
     }
 
     const startIdx = startFromStage ? Math.max(0, WORKFLOW_STAGE_ORDER.indexOf(startFromStage)) : 0;
@@ -497,10 +509,14 @@ export class ProcessVideoIPCHandlers {
     if (startFromStage && startIdx > 0) {
       const { valid, missing } = validateCheckpointData(startFromStage, checkpoint);
       if (!valid) {
-        const errorMessage = `Cannot resume from "${startFromStage}": missing data from prior stages (${missing.join(", ")}).`;
         return {
           success: false,
-          error: errorMessage,
+          ...toErrorInfo(
+            new AppError("workflow.cannotResume", {
+              stage: startFromStage,
+              missing: missing.join(", "),
+            }),
+          ),
           workflowId: workflowManager.getWorkflowId(),
         };
       }
@@ -555,12 +571,11 @@ export class ProcessVideoIPCHandlers {
         const hasAudio = await this.ffmpegService.hasAudibleAudio(filePath);
 
         if (!hasAudio) {
-          const errorMessage =
-            "No audio detected in this video. Please re-record and make sure the correct microphone is selected and unmuted.";
-          workflowManager.failStage(WorkflowProgressStage.CONVERTING_AUDIO, errorMessage);
+          const error = new AppError("video.noAudio");
+          workflowManager.failStage(WorkflowProgressStage.CONVERTING_AUDIO, error);
           return {
             success: false,
-            error: errorMessage,
+            ...toErrorInfo(error),
             workflowId: workflowManager.getWorkflowId(),
           };
         }
@@ -585,12 +600,11 @@ export class ProcessVideoIPCHandlers {
         transcriptText = transcript.map((seg) => seg.text).join("");
 
         if (!transcriptText.trim()) {
-          const errorMessage =
-            "No speech detected in this recording. Please re-record and check your microphone and audio levels.";
-          workflowManager.failStage(WorkflowProgressStage.TRANSCRIBING, errorMessage);
+          const error = new AppError("video.noSpeech");
+          workflowManager.failStage(WorkflowProgressStage.TRANSCRIBING, error);
           return {
             success: false,
-            error: errorMessage,
+            ...toErrorInfo(error),
             workflowId: workflowManager.getWorkflowId(),
           };
         }
@@ -754,11 +768,11 @@ export class ProcessVideoIPCHandlers {
         // created/updated a backlog item, the run did nothing — fail the stage so the user
         // isn't told an issue exists when none does. Temp files are kept for retry.
         if (!loopResult.backlogActionSucceeded) {
-          const failureMessage = formatNoWorkItemError(loopResult.terminationReason, {
+          const failure = createNoWorkItemError(loopResult.terminationReason, {
             verificationUnavailable: loopResult.verificationUnavailable,
           });
           // "cancelled" here means the user hit Stop in the tool-approval dialog.
-          mcpAdapter.fail(mcpResult, finalOutput, failureMessage, {
+          mcpAdapter.fail(mcpResult, finalOutput, failure, {
             cancelled: loopResult.terminationReason === "cancelled",
           });
           workflowManager.createCheckpoint(WorkflowProgressStage.EXECUTING_TASK, {
@@ -767,7 +781,7 @@ export class ProcessVideoIPCHandlers {
           });
           return {
             success: false,
-            error: failureMessage,
+            ...toErrorInfo(failure),
             workflowId: workflowManager.getWorkflowId(),
           };
         }
@@ -904,14 +918,14 @@ export class ProcessVideoIPCHandlers {
                 metadata.metadata,
               );
             } else {
-              throw new Error(
-                `[ProcessVideo] YouTube metadata update failed: ${updateResult.error || "Unknown error"}`,
-              );
+              throw new AppError("youtube.metadataUpdateFailed", {
+                detail: updateResult.error || "Unknown error",
+              });
             }
           } catch (metadataError) {
             console.warn("Metadata update failed", metadataError);
-            const metadataErrorMsg = formatAndReportError(metadataError, "metadata_update");
-            workflowManager.failStage(WorkflowProgressStage.UPDATING_METADATA, metadataErrorMsg);
+            formatAndReportError(metadataError, "metadata_update");
+            workflowManager.failStage(WorkflowProgressStage.UPDATING_METADATA, metadataError);
           }
         }
       }
@@ -926,19 +940,21 @@ export class ProcessVideoIPCHandlers {
       // run visibly stops and stays retryable) but it is flagged as cancelled, which keeps it out
       // of the error telemetry and lets the UI say the user stopped it.
       const cancelled = error instanceof WorkflowCancelledError;
-      const errorMessage = cancelled
-        ? error.message
-        : formatAndReportError(error, "video_processing");
+      if (!cancelled) formatAndReportError(error, "video_processing");
       // #306: only mark currentStage as failed if it was genuinely interrupted
       // mid-flight — see shouldFailStageOnUnexpectedError for why a stage that already
       // reached "completed"/"skipped" must not be retroactively re-failed here.
       if (currentStage) {
         const stepState = workflowManager.getStepState(currentStage);
         if (shouldFailStageOnUnexpectedError(stepState.status)) {
-          workflowManager.failStage(currentStage, errorMessage, { cancelled });
+          workflowManager.failStage(currentStage, error, { cancelled });
         }
       }
-      return { success: false, error: errorMessage, workflowId: workflowManager.getWorkflowId() };
+      return {
+        success: false,
+        ...toErrorInfo(error),
+        workflowId: workflowManager.getWorkflowId(),
+      };
     } finally {
       // Note: Temp files and DB records are NOT cleaned up here on failure.
       // They are preserved for potential retry and cleaned up only on success

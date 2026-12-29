@@ -1,5 +1,6 @@
 import { MessageSquareText } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { CustomPrompt } from "@/types";
 import { usePromptManager } from "../../../hooks/usePromptManager";
 import { SearchBar } from "../../common/SearchBar";
@@ -19,6 +20,9 @@ interface CustomPromptSettingsPanelProps {
   registerLeaveHandler?: (handler: (() => Promise<boolean>) | null) => void;
 }
 
+/** Matches the built-in template in custom-prompt-storage.ts, whose stored text is English. */
+const BUILT_IN_TEMPLATE_ID = "default";
+
 const promptToFormValues = (p: CustomPrompt) => ({
   name: p.name ?? "",
   description: p.description ?? "",
@@ -30,6 +34,7 @@ export function CustomPromptSettingsPanel({
   isActive,
   registerLeaveHandler,
 }: CustomPromptSettingsPanelProps) {
+  const { t } = useTranslation("settings");
   const promptManager = usePromptManager();
 
   const [viewMode, setViewMode] = useState<ViewMode>("list");
@@ -45,6 +50,20 @@ export function CustomPromptSettingsPanel({
   >(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const templates = useMemo(
+    () =>
+      promptManager.templates.map((template) =>
+        template.id === BUILT_IN_TEMPLATE_ID
+          ? {
+              ...template,
+              name: t("prompts.builtInTemplate.name"),
+              description: t("prompts.builtInTemplate.description"),
+            }
+          : template,
+      ),
+    [promptManager.templates, t],
+  );
 
   const filteredPrompts = useMemo(() => {
     if (!searchQuery.trim()) return promptManager.prompts;
@@ -251,23 +270,23 @@ export function CustomPromptSettingsPanel({
             <SearchBar
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Search prompts..."
+              placeholder={t("prompts.search")}
             />
             <Button onClick={handleCreateNew} size="sm" className="shrink-0 cursor-pointer">
-              New
+              {t("prompts.new")}
             </Button>
           </div>
           <Separator />
 
           {/* Templates section */}
-          {promptManager.templates.length > 0 && (
+          {templates.length > 0 && (
             <>
               <div className="flex flex-col gap-3 pt-6">
                 <h3 className="text-sm font-semibold text-white/70 uppercase tracking-wide">
-                  Template
+                  {t("prompts.template")}
                 </h3>
                 <div className="flex flex-col gap-3">
-                  {promptManager.templates.map((template) => (
+                  {templates.map((template) => (
                     <TemplateCard
                       key={template.id}
                       template={template}
@@ -284,16 +303,12 @@ export function CustomPromptSettingsPanel({
           {/* My Prompts section */}
           <div className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold text-white/70 uppercase tracking-wide">
-              My Prompts
+              {t("prompts.mine")}
             </h3>
             <PromptListView
               prompts={filteredPrompts}
               onEdit={handleEdit}
-              emptyMessage={
-                searchQuery.trim()
-                  ? "No prompts found matching your search"
-                  : "No prompts yet. Create your first prompt."
-              }
+              emptyMessage={searchQuery.trim() ? t("prompts.noMatches") : t("prompts.none")}
             />
           </div>
         </>
@@ -368,8 +383,8 @@ export function CustomPromptSettingsPanel({
         {viewMode === "list" && (
           <SettingsPageHeader
             icon={MessageSquareText}
-            title="Custom Prompts"
-            description="Manage your custom prompts. Use a template to get started quickly, or create your own prompt."
+            title={t("tabs.prompts")}
+            description={t("prompts.description")}
           />
         )}
         <div className="flex-1">
@@ -388,10 +403,10 @@ export function CustomPromptSettingsPanel({
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         onConfirm={confirmDelete}
-        deleteTitle="Delete Prompt"
+        deleteTitle={t("prompts.deleteTitle")}
         deleteConfirmMessage={
           promptToDelete?.name
-            ? `Are you sure you want to delete the prompt "${promptToDelete.name}"?`
+            ? t("prompts.deleteMessage", { name: promptToDelete.name })
             : undefined
         }
       />

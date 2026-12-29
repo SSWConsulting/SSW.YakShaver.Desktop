@@ -1,3 +1,4 @@
+import type { AppLanguage, LanguageState } from "@shared/types/language";
 import type { Hotkeys, UserSettings } from "@shared/types/user-settings";
 import type { GetWorkflowStateResult, WorkflowState } from "@shared/types/workflow";
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
@@ -107,6 +108,8 @@ const IPC_CHANNELS = {
   // General User Settings
   SETTINGS_GET: "settings:get",
   SETTINGS_UPDATE: "settings:update",
+  SETTINGS_GET_LANGUAGE: "settings:get-language",
+  SETTINGS_LANGUAGE_UPDATE: "settings:language-update",
   SETTINGS_HOTKEY_UPDATE: "settings:hotkey-update",
 
   // Release Channel
@@ -363,6 +366,10 @@ const electronAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, patch),
     onHotkeyUpdate: (callback: (hotkeys: Hotkeys) => void) =>
       onIpcEvent(IPC_CHANNELS.SETTINGS_HOTKEY_UPDATE, callback),
+    getLanguage: (): Promise<LanguageState> =>
+      ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_LANGUAGE),
+    onLanguageUpdate: (callback: (language: AppLanguage) => void) =>
+      onIpcEvent(IPC_CHANNELS.SETTINGS_LANGUAGE_UPDATE, callback),
   },
   app: {
     restart: () => ipcRenderer.invoke(IPC_CHANNELS.APP_RESTART),

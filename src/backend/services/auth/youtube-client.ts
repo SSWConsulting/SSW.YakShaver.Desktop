@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { app } from "electron";
 import { OAuth2Client } from "google-auth-library";
 import { google } from "googleapis";
+import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { formatAndReportError } from "../../utils/error-utils";
 import { YoutubeStorage } from "../storage/youtube-storage";
 import { sanitizeYouTubeSnippet } from "../video/youtube-metadata-sanitizer";
@@ -13,16 +14,13 @@ import type {
   VideoUploadResult,
   YouTubeSnippetUpdate,
 } from "./types";
-import { classifyYouTubeAuthError, describeYouTubeAuthError } from "./youtube-auth-error";
+import { classifyYouTubeAuthError, toYouTubeAuthAppError } from "./youtube-auth-error";
 import {
   authorizeYouTubeWithBackend,
   convertToTokenData,
   refreshYouTubeTokenWithBackend,
 } from "./youtube-oauth";
-import {
-  describeYouTubeUploadError,
-  NO_YOUTUBE_CHANNEL_CONNECT_MESSAGE,
-} from "./youtube-upload-error";
+import { toYouTubeUploadAppError } from "./youtube-upload-error";
 
 export class YouTubeClient {
   private static instance: YouTubeClient;
@@ -77,7 +75,7 @@ export class YouTubeClient {
         // channel (otherwise isAuthenticated() would report a connected account
         // that can never upload).
         await this.disconnect();
-        return { success: false, error: NO_YOUTUBE_CHANNEL_CONNECT_MESSAGE };
+        return { success: false, ...toErrorInfo(new AppError("youtube.noChannelOnConnect")) };
       }
 
       return { success: true, userInfo };
@@ -91,7 +89,7 @@ export class YouTubeClient {
         success: false,
         // Honest, actionable copy mapped from the structured reason — not a raw
         // internal message and never a false "success".
-        error: describeYouTubeAuthError(reason),
+        ...toErrorInfo(toYouTubeAuthAppError(reason)),
       };
     }
   }
@@ -178,7 +176,7 @@ export class YouTubeClient {
   async uploadVideo(videoFilePath?: string): Promise<VideoUploadResult> {
     try {
       if (!(await this.isAuthenticated())) {
-        return { success: false, error: "Not authenticated" };
+        return { success: false, ...toErrorInfo(new AppError("youtube.notSignedIn")) };
       }
 
       const client = await this.getAuthenticatedClient();
@@ -186,7 +184,7 @@ export class YouTubeClient {
       // Use provided file path or fall back to default sample video
       const videoPath = videoFilePath || this.getDefaultVideoPath();
       if (!existsSync(videoPath)) {
-        return { success: false, error: "Video file not found" };
+        return { success: false, ...toErrorInfo(new AppError("video.fileNotFound")) };
       }
 
       const youtube = google.youtube({ version: "v3", auth: client });
@@ -232,7 +230,7 @@ export class YouTubeClient {
       formatAndReportError(error, "youtube_upload");
       return {
         success: false,
-        error: describeYouTubeUploadError(error),
+        ...toErrorInfo(toYouTubeUploadAppError(error)),
       };
     }
   }
@@ -244,7 +242,7 @@ export class YouTubeClient {
   ): Promise<VideoUploadResult> {
     try {
       if (!(await this.isAuthenticated())) {
-        return { success: false, error: "Not authenticated" };
+        return { success: false, ...toErrorInfo(new AppError("youtube.notSignedIn")) };
       }
 
       if (!videoId?.trim()) {

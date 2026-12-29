@@ -1,6 +1,7 @@
 import type { ModelConfig } from "@shared/types/llm";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { DeleteConfirmDialog } from "@/components/dialogs/DeleteConfirmDialog";
 import { LLMProviderFields, type ProviderOption } from "@/components/llm/LLMProviderFields";
 import type { HealthStatusInfo } from "../../../types";
@@ -32,6 +33,7 @@ export function LLMProviderForm({
   providerOptions = [],
   healthStatus,
 }: LLMProviderFormProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const provider = form.watch("provider");
   const isAzureProvider = provider === "azure";
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -47,8 +49,8 @@ export function LLMProviderForm({
             providerOptions={providerOptions}
             onProviderChange={(value) => handleProviderChange(value as LLMProvider)}
             healthStatus={healthStatus}
-            apiKeyDescription="Stored securely on this device."
-            apiKeyPlaceholder={isAzureProvider ? "Azure OpenAI API Key" : "sk-..."}
+            apiKeyDescription={t("llm.keyStorage")}
+            apiKeyPlaceholder={isAzureProvider ? t("llm.azureKeyPlaceholder") : "sk-..."}
             selectContentClassName="z-[70]"
           />
 
@@ -59,7 +61,7 @@ export function LLMProviderForm({
                 name="resourceName"
                 render={({ field }) => (
                   <FormItem className="flex flex-col gap-2">
-                    <FormLabel className="text-white">Resource Name</FormLabel>
+                    <FormLabel className="text-white">{t("llm.resourceName")}</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder="my-azure-ai-001" type="text" />
                     </FormControl>
@@ -78,11 +80,11 @@ export function LLMProviderForm({
               onClick={() => setClearConfirmOpen(true)}
               disabled={isLoading || !hasConfig}
             >
-              Clear Config
+              {t("llm.clearConfig")}
             </Button>
             <Button type="submit" size="sm" disabled={isLoading}>
               {isLoading ? <LoadingState inline className="mr-2 h-4 w-4" /> : null}
-              Save
+              {t("common:save")}
             </Button>
           </div>
         </form>
@@ -91,9 +93,9 @@ export function LLMProviderForm({
         open={clearConfirmOpen}
         onOpenChange={setClearConfirmOpen}
         onConfirm={onClear}
-        deleteTitle="Clear model configuration"
-        deleteConfirmMessage="This removes the saved API key and model configuration for this provider. You will need to re-enter it to use this model."
-        confirmLabel="Clear Config"
+        deleteTitle={t("llm.clearTitle")}
+        deleteConfirmMessage={t("llm.clearMessage")}
+        confirmLabel={t("llm.clearConfig")}
       />
     </>
   );

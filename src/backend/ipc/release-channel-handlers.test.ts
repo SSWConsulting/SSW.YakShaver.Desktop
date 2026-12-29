@@ -303,6 +303,7 @@ describe("ReleaseChannelIPCHandlers — public releases do not require a GitHub 
       expect(firstResult).toEqual({
         status: "warning",
         warning: expect.stringContaining("Showing cached release data"),
+        messageCode: "releases.rateLimitedCached",
         releases: [expect.objectContaining({ prNumber: "42" })],
       });
       expect(secondResult).toEqual(firstResult);
@@ -462,6 +463,7 @@ describe("ReleaseChannelIPCHandlers — public releases do not require a GitHub 
       status: "error",
       available: false,
       error: "GitHub API rate limit exceeded. Try again later.",
+      errorCode: "releases.rateLimited",
       currentVersion: "1.2.3",
     });
     expect(checkForUpdatesMock).not.toHaveBeenCalled();
@@ -489,6 +491,7 @@ describe("ReleaseChannelIPCHandlers — public releases do not require a GitHub 
       available: false,
       warning:
         "GitHub API rate limit reached. Showing cached release data; updates cannot be confirmed yet.",
+      messageCode: "releases.rateLimitedCached",
       currentVersion: "1.2.3",
     });
     expect(fetchMock).not.toHaveBeenCalled();

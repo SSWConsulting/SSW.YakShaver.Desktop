@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { BaseModelKeyManager } from "./BaseModelKeyManager";
 
 interface LanguageModelSettingProps {
@@ -5,12 +6,13 @@ interface LanguageModelSettingProps {
 }
 
 export function LanguageModelSetting({ isActive }: LanguageModelSettingProps) {
+  const { t } = useTranslation("settings");
   return (
     <BaseModelKeyManager
       isActive={isActive}
       modelType="languageModel"
-      title="Language Model"
-      description="Language model will be used to power YakShaver features"
+      title={t("llm.languageModel.title")}
+      description={t("llm.languageModel.description")}
     />
   );
 }

@@ -1,0 +1,115 @@
+{
+  "auth": {
+    "failed": "Authentication failed",
+    "timedOut": "Authentication timed out",
+    "cancelled": "Authentication cancelled",
+    "noAccessToken": "Failed to obtain access token"
+  },
+  "youtube": {
+    "notSignedIn": "Not authenticated",
+    "backendUnreachable": "Couldn't reach the YakShaver service to start YouTube sign-in. Check your connection and try again.",
+    "authStartFailed": "YouTube sign-in couldn't be started. Please try again in a moment.",
+    "authTimedOut": "Didn't hear back from YouTube. If no verification prompt appeared, check your Google or authenticator app, then click Connect to try again.",
+    "authDeclined": "YouTube wasn't connected because the authorization was cancelled. Click Connect to try again.",
+    "authIncomplete": "YouTube sign-in didn't complete. Please click Connect to try again.",
+    "noChannelOnConnect": "This Google account doesn't have a YouTube channel yet. Create one at youtube.com, then reconnect.",
+    "noChannelOnUpload": "Upload failed: this Google account doesn't have a YouTube channel yet. Create one at youtube.com, then reconnect and try again.",
+    "uploadFailed": "Video upload failed",
+    "uploadFailedWithReason": "{{detail}}",
+    "metadataUpdateFailed": "[ProcessVideo] YouTube metadata update failed: {{detail}}"
+  },
+  "video": {
+    "fileNotFound": "Video file not found",
+    "fileMissing": "video-process-handler: Video file does not exist",
+    "originalFileMissing": "Original video file not found. Cannot retry upload.",
+    "originalUrlMissing": "Original download URL not found. Cannot retry download.",
+    "downloadFailed": "Failed to download video: {{detail}}",
+    "downloaderMissing": "Failed to download video: {{detail}}. The bundled yt-dlp binary appears to be missing. Please reinstall or repair the app, and contact support if the problem persists.",
+    "noAudio": "No audio detected in this video. Please re-record and make sure the correct microphone is selected and unmuted.",
+    "noSpeech": "No speech detected in this recording. Please re-record and check your microphone and audio levels."
+  },
+  "workflow": {
+    "alreadyRunning": "A workflow is already in progress for this shave.",
+    "stillRunning": "The workflow is still running. Please wait for it to finish.",
+    "retryInProgress": "A retry is already in progress for this workflow.",
+    "cannotRetryStage": "Cannot retry stage {{stage}}. It may not be in a failed state.",
+    "checkpointMissing": "Previous stage checkpoint data not found. Cannot retry.",
+    "cannotResume": "Cannot resume from \"{{stage}}\": missing data from prior stages ({{missing}}).",
+    "stoppedByUser": "You stopped this run before a work item was created.",
+    "unverified": "Claude Code may have created a work item, but it could not be verified because no OpenAI/Azure language model is configured. Configure a language model in Settings to confirm success — and check your backlog before re-running to avoid creating a duplicate.",
+    "outOfRoom": "The AI workflow ran out of room before it could finish creating a work item. No issue was created — please try again.",
+    "contentFiltered": "The AI workflow was stopped by a content filter before a work item was created.",
+    "taskTimedOut": "Executing the task took too long and timed out before a work item was created. This can happen if the AI got stuck retrying a tool or resource that isn't available — try again, optionally with a more specific prompt.",
+    "noWorkItem": "No work item was created. Your backlog connection (e.g. GitHub or Azure DevOps) may be signed out or unavailable — please reconnect and try again."
+  },
+  "recording": {
+    "permissionDenied": "MacOS - Permission required to record screen.",
+    "noSources": "No screen sources available",
+    "sourceNotFound": "Requested source not found",
+    "noVideoData": "No video data provided"
+  },
+  "shortcut": {
+    "inUse": "Failed to register \"{{shortcut}}\": Hotkey \"{{shortcut}}\" is already in use by another application"
+  },
+  "llm": {
+    "notConfigured": "[LanguageModelProvider]: LLM language configuration not found",
+    "requestFailed": "{{detail}}",
+    "transcriptionNotConfigured": "[TranscriptionModelProvider]: LLM transcription configuration not found",
+    "transcriptionUnsupported": "[TranscriptionModelProvider]: Unsupported LLM provider: {{provider}}"
+  },
+  "mcp": {
+    "duplicateName": "Server with name '{{name}}' already exists",
+    "nameRequired": "Server name cannot be empty",
+    "nameReserved": "Server name '{{name}}' is reserved for built-in servers",
+    "nameInvalid": "Server name '{{name}}' contains invalid characters. Only letters, numbers, spaces, underscores, and hyphens are allowed.",
+    "urlRequired": "HTTP transport servers require a URL",
+    "urlInvalid": "Invalid URL '{{url}}' for server '{{name}}'",
+    "commandRequired": "Stdio transport servers require a command",
+    "noServers": "[MCPServerManager]: No MCP clients available. Using all enabled servers.",
+    "noSelectedServers": "[MCPServerManager]: No MCP clients available. Selected: {{servers}}.",
+    "noTools": "[MCPServerManager]: No tools available. Servers: {{total}}, successful: {{succeeded}}, failed: {{failed}}. Using all enabled servers.",
+    "noSelectedTools": "[MCPServerManager]: No tools available. Servers: {{total}}, successful: {{succeeded}}, failed: {{failed}}. Selected: {{servers}}.",
+    "signInRequired": "Sign in to YakShaver before connecting an MCP server",
+    "oauthTimedOut": "MCP OAuth session timed out. Reconnect the MCP server.",
+    "oauthSessionExpired": "MCP OAuth session expired or was already used. Reconnect the MCP server.",
+    "signInExpired": "Your YakShaver sign-in expired. Sign in again before reconnecting.",
+    "accountNotLinked": "This account is not linked to a YakShaver tenant. Ask your administrator to add it.",
+    "oauthDeclined": "Authorization was cancelled or failed. Please try again.",
+    "oauthStartTimedOut": "Timed out while trying to start MCP OAuth. Try again.",
+    "oauthStartUnreachable": "Failed to start MCP OAuth. Ensure the YakShaver backend is running and its SSL certificate is trusted.",
+    "oauthStartFailed": "{{detail}}",
+    "oauthResultTimedOut": "Timed out while trying to retrieve the MCP OAuth result. Try again.",
+    "oauthResultUnreachable": "Failed to retrieve the MCP OAuth result. Ensure the YakShaver backend is running and its SSL certificate is trusted."
+  },
+  "claude": {
+    "notInstalled": "Claude Code CLI not found on PATH. Install it (npm i -g @anthropic-ai/claude-code), or switch the Orchestrator to OpenAI.",
+    "notSignedIn": "Claude Code is installed but not signed in. Run `claude` in a terminal and complete the login, then re-check — or switch the Orchestrator to OpenAI.",
+    "launchFailed": "Claude Code CLI could not be launched ({{detail}}). Make sure the `claude` CLI is installed and on PATH, or switch Orchestrator to OpenAI in Settings.",
+    "versionCheckFailed": "Claude Code CLI was found but `claude --version` exited with an error. Reinstall the CLI, or switch Orchestrator to OpenAI in Settings.",
+    "timedOut": "Claude Code run timed out after {{seconds}}s with no result. The Claude CLI or an MCP tool may be stalled — try again, or switch Orchestrator to OpenAI in Settings.",
+    "startFailed": "Failed to start Claude Code: {{detail}}",
+    "exited": "Claude Code process exited with code {{exitCode}}. Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings.",
+    "exitedWithOutput": "Claude Code process exited with code {{exitCode}}. Error: {{detail}} Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings."
+  },
+  "releases": {
+    "rateLimited": "GitHub API rate limit exceeded. Try again later.",
+    "rateLimitedCached": "GitHub API rate limit reached. Showing cached release data; updates cannot be confirmed yet.",
+    "fetchFailed": "Failed to fetch releases",
+    "fetchFailedWithReason": "Failed to fetch releases: {{detail}}",
+    "packagedOnly": "Update checks are only available in packaged applications",
+    "noneForPr": "No releases found for PR #{{number}}",
+    "manifestMissing": "No update found. Ensure the PR release includes the correct beta.{PR}.yml manifest."
+  },
+  "health": {
+    "ok": "Healthy",
+    "tools": "Healthy - {{count}} tools available",
+    "model": "Healthy - Model: {{model}}"
+  },
+  "step": {
+    "claudeStarted": "Orchestrating with Claude Code…",
+    "toolCancelled": "Tool execution cancelled by user",
+    "toolCancelledWithFeedback": "User cancelled tool: {{feedback}}",
+    "feedback": "User feedback: {{feedback}}",
+    "changesRequested": "User requested tool changes"
+  }
+}

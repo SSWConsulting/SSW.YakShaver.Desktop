@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ModelMessage, ToolExecutionOptions, ToolModelMessage, UserModelMessage } from "ai";
 import type { ZodType } from "zod";
+import { codedMessage } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import { formatAndReportError } from "../../utils/error-utils";
@@ -307,9 +308,10 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
             );
 
             if (decision.kind === "deny_stop") {
-              const denialMessage = decision.feedback?.trim()?.length
-                ? `User cancelled tool: ${decision.feedback.trim()}`
-                : "Tool execution cancelled by user";
+              const feedback = decision.feedback?.trim();
+              const denialMessage = feedback
+                ? codedMessage("step.toolCancelledWithFeedback", { feedback })
+                : codedMessage("step.toolCancelled");
 
               // Track tool denial
               telemetryService.trackEvent({
@@ -327,7 +329,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                message: denialMessage,
+                ...denialMessage,
               });
               options.onStep?.({
                 type: "final_result",
@@ -353,25 +355,21 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 },
               });
 
-              let retryFeedback: { message: string; userVisibleMessage: string } | null = null;
               const formattedFeedback = decision.feedback.trim();
               const userVisibleMessage = formattedFeedback
-                ? `User feedback: ${formattedFeedback}`
-                : "User requested tool changes";
-              retryFeedback = {
-                message: this.formatToolCorrectionMessage(
-                  toolCall.toolName,
-                  toolCall.input,
-                  formattedFeedback,
-                ),
-                userVisibleMessage,
-              };
+                ? codedMessage("step.feedback", { feedback: formattedFeedback })
+                : codedMessage("step.changesRequested");
+              const correctionMessage = this.formatToolCorrectionMessage(
+                toolCall.toolName,
+                toolCall.input,
+                formattedFeedback,
+              );
               options.onStep?.({
                 type: "tool_denied",
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                message: userVisibleMessage,
+                ...userVisibleMessage,
               });
 
               // construct tool result message and append to messages history
@@ -384,7 +382,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                     toolCallId: toolCall.toolCallId,
                     output: {
                       type: "error-text",
-                      value: retryFeedback.message,
+                      value: correctionMessage,
                     },
                   },
                 ],
@@ -393,7 +391,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
               // LLM ignores the retry feedback in the tool result, so we need to add a user message as well
               const userMessage: UserModelMessage = {
                 role: "user",
-                content: retryFeedback.message,
+                content: correctionMessage,
               };
 
               messages.push(toolMessage, userMessage);

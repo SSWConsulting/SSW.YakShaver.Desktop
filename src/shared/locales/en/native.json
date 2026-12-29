@@ -1,0 +1,41 @@
+{
+  "menu": {
+    "file": "File",
+    "edit": "Edit",
+    "view": "View",
+    "help": "Help",
+    "quit": "Quit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select All",
+    "reload": "Reload",
+    "forceReload": "Force Reload",
+    "resetZoom": "Actual Size",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "toggleDevTools": "Toggle Developer Tools",
+    "about": "About YakShaver",
+    "services": "Services",
+    "hide": "Hide YakShaver",
+    "hideOthers": "Hide Others",
+    "showAll": "Show All",
+    "quitApp": "Quit YakShaver"
+  },
+  "about": {
+    "detail": "Version: {{version}}\nCommit: {{commit}}",
+    "ok": "OK"
+  },
+  "tray": {
+    "record": "Record Shave",
+    "recordWithHotkey": "Record Shave ({{hotkey}})",
+    "open": "Open YakShaver",
+    "quit": "Quit YakShaver"
+  },
+  "databaseError": {
+    "title": "Database Initialization Failed",
+    "message": "Failed to initialize the database. The app will continue but data may not be saved.\n\nError: {{error}}"
+  }
+}

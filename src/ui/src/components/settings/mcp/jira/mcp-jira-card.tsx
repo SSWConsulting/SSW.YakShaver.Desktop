@@ -1,9 +1,11 @@
 import { JIRA_PRESET_CONFIG, PRESET_SERVER_IDS } from "@shared/mcp/preset-servers";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useClipboard } from "@/hooks/useClipboard";
 import { useMcpCardActions } from "@/hooks/useMcpCardActions";
+import { i18n } from "@/i18n";
 import type { HealthStatusInfo } from "@/types";
 import type { MCPServerConfig } from "../McpServerForm";
 import { McpCard } from "../mcp-card";
@@ -23,6 +25,7 @@ McpJiraCard.Name = "Jira";
 McpJiraCard.Id = PRESET_SERVER_IDS.JIRA;
 
 export function McpJiraCard({ config, onChange, healthInfo, onTools, viewMode }: McpJiraCardProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const configLocal = config ?? JIRA_PRESET_CONFIG;
 
   const [setupExpanded, setSetupExpanded] = useState(false);
@@ -40,29 +43,32 @@ export function McpJiraCard({ config, onChange, healthInfo, onTools, viewMode }:
   }
 
   async function handleCopyDomain(): Promise<void> {
-    await copyToClipboard(YAKSHAVER_DOMAIN, "Domain copied to clipboard");
+    await copyToClipboard(YAKSHAVER_DOMAIN, i18n.t("settings:mcp.jira.domainCopied"));
   }
 
   const setupSection =
     setupExpanded && !configLocal.enabled ? (
       <div className="mt-4">
         <div className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3">
-          <p className="text-sm font-semibold text-white/90">One-time setup before connecting</p>
+          <p className="text-sm font-semibold text-white/90">{t("mcp.jira.title")}</p>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Trust YakShaver in your{" "}
-            <a
-              href="https://admin.atlassian.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 text-blue-400 hover:text-blue-300"
-            >
-              Atlassian admin <ExternalLink className="size-3" />
-            </a>
-            . Go to{" "}
-            <span className="text-white/70">
-              Apps &rsaquo; AI Settings &rsaquo; Rovo MCP server &rsaquo; Your domains
-            </span>{" "}
-            and add:
+            <Trans
+              t={t}
+              i18nKey="mcp.jira.instructions"
+              components={{
+                admin: (
+                  // biome-ignore lint/a11y/useAnchorContent: Trans supplies the link text
+                  <a
+                    href="https://admin.atlassian.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-blue-400 hover:text-blue-300"
+                  />
+                ),
+                icon: <ExternalLink className="size-3" />,
+                path: <span className="text-white/70" />,
+              }}
+            />
           </p>
           <div className="flex items-center gap-2 rounded bg-black/20 px-2 py-1.5">
             <code className="text-xs text-blue-300 flex-1">{YAKSHAVER_DOMAIN}</code>
@@ -71,7 +77,7 @@ export function McpJiraCard({ config, onChange, healthInfo, onTools, viewMode }:
               size="sm"
               className="h-6 px-2 shrink-0"
               onClick={handleCopyDomain}
-              title="Copy domain"
+              title={t("mcp.jira.copyDomain")}
             >
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
             </Button>
@@ -85,7 +91,7 @@ export function McpJiraCard({ config, onChange, healthInfo, onTools, viewMode }:
                 handleOnConnect();
               }}
             >
-              Connect
+              {t("common:connect")}
             </Button>
           </div>
         </div>
@@ -102,7 +108,7 @@ export function McpJiraCard({ config, onChange, healthInfo, onTools, viewMode }:
           setSetupExpanded((prev) => !prev);
         }}
       >
-        {setupExpanded ? "Cancel" : "Set up"}
+        {setupExpanded ? t("common:cancel") : t("mcp.jira.setUp")}
       </Button>
     );
   }

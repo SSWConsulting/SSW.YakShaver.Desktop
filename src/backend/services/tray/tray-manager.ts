@@ -1,6 +1,7 @@
 import { app, type BrowserWindow, Menu, nativeImage, Tray } from "electron";
 import { IPC_CHANNELS } from "../../ipc/channels";
 import { getIconPath } from "../../utils/path-utils";
+import { mainI18n } from "../i18n/main-i18n";
 
 type QuitHandler = () => void;
 
@@ -47,8 +48,8 @@ export class TrayManager {
 
   private buildTrayContextMenu(): Menu {
     const recordLabel = this.recordHotkeyString
-      ? `Record Shave (${this.recordHotkeyString})`
-      : "Record Shave";
+      ? mainI18n.t("native:tray.recordWithHotkey", { hotkey: this.recordHotkeyString })
+      : mainI18n.t("native:tray.record");
 
     return Menu.buildFromTemplate([
       {
@@ -59,14 +60,14 @@ export class TrayManager {
       },
       { type: "separator" },
       {
-        label: "Open YakShaver",
+        label: mainI18n.t("native:tray.open"),
         click: () => {
           this.showWindow();
         },
       },
       { type: "separator" },
       {
-        label: "Quit YakShaver",
+        label: mainI18n.t("native:tray.quit"),
         click: () => {
           this.onQuitRequested();
           app.quit();

@@ -1,0 +1,205 @@
+{
+  "health": {
+    "disabled": "MCP Server disabled",
+    "checkingLabel": "Checking health",
+    "checking": "Checking...",
+    "tokenValid": "Token is valid",
+    "user": "User:",
+    "scopes": "Scopes:",
+    "rateLimit": "Rate limit remaining:",
+    "authFailed": "Authentication failed",
+    "unhealthyWithError": "Unhealthy: {{error}}",
+    "unhealthy": "Unhealthy"
+  },
+  "interactionExpired": "This request is no longer valid or has already been handled.",
+  "pageTitle": "Workflow Progress",
+  "approval": {
+    "captureFramePurpose": "YakShaver wants to grab a frame from your recording, so it can see what you're pointing at.",
+    "toolNameMissing": "Tool name missing for whitelist request.",
+    "whitelistFailed": "Failed to add tool to whitelist.",
+    "correctionRequired": "Please describe what needs to change before retrying the tool.",
+    "titleForTool": "Can YakShaver use \"{{tool}}\"?",
+    "title": "Can YakShaver perform this action?",
+    "descriptionForTool": "YakShaver needs to use this tool: \"{{tool}}\" (from {{server}})",
+    "description": "YakShaver needs to perform an action to keep going.",
+    "moreInfo": "More info…",
+    "options": {
+      "allow": "<name>Allow</name> — use it this once.",
+      "allowAlways": "<name>Allow Always</name> — use it now and don't ask again.",
+      "review": "<name>Review…</name> — don't run it yet. Tell YakShaver what to change, or stop this step.",
+      "stop": "<name>Stop</name> — abort the whole run now. Nothing else is created."
+    },
+    "autoApproving": "Auto-approving in {{seconds}}s if no action is taken.",
+    "shareCorrections": "Share corrections",
+    "correctionPlaceholder": "Explain what needs to change before this tool runs again...",
+    "correctionHint": "Your note is added to the conversation so the AI can fix the tool inputs.",
+    "cancelling": "Cancelling...",
+    "dontAllow": "Don't Allow",
+    "sending": "Sending...",
+    "sendCorrection": "Send correction",
+    "review": "Review…",
+    "allowAlways": "Allow Always",
+    "processing": "Processing...",
+    "allow": "Allow"
+  },
+  "stopping": "Stopping...",
+  "stop": "Stop",
+  "project": {
+    "confirmTitle": "Do you want to proceed with the project?",
+    "confirmDescription": "Review the selected project below before continuing.",
+    "source": {
+      "local": "local",
+      "portal": "portal"
+    },
+    "why": "Why this project?",
+    "autoContinuing": "Auto-continuing in {{seconds}}s...",
+    "change": "Change",
+    "continuing": "Continuing...",
+    "selectTitle": "Select a Prompt",
+    "selectDescription": "Prompts are templates that control how YakShaver writes your issue. Select the one that best fits your project.",
+    "sourceHint": "Local prompts are saved on your device; portal prompts are synced from YakShaver Portal.",
+    "search": "Search prompts...",
+    "noneFound": "No prompts found.",
+    "selecting": "Selecting...",
+    "select": "Select Prompt"
+  },
+  "steps": {
+    "reasoning": "AI Reasoning & Plan",
+    "error": "Error: {{error}}",
+    "unknownTool": "Unknown tool",
+    "result": "Result",
+    "arguments": "Arguments",
+    "denied": "Tool execution denied",
+    "errorCount_one": "{{count}} error occurred during task execution",
+    "errorCount_other": "{{count}} errors occurred during task execution",
+    "started": "Start task execution",
+    "finished": "Generated final result",
+    "unknownProject": "Unknown Project",
+    "reason": "Reason: {{reason}}"
+  },
+  "outcome": {
+    "notFound": "Shave not found",
+    "loadFailed": "Failed to load shave",
+    "untitled": "Untitled shave",
+    "failed": "This shave failed",
+    "code": "Code: {{code}}",
+    "running": "This shave is still running",
+    "runningHint": "Live per-stage progress is not available in this app session. Check back once the shave finishes.",
+    "openWorkItem": "Open work item",
+    "viewRecording": "View recording"
+  },
+  "shaveStatus": {
+    "Unknown": "Unknown",
+    "Pending": "Pending",
+    "Processing": "Processing",
+    "Completed": "Completed",
+    "Cancelled": "Cancelled",
+    "Failed": "Failed"
+  },
+  "metadata": {
+    "failed": "Failed to update metadata: {{error}}. Skipping metadata update step.",
+    "generating": "Generating YouTube title, description, and chapters...",
+    "title": "Title",
+    "description": "Description",
+    "tags": "Tags",
+    "chapters": "Chapters"
+  },
+  "undo": {
+    "title": "Undo Workflow",
+    "starting": "Undo is starting up...",
+    "started": "Undo workflow started",
+    "completed": "Undo completed",
+    "running": "Undo workflow running. Check the purple undo panel.",
+    "button": "Undo",
+    "unavailable": "Undo becomes available after YakShaver logs the tool calls for this run."
+  },
+  "stages": {
+    "uploading_video": "Uploading Video",
+    "downloading_video": "Downloading Video",
+    "converting_audio": "Converting Audio",
+    "transcribing": "Transcribing",
+    "optimizing_transcript": "Optimizing Transcript",
+    "analyzing_transcript": "Analyzing Transcript",
+    "selecting_prompt": "Selecting Prompt",
+    "executing_task": "Executing Task",
+    "updating_metadata": "Updating Metadata"
+  },
+  "progress": {
+    "loadFailed": "Failed to load workflow progress",
+    "title": "AI Workflow Progress",
+    "stopped": "You stopped this run at “{{stage}}”. Retry that step to pick up from there, or clear this run to start fresh.",
+    "retryStage": "Retry {{stage}}",
+    "clearStopped": "Clear stopped workflow",
+    "clearFailed": "Clear failed workflow",
+    "clear": "Clear",
+    "failed": "Processing failed. Retry a step above, or clear this run to start fresh."
+  },
+  "retryFailed": "Retry failed",
+  "card": {
+    "claudeOrchestrator": "Orchestrated by the Claude Code CLI on this machine — uses your Claude Code sign-in instead of an Anthropic API key",
+    "openaiOrchestrator": "OpenAI orchestrator",
+    "stopped": "Stopped.",
+    "errorExpand": "Error. Expand for details.",
+    "error": "Error.",
+    "retrying": "Retrying {{stage}}",
+    "retry": "Retry",
+    "retryWithPrompt": "Retry with a custom prompt",
+    "retryPlaceholder": "Optional: add instructions for the retry",
+    "stoppedDetail": "You stopped this step. Retry it to pick up from here.",
+    "errorDetail": "An error occurred. Please check the details below."
+  },
+  "postCreation": {
+    "uploading_video": "The work item was created, but uploading the video to YouTube failed.",
+    "updating_metadata": "The work item was created, but updating the YouTube video metadata failed."
+  },
+  "result": {
+    "copyLink": "Copy to clipboard",
+    "openLink": "Open in browser",
+    "status": {
+      "success": "Success",
+      "warning": "Completed with a warning",
+      "fail": "Failed"
+    },
+    "portalCancelFailed": "Failed to mark portal work item as cancelled",
+    "portalCancelFailedReason": "Portal cancel failed",
+    "title": "Final Result",
+    "fields": {
+      "Title": "Title",
+      "Name": "Name",
+      "Repository": "Repository",
+      "Project": "Project",
+      "URL": "URL",
+      "Description": "Description",
+      "Details": "Details",
+      "Labels": "Labels",
+      "Assignee": "Assignee",
+      "Type": "Type",
+      "Priority": "Priority",
+      "Reason": "Reason",
+      "Error": "Error",
+      "Message": "Message",
+      "Summary": "Summary"
+    }
+  },
+  "reprocess": {
+    "original": {
+      "title": "Reprocess this yakshave",
+      "description": "Provide corrective instructions for YakShaver, then submit to rerun the MCP workflow.",
+      "placeholder": "Explain what needs to change. e.g. Wrong repo, please redo in xyz repo and use branch main."
+    },
+    "undo": {
+      "title": "Rerun undo workflow",
+      "description": "Add guidance for YakShaver before it attempts to undo the previous run again.",
+      "placeholder": "Explain what went wrong when undoing. e.g. Close issue instead of deleting."
+    },
+    "failed": "Reprocess failed",
+    "sent": "Reprocess request sent. Watch the workflow panel for updates.",
+    "noUndoHistory": "Undo history not available yet.",
+    "undoSent": "Undo reprocess request sent. Monitor the purple undo panel.",
+    "originalButton": "Reprocess original shave",
+    "button": "Reprocess",
+    "undoButton": "Reprocess undo",
+    "instructions": "Additional instructions",
+    "run": "Run reprocess"
+  }
+}

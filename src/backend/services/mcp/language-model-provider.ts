@@ -3,6 +3,7 @@ import { BrowserWindow } from "electron";
 import type { ZodType, z } from "zod";
 import { LLM_PROVIDER_CONFIGS } from "../../../shared/llm/llm-providers";
 import type { LLMConfig } from "../../../shared/types/llm";
+import { AppError, codedMessage, toErrorInfo } from "../../../shared/utils/app-error";
 import type { HealthStatusInfo } from "../../types";
 import { formatAndReportError } from "../../utils/error-utils";
 import { LlmStorage } from "../storage/llm-storage";
@@ -53,7 +54,7 @@ export class LanguageModelProvider {
     const llmConfig: LLMConfig =
       (await LlmStorage.getInstance().getLLMConfig())?.languageModel ??
       (() => {
-        throw new Error("[LanguageModelProvider]: LLM language configuration not found");
+        throw new AppError("llm.notConfigured");
       })();
 
     const config = LLM_PROVIDER_CONFIGS[llmConfig.provider];
@@ -122,11 +123,11 @@ export class LanguageModelProvider {
       });
       return schema.parse(output);
     } catch (error) {
-      throw new Error(
-        `[LanguageModelProvider]: Failed to generate object matching schema. Prompt: "${prompt}". Schema: ${
+      throw new AppError("llm.requestFailed", {
+        detail: `[LanguageModelProvider]: Failed to generate object matching schema. Prompt: "${prompt}". Schema: ${
           schema?.toString?.() || "[unknown schema]"
         }. Original error: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      });
     }
   }
 
@@ -146,11 +147,11 @@ export class LanguageModelProvider {
       }
       return JSON.stringify(output);
     } catch (error) {
-      throw new Error(
-        `[LanguageModelProvider]: Failed to generate object matching schema. Prompt: "${prompt}". Original error: ${
+      throw new AppError("llm.requestFailed", {
+        detail: `[LanguageModelProvider]: Failed to generate object matching schema. Prompt: "${prompt}". Original error: ${
           error instanceof Error ? error.message : String(error)
         }`,
-      );
+      });
     }
   }
 
@@ -175,15 +176,23 @@ export class LanguageModelProvider {
 
       console.log("[LanguageModelProvider]: Health check response:", response);
 
+      const { message: successMessage, ...code } = codedMessage("health.model", {
+        model: response,
+      });
       return {
         isHealthy: true,
-        successMessage: `Healthy - Model: ${response}`,
+        successMessage,
+        ...code,
         isChecking: false,
       };
     } catch (err) {
       return {
         isHealthy: false,
-        error: formatAndReportError(err, "llm_health_check"),
+        ...toErrorInfo(
+          new AppError("llm.requestFailed", {
+            detail: formatAndReportError(err, "llm_health_check"),
+          }),
+        ),
         isChecking: false,
       };
     }

@@ -80,6 +80,7 @@ vi.mock("../utils/error-utils", () => ({
     error instanceof Error ? error.message : String(error),
 }));
 
+import { AppError } from "../../shared/utils/app-error";
 import { IPC_CHANNELS } from "./channels";
 import { ProcessVideoIPCHandlers } from "./process-video-handlers";
 
@@ -129,5 +130,27 @@ describe("workflow:get-state", () => {
       success: true,
       state: testState.getState(),
     });
+  });
+});
+
+describe("error codes in results", () => {
+  it("keeps the code of a failed download for both the result and the stage", async () => {
+    const error = new AppError("video.downloadFailed", { detail: "HTTP 403" });
+    testState.getVideoMetadata.mockRejectedValue(error);
+
+    const result = await getHandler(IPC_CHANNELS.PROCESS_VIDEO_URL)(
+      undefined,
+      "https://youtu.be/example",
+      "shave-1",
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: "Failed to download video: HTTP 403",
+      errorCode: "video.downloadFailed",
+      errorParams: { detail: "HTTP 403" },
+      workflowId: "shave-1",
+    });
+    expect(testState.failStage).toHaveBeenCalledWith("downloading_video", error);
   });
 });

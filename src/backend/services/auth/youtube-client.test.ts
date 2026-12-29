@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeYouTubeAuthError, YouTubeAuthError } from "./youtube-auth-error";
+import { toYouTubeAuthAppError, YouTubeAuthError } from "./youtube-auth-error";
 
 // Hoisted mocks shared across the module mocks below.
 const mocks = vi.hoisted(() => ({
@@ -164,10 +164,32 @@ describe("YouTubeClient.authenticate (#596 telemetry context + honest copy wirin
     const result = await YouTubeClient.getInstance().authenticate();
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe(describeYouTubeAuthError("timeout"));
+    expect(result.error).toBe(toYouTubeAuthAppError("timeout").message);
     // The exact diagnostic wiring #596 depends on: corrected context + structured reason.
     expect(mocks.formatAndReportError).toHaveBeenCalledWith(err, "youtube_auth", {
       reason: "timeout",
+    });
+  });
+});
+
+describe("YouTubeClient error codes", () => {
+  it("codes a sign-in that timed out", async () => {
+    mocks.authorizeYouTubeWithBackend.mockRejectedValue(new YouTubeAuthError("timeout", "t/o"));
+
+    await expect(YouTubeClient.getInstance().authenticate()).resolves.toEqual({
+      success: false,
+      error: toYouTubeAuthAppError("timeout").message,
+      errorCode: "youtube.authTimedOut",
+    });
+  });
+
+  it("codes an upload while signed out", async () => {
+    mocks.getYouTubeTokens.mockResolvedValue(null);
+
+    await expect(YouTubeClient.getInstance().uploadVideo("video.mp4")).resolves.toEqual({
+      success: false,
+      error: "Not authenticated",
+      errorCode: "youtube.notSignedIn",
     });
   });
 });

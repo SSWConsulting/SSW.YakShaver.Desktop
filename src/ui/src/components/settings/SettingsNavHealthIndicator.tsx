@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { SettingsTabHealth } from "./settings-health";
 
 interface SettingsNavHealthIndicatorProps {
@@ -21,6 +22,7 @@ interface SettingsNavHealthIndicatorProps {
  * The parent nav button must be `group relative` for the hover tooltip to anchor.
  */
 export function SettingsNavHealthIndicator({ health }: SettingsNavHealthIndicatorProps) {
+  const { t } = useTranslation("settings");
   return (
     // No `relative` here: the tooltip anchors to the nav button (the `group
     // relative` ancestor) instead of this tiny icon span, so it can span the
@@ -30,7 +32,7 @@ export function SettingsNavHealthIndicator({ health }: SettingsNavHealthIndicato
       <AlertTriangle
         className="h-4 w-4 text-warning"
         role="img"
-        aria-label={`Configuration issue: ${health.message}`}
+        aria-label={t("health.issue", { message: health.message })}
       />
       {/* Anchored to the nav button: left-2/right-2 pins it inside the item's
           horizontal padding and top-full drops it just below, so it always

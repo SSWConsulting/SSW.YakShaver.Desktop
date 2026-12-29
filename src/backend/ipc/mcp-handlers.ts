@@ -1,10 +1,12 @@
 import { BrowserWindow, type IpcMainInvokeEvent, ipcMain } from "electron";
+import { fromErrorInfo } from "../../shared/utils/app-error";
 import type { VideoUploadResult } from "../services/auth/types";
 import { MCPOrchestrator } from "../services/mcp/mcp-orchestrator";
 import { MCPServerManager } from "../services/mcp/mcp-server-manager";
 import type { MCPServerConfig, MCPToolSummary } from "../services/mcp/types";
 import { McpOAuthTokenStorage } from "../services/storage/mcp-oauth-token-storage";
 import { IPC_CHANNELS } from "./channels";
+import { withErrorCode } from "./coded-handler";
 
 type ProcessMessageOptions = Parameters<MCPOrchestrator["manualLoopAsync"]>[2];
 
@@ -23,18 +25,20 @@ export class McpIPCHandlers {
 
     ipcMain.handle(
       IPC_CHANNELS.MCP_ADD_SERVER,
-      async (_event: IpcMainInvokeEvent, config: MCPServerConfig) => {
+      withErrorCode(async (_event: IpcMainInvokeEvent, config: MCPServerConfig) => {
         const result = await this.mcpServerManager.addServerAsync(config);
         return { success: true, data: result };
-      },
+      }),
     );
 
     ipcMain.handle(
       IPC_CHANNELS.MCP_UPDATE_SERVER,
-      async (_event: IpcMainInvokeEvent, serverId: string, config: MCPServerConfig) => {
-        await this.mcpServerManager.updateServerAsync(serverId, config);
-        return { success: true };
-      },
+      withErrorCode(
+        async (_event: IpcMainInvokeEvent, serverId: string, config: MCPServerConfig) => {
+          await this.mcpServerManager.updateServerAsync(serverId, config);
+          return { success: true };
+        },
+      ),
     );
 
     ipcMain.handle(
@@ -54,7 +58,7 @@ export class McpIPCHandlers {
 
     ipcMain.handle(
       IPC_CHANNELS.MCP_LIST_SERVER_TOOLS,
-      async (_event: IpcMainInvokeEvent, serverId: string) => {
+      withErrorCode(async (_event: IpcMainInvokeEvent, serverId: string) => {
         const client = await this.mcpServerManager.getMcpClientAsync(serverId);
         if (!client) {
           // We're already in the failure path: getMcpClientAsync returned no client,
@@ -64,10 +68,12 @@ export class McpIPCHandlers {
           // instead of a misleading empty "No tool available" list. If it yields no
           // message, we fall back to a generic connection error (#982).
           const health = await this.mcpServerManager.checkServerHealthAsync(serverId);
-          throw new Error(
-            health.error ??
+          throw fromErrorInfo({
+            ...health,
+            error:
+              health.error ??
               "Unable to connect to the MCP server. Check the connection and try again.",
-          );
+          });
         }
         const raw = await client.listToolsAsync();
         if (Array.isArray(raw)) {
@@ -91,21 +97,23 @@ export class McpIPCHandlers {
           }));
         }
         return [] as MCPToolSummary[];
-      },
+      }),
     );
 
     ipcMain.handle(
       IPC_CHANNELS.MCP_PROCESS_MESSAGE,
-      async (
-        _event: IpcMainInvokeEvent,
-        prompt: string,
-        videoUploadResult?: VideoUploadResult,
-        options?: ProcessMessageOptions,
-      ) => {
-        const orchestrator = await MCPOrchestrator.getInstanceAsync();
-        const result = await orchestrator.manualLoopAsync(prompt, videoUploadResult, options);
-        return result.text;
-      },
+      withErrorCode(
+        async (
+          _event: IpcMainInvokeEvent,
+          prompt: string,
+          videoUploadResult?: VideoUploadResult,
+          options?: ProcessMessageOptions,
+        ) => {
+          const orchestrator = await MCPOrchestrator.getInstanceAsync();
+          const result = await orchestrator.manualLoopAsync(prompt, videoUploadResult, options);
+          return result.text;
+        },
+      ),
     );
 
     ipcMain.handle(
@@ -140,10 +148,10 @@ export class McpIPCHandlers {
 
     ipcMain.handle(
       IPC_CHANNELS.MCP_REAUTHORIZE,
-      async (_event: IpcMainInvokeEvent, serverId: string) => {
+      withErrorCode(async (_event: IpcMainInvokeEvent, serverId: string) => {
         await this.mcpServerManager.reauthorizeServerAsync(serverId);
         return { success: true };
-      },
+      }),
     );
 
     ipcMain.on(IPC_CHANNELS.MCP_PREFILL_PROMPT, (_event, text: string) => {

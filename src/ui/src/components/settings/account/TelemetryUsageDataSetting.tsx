@@ -1,14 +1,17 @@
 import { Activity, BarChart3, Bug } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTelemetryConsent } from "@/hooks/useTelemetryConsent";
+import { i18n } from "@/i18n";
 import { SettingsSection } from "../SettingsSection";
 import { TelemetryConsentDialog } from "../telemetry/TelemetryConsentDialog";
 
 export function TelemetryUsageDataSetting() {
+  const { t } = useTranslation("settings");
   const {
     settings,
     isLoading,
@@ -23,7 +26,7 @@ export function TelemetryUsageDataSetting() {
 
   const handleToggleErrorReporting = async (checked: boolean) => {
     if (!isEnabled) {
-      toast.error("Please enable telemetry first");
+      toast.error(i18n.t("settings:telemetry.enableFirst"));
       return;
     }
     await updateSettings({ allowErrorReporting: checked });
@@ -31,7 +34,7 @@ export function TelemetryUsageDataSetting() {
 
   const handleToggleWorkflowTracking = async (checked: boolean) => {
     if (!isEnabled) {
-      toast.error("Please enable telemetry first");
+      toast.error(i18n.t("settings:telemetry.enableFirst"));
       return;
     }
     await updateSettings({ allowWorkflowTracking: checked });
@@ -39,7 +42,7 @@ export function TelemetryUsageDataSetting() {
 
   const handleToggleUsageMetrics = async (checked: boolean) => {
     if (!isEnabled) {
-      toast.error("Please enable telemetry first");
+      toast.error(i18n.t("settings:telemetry.enableFirst"));
       return;
     }
     await updateSettings({ allowUsageMetrics: checked });
@@ -67,28 +70,25 @@ export function TelemetryUsageDataSetting() {
   const title = (
     <span className="flex items-center gap-2">
       <BarChart3 className="h-5 w-5" />
-      Telemetry & Usage Data
+      {t("telemetry.title")}
     </span>
   );
 
   if (isLoading) {
-    return <SettingsSection title={title} description="Loading settings..." />;
+    return <SettingsSection title={title} description={t("telemetry.loading")} />;
   }
 
   return (
     <>
       <SettingsSection
         title={title}
-        description="We'd like to collect anonymous usage data to help improve YakShaver. Your privacy is important to us - no personal information or video content is ever collected."
+        description={t("telemetry.intro")}
         contentClassName="space-y-6"
       >
         {!hasMadeDecision || !isEnabled ? (
           <div className="bg-muted/50 p-4 rounded-lg">
-            <p className="text-sm mb-3">
-              Help us improve YakShaver by sharing anonymous usage data. We never collect personal
-              information or video content.
-            </p>
-            <Button onClick={() => setShowConsentDialog(true)}>Enable Telemetry</Button>
+            <p className="text-sm mb-3">{t("telemetry.prompt")}</p>
+            <Button onClick={() => setShowConsentDialog(true)}>{t("telemetry.enable")}</Button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -97,9 +97,11 @@ export function TelemetryUsageDataSetting() {
                 <div className="flex items-start gap-3">
                   <Bug className="h-4 w-4 mt-1 text-muted-foreground" />
                   <div>
-                    <Label className="text-sm font-medium">Error reports</Label>
+                    <Label className="text-sm font-medium">
+                      {t("telemetry.errorReports.title")}
+                    </Label>
                     <p className="text-xs text-muted-foreground">
-                      Stack traces and error messages to help us fix bugs
+                      {t("telemetry.errorReports.description")}
                     </p>
                   </div>
                 </div>
@@ -114,9 +116,9 @@ export function TelemetryUsageDataSetting() {
                 <div className="flex items-start gap-3">
                   <Activity className="h-4 w-4 mt-1 text-muted-foreground" />
                   <div>
-                    <Label className="text-sm font-medium">Workflow performance</Label>
+                    <Label className="text-sm font-medium">{t("telemetry.workflow.title")}</Label>
                     <p className="text-xs text-muted-foreground">
-                      How long processing stages take (transcription, analysis, etc.)
+                      {t("telemetry.workflow.description")}
                     </p>
                   </div>
                 </div>
@@ -131,9 +133,9 @@ export function TelemetryUsageDataSetting() {
                 <div className="flex items-start gap-3">
                   <BarChart3 className="h-4 w-4 mt-1 text-muted-foreground" />
                   <div>
-                    <Label className="text-sm font-medium">Usage metrics</Label>
+                    <Label className="text-sm font-medium">{t("telemetry.usage.title")}</Label>
                     <p className="text-xs text-muted-foreground">
-                      Feature usage counts and app version information
+                      {t("telemetry.usage.description")}
                     </p>
                   </div>
                 </div>
