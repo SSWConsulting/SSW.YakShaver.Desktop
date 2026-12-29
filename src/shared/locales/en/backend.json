@@ -3,6 +3,7 @@
     "failed": "Authentication failed",
     "timedOut": "Authentication timed out",
     "cancelled": "Authentication cancelled",
+    "disconnectFailed": "Failed to disconnect",
     "noAccessToken": "Failed to obtain access token"
   },
   "youtube": {

@@ -1,6 +1,7 @@
 import type { Cloud360EventPayload } from "@shared/types/cloud360";
 import { act, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/i18n";
 
 const { onCloud360Event } = vi.hoisted(() => ({ onCloud360Event: vi.fn() }));
 let emit: (p: Cloud360EventPayload) => void = () => {};
@@ -18,7 +19,35 @@ beforeEach(() => {
   });
 });
 
+afterEach(async () => {
+  await act(() => i18n.changeLanguage("en"));
+});
+
 describe("Cloud360LiveView", () => {
+  it("translates the summaries already in the feed when the language changes", async () => {
+    render(<Cloud360LiveView />);
+    const lines = [
+      { type: "text", file: { filePath: "/repo/README.md", totalLines: 12 } },
+      { type: "user", tool_use_result: { type: "image" } },
+    ];
+    act(() =>
+      emit({
+        event: {
+          type: "log",
+          stream: "stdout",
+          data: lines.map((line) => JSON.stringify(line)).join("\n"),
+        },
+      }),
+    );
+    expect(screen.getByText("Read README.md (12 lines)")).toBeInTheDocument();
+    expect(screen.getByText("[Image frame viewed by agent]")).toBeInTheDocument();
+
+    await act(() => i18n.changeLanguage("zh-CN"));
+
+    expect(screen.getByText("已读取 README.md（12 行）")).toBeInTheDocument();
+    expect(screen.getByText("[AI 已查看画面截图]")).toBeInTheDocument();
+  });
+
   it("shows a status line", () => {
     render(<Cloud360LiveView />);
     act(() => emit({ event: { type: "status", message: "Creating sandbox..." } }));

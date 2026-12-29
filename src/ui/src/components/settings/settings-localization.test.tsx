@@ -19,7 +19,6 @@ const { userSettings, llm, mcp, settings, releaseChannel } = vi.hoisted(() => ({
   userSettings: {
     get: vi.fn(),
     update: vi.fn(),
-    getLanguage: vi.fn(),
     onLanguageUpdate: vi.fn(() => () => {}),
   },
   llm: { getConfig: vi.fn(), checkOrchestratorReadiness: vi.fn() },
@@ -51,7 +50,6 @@ describe("settings in Chinese", () => {
       openAtLogin: false,
       executingTaskTimeoutMs: 60_000,
     });
-    userSettings.getLanguage.mockResolvedValue({ language: "zh-CN", isSelectable: true });
     llm.getConfig.mockResolvedValue(null);
     mcp.listServers.mockResolvedValue([GITHUB]);
     mcp.checkServerHealthAsync.mockResolvedValue({ isHealthy: false });

@@ -8,9 +8,13 @@ import {
 } from "@tanstack/react-table";
 import { LayoutGrid, List, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Heading } from "@/components/typography/heading-tag";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { i18n } from "@/i18n";
+import { getShaveTitle } from "@/lib/shave-utils";
+import { describeError, resultError } from "@/utils/backend-message";
 import { LoadingState } from "../components/common/LoadingState";
 import { DataTable } from "../components/data-table";
 import { HomeMcpStatusBanner } from "../components/home/HomeMcpStatusBanner";
@@ -34,9 +38,13 @@ interface LoadShavesOptions {
 }
 
 export function HomePage() {
+  const {
+    t,
+    i18n: { language },
+  } = useTranslation(["home", "workflow"]);
   const [shaves, setShaves] = useState<Shave[]>(() => pageCache.shaves ?? []);
   const [loading, setLoading] = useState(pageCache.shaves === null);
-  const [error, setError] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [shaveDisplayMode, setShaveDisplayMode] = useState<"table" | "card">("table");
   const nextLoadRequestIdRef = useRef(0);
   const latestAppliedLoadRequestIdRef = useRef(0);
@@ -53,7 +61,7 @@ export function HomePage() {
 
     if (showLoadingState) {
       setLoading(true);
-      setError(null);
+      setHasLoadError(false);
     }
 
     try {
@@ -61,8 +69,8 @@ export function HomePage() {
 
       if (!result.success) {
         if (reportErrors && requestId >= latestAppliedLoadRequestIdRef.current) {
-          setError(result.error || "Failed to load shaves");
-          toast.error(result.error || "Failed to load shaves");
+          setHasLoadError(true);
+          toast.error(describeError(resultError(result, i18n.t("home:loadFailed"))));
         }
         return;
       }
@@ -76,10 +84,9 @@ export function HomePage() {
       setShaves(loadedShaves);
       pageCache.shaves = loadedShaves;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to load shaves";
       if (reportErrors && requestId >= latestAppliedLoadRequestIdRef.current) {
-        setError(message);
-        toast.error("Failed to load shaves");
+        setHasLoadError(true);
+        toast.error(i18n.t("home:loadFailed"));
       }
       console.error(err);
     } finally {
@@ -157,10 +164,14 @@ export function HomePage() {
     setSorting([{ id: "lastUpdated", desc: true }]);
   };
 
-  const shaveColumns = useMemo(() => createShaveColumns(), []);
+  const shaveColumns = useMemo(() => createShaveColumns(t), [t]);
+
+  // The table filters again only for new data, but the search matches translated titles.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filter again when the language changes
+  const tableData = useMemo(() => [...shaves], [shaves, language]);
 
   const table = useReactTable({
-    data: shaves,
+    data: tableData,
     columns: shaveColumns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -172,7 +183,7 @@ export function HomePage() {
     globalFilterFn: (row, _columnId, filterValue) => {
       const search = (filterValue as string).toLowerCase();
       return (
-        row.original.title.toLowerCase().includes(search) ||
+        getShaveTitle(row.original).toLowerCase().includes(search) ||
         (row.original.projectName || "").toLowerCase().includes(search)
       );
     },
@@ -191,7 +202,7 @@ export function HomePage() {
   return (
     <div className="z-10 flex flex-col p-8 h-full gap-6 w-full min-w-0">
       <div className="flex items-start md:items-center flex-col md:flex-row justify-between gap-4">
-        <Heading>My Shaves</Heading>
+        <Heading>{t("title")}</Heading>
 
         {shaves.length > 0 && (
           <ToggleGroup
@@ -200,13 +211,13 @@ export function HomePage() {
             value={shaveDisplayMode}
             onValueChange={(v: string) => v && setShaveDisplayMode(v as "table" | "card")}
           >
-            <ToggleGroupItem value="table" aria-label="Table view">
+            <ToggleGroupItem value="table" aria-label={t("tableView")}>
               <List className="h-4 w-4" />
-              {shaveDisplayMode === "table" ? "Table view" : ""}
+              {shaveDisplayMode === "table" ? t("tableView") : ""}
             </ToggleGroupItem>
-            <ToggleGroupItem value="card" aria-label="Card view">
+            <ToggleGroupItem value="card" aria-label={t("cardView")}>
               <LayoutGrid className="h-4 w-4" />
-              {shaveDisplayMode === "card" ? "Card view" : ""}
+              {shaveDisplayMode === "card" ? t("cardView") : ""}
             </ToggleGroupItem>
           </ToggleGroup>
         )}
@@ -228,19 +239,19 @@ export function HomePage() {
       )}
 
       <ScrollArea className="flex-1">
-        {error ? (
+        {hasLoadError ? (
           <div className="flex flex-col items-center justify-center gap-4 py-12">
-            <p className="text-muted-foreground">Something went wrong loading your shaves.</p>
+            <p className="text-muted-foreground">{t("loadError")}</p>
             <Button variant="outline" onClick={() => void loadShaves()} className="gap-2">
               <RefreshCw className="h-4 w-4" />
-              Retry
+              {t("retry")}
             </Button>
           </div>
         ) : shaves.length === 0 ? (
           <NoShaves />
         ) : shaveDisplayMode === "card" ? (
           filteredRows.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">No shaves match your filters.</p>
+            <p className="text-center text-muted-foreground py-8">{t("noMatches")}</p>
           ) : (
             <ShaveCards shaves={filteredRows.map((r) => r.original)} />
           )
@@ -248,7 +259,7 @@ export function HomePage() {
           <DataTable
             table={table}
             columns={shaveColumns}
-            emptyMessage="No shaves match your filters."
+            emptyMessage={t("noMatches")}
             className="min-w-[800px]"
           />
         )}

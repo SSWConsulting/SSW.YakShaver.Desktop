@@ -1,6 +1,7 @@
 import type { ColumnFiltersState } from "@tanstack/react-table";
 import { Search, X } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
+import { useTranslation } from "react-i18next";
 import { ShaveStatus } from "../../types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -29,12 +30,13 @@ export function ShaveFilters({
   hasActiveFilters,
   clearFilters,
 }: ShaveFiltersProps) {
+  const { t } = useTranslation(["home", "workflow"]);
   return (
     <div className="flex flex-col gap-3">
       <div className="relative w-full lg:max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search shaves..."
+          placeholder={t("filters.search")}
           value={globalFilter}
           onChange={(e) => setGlobalFilter(e.target.value)}
           className="pl-9"
@@ -51,13 +53,13 @@ export function ShaveFilters({
           }}
         >
           <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder={t("filters.status")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
             {ALL_STATUSES.map((status) => (
               <SelectItem key={status} value={status}>
-                {status}
+                {t(`workflow:shaveStatus.${status}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -73,10 +75,10 @@ export function ShaveFilters({
             }}
           >
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Project" />
+              <SelectValue placeholder={t("filters.project")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All projects</SelectItem>
+              <SelectItem value="all">{t("filters.allProjects")}</SelectItem>
               {projectNames.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -87,7 +89,7 @@ export function ShaveFilters({
         )}
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1">
-            <X className="h-3 w-3" /> Clear
+            <X className="h-3 w-3" /> {t("filters.clear")}
           </Button>
         )}
       </div>

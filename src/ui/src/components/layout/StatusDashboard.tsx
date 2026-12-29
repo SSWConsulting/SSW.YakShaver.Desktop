@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useYouTubeAuth } from "@/contexts/YouTubeAuthContext";
 import { type StatusItem, type StatusLevel, useStatusDashboard } from "./status-dashboard";
 
@@ -14,20 +15,13 @@ const TEXT_CLASSES: Record<StatusLevel, string> = {
   red: "text-red-300",
 };
 
-/** Semantic (not just colour-name) status word for screen readers — "yellow"/"red" convey
- * nothing meaningful to a screen-reader user, so announce what the colour means instead. */
-const SR_STATUS_WORD: Record<StatusLevel, string> = {
-  green: "OK",
-  yellow: "Warning",
-  red: "Problem",
-};
-
 interface StatusRowProps {
   label: string;
   item: StatusItem;
 }
 
 function StatusRow({ label, item }: StatusRowProps) {
+  const { t } = useTranslation("home");
   const isWarning = item.level !== "green";
   return (
     <div className="flex flex-col gap-0.5">
@@ -38,7 +32,8 @@ function StatusRow({ label, item }: StatusRowProps) {
         />
         <span className="text-xs font-medium text-white/80">
           {label}
-          <span className="sr-only">: {SR_STATUS_WORD[item.level]}</span>
+          {/* "yellow"/"red" convey nothing to a screen-reader user, so say what they mean. */}
+          <span className="sr-only">{t(`status.levels.${item.level}`)}</span>
         </span>
       </div>
       {isWarning && (
@@ -47,9 +42,7 @@ function StatusRow({ label, item }: StatusRowProps) {
             aria-hidden="true"
             className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${item.level === "red" ? "text-red-400" : "text-yellow-400"}`}
           />
-          <span className={`text-[11px] leading-tight ${TEXT_CLASSES[item.level]}`}>
-            {item.message}
-          </span>
+          <span className={`text-xs leading-snug ${TEXT_CLASSES[item.level]}`}>{item.message}</span>
         </div>
       )}
     </div>
@@ -78,6 +71,7 @@ function StatusRow({ label, item }: StatusRowProps) {
  * one-shot, attention-demanding message, not a recurring background status card.
  */
 export function StatusDashboard() {
+  const { t } = useTranslation("home");
   const { authState, isLoading: isVideoHostLoading } = useYouTubeAuth();
   const dashboard = useStatusDashboard(authState.status, isVideoHostLoading);
   const allHealthy =
@@ -91,18 +85,18 @@ export function StatusDashboard() {
       aria-live="polite"
       className="flex flex-col gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2.5"
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/50">
+      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/50">
         {allHealthy ? (
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
         ) : (
           <AlertTriangle className="h-3.5 w-3.5 text-yellow-400" />
         )}
-        Status
+        {t("status.title")}
       </div>
-      <StatusRow label="Login" item={dashboard.login} />
-      <StatusRow label="Video host" item={dashboard.videoHost} />
-      <StatusRow label="MCP servers" item={dashboard.mcp} />
-      <StatusRow label="Language model" item={dashboard.languageModel} />
+      <StatusRow label={t("status.login")} item={dashboard.login} />
+      <StatusRow label={t("status.videoHost")} item={dashboard.videoHost} />
+      <StatusRow label={t("status.mcp")} item={dashboard.mcp} />
+      <StatusRow label={t("status.languageModel")} item={dashboard.languageModel} />
     </output>
   );
 }

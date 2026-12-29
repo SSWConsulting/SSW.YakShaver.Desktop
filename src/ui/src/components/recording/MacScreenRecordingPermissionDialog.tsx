@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ipcClient } from "../../services/ipc-client";
 import { Button } from "../ui/button";
 import {
@@ -18,16 +19,17 @@ export function MacScreenRecordingPermissionDialog({
   open,
   onOpenChange,
 }: MacScreenRecordingPermissionDialogProps) {
+  const { t } = useTranslation(["recording", "common"]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Permission Required</DialogTitle>
-          <DialogDescription>YakShaver needs permission to record your screen.</DialogDescription>
+          <DialogTitle>{t("permission.title")}</DialogTitle>
+          <DialogDescription>{t("permission.description")}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button
             onClick={async () => {
@@ -40,7 +42,7 @@ export function MacScreenRecordingPermissionDialog({
               }
             }}
           >
-            Open System Settings
+            {t("permission.openSettings")}
           </Button>
         </DialogFooter>
       </DialogContent>

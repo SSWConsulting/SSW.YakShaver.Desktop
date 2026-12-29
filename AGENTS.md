@@ -103,7 +103,7 @@ SSW.YakShaver.Desktop/
 │   │   │   ├── backlog/               # Reads work items back from GitHub/ADO/Jira (title reconciliation)
 │   │   │   ├── cli-bridge/            # Localhost HTTP bridge for the yakshaver CLI
 │   │   │   ├── ffmpeg/                # Video codec conversion
-│   │   │   ├── i18n/                  # Main-process language, menu/tray text, release gate
+│   │   │   ├── i18n/                  # Main-process language, menu/tray text
 │   │   │   ├── mcp/                   # MCP orchestration (central AI hub)
 │   │   │   ├── recording/             # Screen capture (singleton + EventEmitter)
 │   │   │   ├── storage/               # Encrypted credential storage (BaseSecureStorage)
@@ -554,20 +554,23 @@ Only 2 contexts exist: `YouTubeAuthContext` and `AdvancedSettingsContext`. Creat
 The UI is in English and Simplified Chinese (`zh-CN`). Prompts, AI output, logs and telemetry stay in
 English.
 
-- **Texts** live in `src/shared/locales/{en,zh-CN}/<namespace>.json`: `common`, `settings`,
-  `workflow`, `native` (menu, tray, startup dialogs) and `backend`. Add a key to both languages;
+- **Texts** live in `src/shared/locales/{en,zh-CN}/<namespace>.json`: `common`, `home` (shaves,
+  projects, sidebar), `recording`, `onboarding` (wizard and sign-in), `settings`, `workflow`,
+  `native` (menu, tray, startup dialogs) and `backend`. Add a key to both languages;
   `locales.test.ts` compares keys and placeholders.
 - **While rendering** use `const { t } = useTranslation("workflow")`. In callbacks, effects, toasts
   and plain modules use `i18n.t("workflow:key")` from `@/i18n`. Work messages out at render instead
   of storing them in state, so they follow a language change.
 - **Translate whole sentences** with interpolation, and use `Trans` for embedded markup. `title`,
   `placeholder`, `alt` and `aria-label` count as text. No logic may depend on translated text.
-- **New text is checked**: `src/ui/src/i18n/hardcoded-text.test.ts` fails on hardcoded text in
-  `TRANSLATED_PATHS`. Add a path there once its text has moved to the locale files.
+- **Fonts**: every window that loads `App.css` uses `--font-sans`. `:root:lang(zh)` there adds Chinese
+  punctuation and turns off `italic` and `tracking-*`, so components need no language checks. Use
+  `text-xs` (12px) or larger; Chinese is hard to read below that.
+- **New text is checked**: `src/ui/src/i18n/hardcoded-text.test.ts` fails on hardcoded text
+  anywhere in `src/ui/src`. Move the text to the locale files instead.
 - **Language choice**: the `language` user setting is `system` (default), `en` or `zh-CN`.
+  Settings and the onboarding wizard both change it through `useLanguagePreference`.
   `LanguageManager` resolves it and tells every window. `src/shared` must not import i18next.
-- **Release gate**: `localization-gate.ts` keeps stable builds in English until every screen is
-  translated. Development and `-beta.` builds can switch.
 
 #### Form Handling (React Hook Form + Zod)
 

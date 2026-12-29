@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { MCPStepType } from "@/types";
 import {
+  formatErrorMessage,
   formatIpcErrorMessage,
   formatKeyAsTitle,
   getVersionBumpType,
@@ -15,6 +16,21 @@ import {
   requiredPostCreationStageFailure,
   splitToolName,
 } from "./";
+
+describe("formatErrorMessage", () => {
+  // Built from Error because jsdom's DOMException, unlike a browser's, isn't an instance of it.
+  function browserError(message: string): Error {
+    return Object.assign(new Error(message), { name: "NotReadableError" });
+  }
+
+  it("uses the error's name when the browser gives it no message", () => {
+    expect(formatErrorMessage(browserError(""))).toBe("NotReadableError");
+  });
+
+  it("prefers the message", () => {
+    expect(formatErrorMessage(browserError("Device in use"))).toBe("Device in use");
+  });
+});
 
 function makeWorkflowState(
   overrides: Partial<Record<ProgressStage, { status: WorkflowStatus; payload?: string }>> = {},

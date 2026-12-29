@@ -1,10 +1,12 @@
-/** Parsed display item from the agent stream */
+/** Parsed display item from the agent stream. The view translates "file-read" and "image-viewed". */
 export type DisplayItem =
   | { kind: "status"; text: string }
   | { kind: "thinking"; text: string }
   | { kind: "text"; text: string }
   | { kind: "tool"; name: string; detail: string }
   | { kind: "tool-result"; text: string }
+  | { kind: "file-read"; name: string; lines: number | string }
+  | { kind: "image-viewed" }
   | { kind: "error"; text: string }
   | { kind: "result"; summary: string; artifacts: string[] };
 
@@ -39,10 +41,7 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
       if (parsed.type === "text" && parsed.file) {
         const path = parsed.file?.filePath ?? "";
         const name = path.split("/").pop() ?? path;
-        items.push({
-          kind: "tool-result",
-          text: `Read ${name} (${parsed.file?.totalLines ?? "?"} lines)`,
-        });
+        items.push({ kind: "file-read", name, lines: parsed.file?.totalLines ?? "?" });
         continue;
       }
       if (parsed.stdout !== undefined) {
@@ -76,7 +75,7 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
           rawResult?.type === "image" ||
           (typeof rawResult === "object" && rawResult?.file?.type?.startsWith("image/"))
         ) {
-          items.push({ kind: "tool-result", text: "[Image frame viewed by agent]" });
+          items.push({ kind: "image-viewed" });
           continue;
         }
 
@@ -89,7 +88,7 @@ export function parseLogData(data: string, stream: string): DisplayItem[] {
                   (c: Record<string, unknown>) => c.type === "image",
                 );
                 if (hasImage) {
-                  items.push({ kind: "tool-result", text: "[Image frame viewed by agent]" });
+                  items.push({ kind: "image-viewed" });
                   continue;
                 }
               }

@@ -347,7 +347,7 @@ export function McpSettingsPanel({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {viewMode === "detailed" ? (
-        <div className="mb-4">
+        <div className="mb-6">
           <SettingsPageHeader
             icon={Plug}
             title={t("tabs.mcp")}

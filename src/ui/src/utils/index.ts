@@ -204,7 +204,8 @@ export function formatErrorMessage(error: unknown): string {
   if (error instanceof AppError) {
     return translateError(toErrorInfo(error));
   }
-  return error instanceof Error ? error.message : String(error);
+  // Browsers may leave the message of a media error empty, so its name is the only reason given.
+  return error instanceof Error ? error.message || error.name : String(error);
 }
 
 /**

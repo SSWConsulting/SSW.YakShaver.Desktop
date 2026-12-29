@@ -47,7 +47,7 @@ export function SetupWizardSetting() {
       <SettingsSection
         title={
           <>
-            <Wand2 className="h-5 w-5" />
+            <Wand2 className="h-4 w-4" />
             {t("wizard.title")}
           </>
         }

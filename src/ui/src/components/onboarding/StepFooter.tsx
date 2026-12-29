@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { STEPS } from "@/types/onboarding";
 import { Button } from "../ui/button";
 
@@ -10,9 +11,10 @@ interface StepFooterProps {
 }
 
 export function StepFooter({ currentStep, isNextDisabled, onNext, onPrevious }: StepFooterProps) {
+  const { t } = useTranslation("onboarding");
   const getButtonLabel = () => {
-    if (currentStep === STEPS.length) return "Finish";
-    return "Next";
+    if (currentStep === STEPS.length) return t("finish");
+    return t("next");
   };
 
   return (
@@ -30,7 +32,7 @@ export function StepFooter({ currentStep, isNextDisabled, onNext, onPrevious }: 
             size="sm"
             onClick={onPrevious}
           >
-            {"< Previous"}
+            {t("previous")}
           </Button>
         )}
 

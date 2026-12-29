@@ -1,0 +1,104 @@
+{
+  "nav": {
+    "shaves": "Shaves",
+    "projects": "Projects"
+  },
+  "title": "My Shaves",
+  "tableView": "Table view",
+  "cardView": "Card view",
+  "loadFailed": "Failed to load shaves",
+  "loadError": "Something went wrong loading your shaves.",
+  "retry": "Retry",
+  "noMatches": "No shaves match your filters.",
+  "empty": {
+    "title": "😢 You don't have any YakShaves yet!",
+    "intro": "Get started in 3 easy steps:",
+    "steps": {
+      "record": "Record screen and describe the issue",
+      "analyze": "See AI transcribe and analyze your video",
+      "open": "Open the generated work item"
+    }
+  },
+  "columns": {
+    "video": "Video",
+    "title": "Title",
+    "updated": "Updated",
+    "location": "Location",
+    "status": "Status"
+  },
+  "filters": {
+    "search": "Search shaves...",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "project": "Project",
+    "allProjects": "All projects",
+    "clear": "Clear"
+  },
+  "shave": {
+    "unnamed": "Unnamed shave",
+    "untitled": "Untitled",
+    "openProgress": "Open workflow progress for {{title}}",
+    "openProgressUnnamed": "Open workflow progress for this shave",
+    "openVideo": "Open video",
+    "stop": "Stop",
+    "viewWorkItem": "View work item",
+    "saved": "Saved to My Shaves",
+    "savedDescription": "Your video was saved to My Shaves.",
+    "updateFailed": "Failed to update shave record",
+    "updateFailedDescription": "There was an error updating the shave record with the final output from the workflow. {{error}}"
+  },
+  "mcpBanner": {
+    "disconnected_one": "<name>{{names}}</name> is disconnected. New backlog items can’t be created until reconnected.",
+    "disconnected_other": "<name>{{names}}</name> are disconnected. New backlog items can’t be created until reconnected.",
+    "openSettings": "Open MCP Settings"
+  },
+  "projects": {
+    "title": "Projects",
+    "refresh": "Refresh",
+    "loadFailed": "Failed to load projects",
+    "loadError": "Couldn't load your projects.",
+    "signIn": "Sign in to see your projects.",
+    "tryAgain": "Try again",
+    "emptyTitle": "📁 - No projects to show yet",
+    "emptyDescription": "Projects will appear here once they're available. Check back later."
+  },
+  "status": {
+    "title": "Status",
+    "login": "Login",
+    "videoHost": "Video host",
+    "mcp": "MCP servers",
+    "languageModel": "Language model",
+    "levels": {
+      "green": ": OK",
+      "yellow": ": Warning",
+      "red": ": Problem"
+    },
+    "connected": "Connected: {{name}}.",
+    "signedIn": "Signed in.",
+    "signingIn": "Signing in…",
+    "notSynced": "Your shave will not be synced with the portal.",
+    "connecting": "Connecting…",
+    "checking": "Checking connection…",
+    "anywhereSignIn": "Sign in to YakShaver Anywhere before you can start recording",
+    "noVideoHost": "You don't have any video host connected, so you can't start recording",
+    "noMcp": "You don't have any MCP server connected, so the shave or request might fail",
+    "claudeNotFound": "Claude Code CLI not found, so probably the shave will fail",
+    "claudeSignedOut": "Claude Code isn't signed in, so probably the shave will fail",
+    "noLanguageModel": "You don't have any language model connected, so probably the shave will fail"
+  },
+  "upload": {
+    "invalidUrl": "Invalid URL",
+    "uploading": "Uploading",
+    "success": "Success",
+    "failed": "Failed",
+    "external": "External",
+    "youtubeUpload": "YouTube Upload",
+    "openInBrowser": "Open in browser",
+    "copyUrl": "Copy URL",
+    "openInYouTube": "Open in YouTube",
+    "uploadFailed": "Upload failed",
+    "watchVideo": "Watch Video",
+    "uploadingToYouTube": "Uploading to YouTube",
+    "preparing": "Preparing your recording..."
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 interface VideoPlayerProps {
   videoUrl: string;
@@ -7,6 +8,7 @@ interface VideoPlayerProps {
 }
 
 export function VideoPlayer({ videoUrl, videoBlob, onDurationLoad }: VideoPlayerProps) {
+  const { t } = useTranslation("recording");
   const videoRef = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState<string>("");
   const [fileSize, setFileSize] = useState<string>("");
@@ -40,8 +42,8 @@ export function VideoPlayer({ videoUrl, videoBlob, onDurationLoad }: VideoPlayer
         </video>
       </div>
       <div className="flex justify-between text-sm text-white/60">
-        <span>Duration: {duration || "Loading..."}</span>
-        <span>Size: {fileSize}</span>
+        <span>{duration ? t("preview.duration", { duration }) : t("preview.durationLoading")}</span>
+        <span>{t("preview.size", { size: fileSize })}</span>
       </div>
     </div>
   );

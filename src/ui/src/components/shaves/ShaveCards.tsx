@@ -1,7 +1,8 @@
 import { Video } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useIncrementalList } from "@/hooks/useIncrementalList";
-import { getStatusVariant } from "@/lib/shave-utils";
+import { getShaveLinkTitle, getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { getYouTubeThumbnail, timeAgo } from "@/lib/utils";
 import type { Shave } from "../../types";
 import { ListSentinel } from "../common/ListSentinel";
@@ -9,6 +10,7 @@ import { Badge } from "../ui/badge";
 import { ShaveAction } from "./ShaveAction";
 
 function ShaveCardFooter({ shave }: { shave: Shave }) {
+  const { t } = useTranslation("workflow");
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
@@ -18,7 +20,9 @@ function ShaveCardFooter({ shave }: { shave: Shave }) {
         </span>
       </div>
       <div className="flex items-center justify-between">
-        <Badge variant={getStatusVariant(shave.shaveStatus)}>{shave.shaveStatus}</Badge>
+        <Badge variant={getStatusVariant(shave.shaveStatus)}>
+          {t(`shaveStatus.${shave.shaveStatus}`)}
+        </Badge>
         <ShaveAction shave={shave} />
       </div>
     </div>
@@ -58,9 +62,9 @@ function ShaveCard({ shave }: { shave: Shave }) {
         <Link
           to={`/workflow/${shave.id}`}
           className={`font-medium text-sm line-clamp-2 hover:underline ${!shave.title ? "text-muted-foreground italic" : ""}`}
-          title={`Open workflow progress for ${shave.title || "this shave"}`}
+          title={getShaveLinkTitle(shave)}
         >
-          {shave.title || "Unnamed shave"}
+          {getShaveTitle(shave)}
         </Link>
       </div>
       <div className="px-4 pb-3 mt-auto">

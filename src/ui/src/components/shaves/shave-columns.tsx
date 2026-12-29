@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import type { TFunction } from "i18next";
 import { Link } from "react-router-dom";
-import { getStatusVariant } from "@/lib/shave-utils";
+import { getShaveLinkTitle, getShaveTitle, getStatusVariant } from "@/lib/shave-utils";
 import { timeAgo } from "@/lib/utils";
 import type { Shave } from "../../types";
 import { Badge } from "../ui/badge";
@@ -8,11 +9,11 @@ import { SortableHeader } from "../ui/sortable-header";
 import { ShaveAction } from "./ShaveAction";
 import { VideoThumbnail } from "./VideoThumbnail";
 
-export function createShaveColumns(): ColumnDef<Shave>[] {
+export function createShaveColumns(t: TFunction<["home", "workflow"]>): ColumnDef<Shave>[] {
   return [
     {
       id: "video",
-      header: "Video",
+      header: t("columns.video"),
       size: 120,
       enableSorting: false,
       enableColumnFilter: false,
@@ -20,22 +21,24 @@ export function createShaveColumns(): ColumnDef<Shave>[] {
     },
     {
       accessorKey: "title",
-      header: ({ column }) => <SortableHeader column={column} label="Title" />,
+      size: 400,
+      header: ({ column }) => <SortableHeader column={column} label={t("columns.title")} />,
       cell: ({ row }) => (
+        // `contain` lets this column shrink, so Status and actions stay in view.
         // #821: open this shave's Workflow Progress page (status / result / error) by id.
         <Link
           to={`/workflow/${row.original.id}`}
-          className={`max-w-[400px] truncate block hover:underline ${row.original.title ? "font-medium" : "font-medium text-muted-foreground italic"}`}
-          title={`Open workflow progress for ${row.original.title || "this shave"}`}
+          className={`[contain:inline-size] truncate block hover:underline ${row.original.title ? "font-medium" : "font-medium text-muted-foreground italic"}`}
+          title={getShaveLinkTitle(row.original)}
         >
-          {row.original.title || "Unnamed shave"}
+          {getShaveTitle(row.original)}
         </Link>
       ),
     },
     {
       id: "updated",
       accessorFn: (row) => new Date(row.updatedAt || row.createdAt).getTime(),
-      header: ({ column }) => <SortableHeader column={column} label="Updated" />,
+      header: ({ column }) => <SortableHeader column={column} label={t("columns.updated")} />,
       cell: ({ row }) => (
         <span className="text-muted-foreground whitespace-nowrap">
           {timeAgo(new Date(row.original.updatedAt || row.original.createdAt))}
@@ -44,7 +47,7 @@ export function createShaveColumns(): ColumnDef<Shave>[] {
     },
     {
       accessorKey: "projectName",
-      header: ({ column }) => <SortableHeader column={column} label="Location" />,
+      header: ({ column }) => <SortableHeader column={column} label={t("columns.location")} />,
       cell: ({ row }) => (
         <span
           className="text-muted-foreground max-w-[150px] truncate block"
@@ -56,10 +59,10 @@ export function createShaveColumns(): ColumnDef<Shave>[] {
     },
     {
       accessorKey: "shaveStatus",
-      header: "Status",
+      header: t("columns.status"),
       cell: ({ row }) => (
         <Badge variant={getStatusVariant(row.original.shaveStatus)}>
-          {row.original.shaveStatus}
+          {t(`workflow:shaveStatus.${row.original.shaveStatus}`)}
         </Badge>
       ),
       filterFn: (row, _columnId, filterValue) => {

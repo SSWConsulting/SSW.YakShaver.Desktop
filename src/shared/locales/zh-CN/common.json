@@ -27,5 +27,11 @@
   "discardChanges": "放弃更改",
   "loading": "正在加载……",
   "loadingLabel": "正在加载",
+  "relativeTime": {
+    "justNow": "刚刚",
+    "minutes": "{{value}} 分钟前",
+    "hours": "{{value}} 小时前",
+    "days": "{{value}} 天前"
+  },
   "unexpectedError": "操作失败：{{detail}}"
 }

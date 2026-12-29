@@ -9,6 +9,7 @@ export const BACKEND_MESSAGE_PARAMS = {
   "auth.failed": [],
   "auth.timedOut": [],
   "auth.cancelled": [],
+  "auth.disconnectFailed": [],
   "auth.noAccessToken": [],
   "youtube.notSignedIn": [],
   "youtube.backendUnreachable": [],

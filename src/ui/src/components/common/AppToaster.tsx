@@ -10,5 +10,5 @@ import { Toaster } from "sonner";
 export const APP_TOAST_POSITION = "bottom-center" as const;
 
 export function AppToaster() {
-  return <Toaster position={APP_TOAST_POSITION} />;
+  return <Toaster position={APP_TOAST_POSITION} className="font-sans!" />;
 }

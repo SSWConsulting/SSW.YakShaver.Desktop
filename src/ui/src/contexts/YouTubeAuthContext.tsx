@@ -1,3 +1,5 @@
+import type { BackendMessageCode } from "@shared/types/backend-message";
+import { AppError, toErrorInfo } from "@shared/utils/app-error";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { parseWorkflowProgressNeoPayload, parseWorkflowStepPayload } from "@/utils";
 import { ipcClient } from "../services/ipc-client";
@@ -15,6 +17,8 @@ interface YouTubeAuthContextType {
   setUploadResult: (result: VideoUploadResult | null) => void;
   setUploadStatus: (status: UploadStatus) => void;
 }
+
+type FallbackError = Extract<BackendMessageCode, "auth.failed" | "auth.disconnectFailed">;
 
 const YouTubeAuthContext = createContext<YouTubeAuthContextType | undefined>(undefined);
 
@@ -40,10 +44,10 @@ export const YouTubeAuthProvider = ({ children }: { children: ReactNode }) => {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>(UploadStatus.IDLE);
   const [uploadResult, setUploadResult] = useState<VideoUploadResult | null>(null);
 
-  const setError = useCallback((error: unknown, fallback: string) => {
+  const setError = useCallback((error: unknown, fallback: FallbackError) => {
     setAuthState({
       status: AuthStatus.ERROR,
-      error: error instanceof Error ? error.message : fallback,
+      ...toErrorInfo(error instanceof Error ? error : new AppError(fallback)),
     });
   }, []);
 
@@ -71,16 +75,16 @@ export const YouTubeAuthProvider = ({ children }: { children: ReactNode }) => {
     await withLoading(async () => {
       try {
         const result = await ipcClient.youtube.startAuth();
-        setAuthState(
-          result.success && result.userInfo
-            ? { status: AuthStatus.AUTHENTICATED, userInfo: result.userInfo }
-            : {
-                status: AuthStatus.ERROR,
-                error: result.error || "Authentication failed",
-              },
-        );
+        if (result.success && result.userInfo) {
+          setAuthState({ status: AuthStatus.AUTHENTICATED, userInfo: result.userInfo });
+        } else if (result.error) {
+          const { error, errorCode, errorParams } = result;
+          setAuthState({ status: AuthStatus.ERROR, error, errorCode, errorParams });
+        } else {
+          setError(undefined, "auth.failed");
+        }
       } catch (error) {
-        setError(error, "Authentication failed");
+        setError(error, "auth.failed");
       }
     });
   }, [withLoading, setError]);
@@ -89,13 +93,10 @@ export const YouTubeAuthProvider = ({ children }: { children: ReactNode }) => {
     await withLoading(async () => {
       try {
         const success = await ipcClient.youtube.disconnect();
-        setAuthState(
-          success
-            ? { status: AuthStatus.NOT_AUTHENTICATED }
-            : { status: AuthStatus.ERROR, error: "Failed to disconnect" },
-        );
+        if (success) setAuthState({ status: AuthStatus.NOT_AUTHENTICATED });
+        else setError(undefined, "auth.disconnectFailed");
       } catch (error) {
-        setError(error, "Failed to disconnect");
+        setError(error, "auth.disconnectFailed");
       }
     });
   }, [withLoading, setError]);

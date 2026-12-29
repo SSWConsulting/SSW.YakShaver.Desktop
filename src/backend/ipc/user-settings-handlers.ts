@@ -106,7 +106,7 @@ export class UserSettingsIPCHandlers {
     });
 
     ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_LANGUAGE, () =>
-      LanguageManager.getInstance().getState(),
+      LanguageManager.getInstance().getLanguage(),
     );
 
     ipcMain.handle(

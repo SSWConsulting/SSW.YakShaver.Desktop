@@ -3,6 +3,7 @@
     "failed": "登录失败",
     "timedOut": "登录超时",
     "cancelled": "登录已取消",
+    "disconnectFailed": "无法断开连接",
     "noAccessToken": "无法获取访问令牌，请重新登录 YakShaver"
   },
   "youtube": {

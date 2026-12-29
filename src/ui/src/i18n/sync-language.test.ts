@@ -14,7 +14,7 @@ vi.mock("@/services/ipc-client", () => ({
 
 describe("renderer i18n", () => {
   beforeEach(() => {
-    getLanguage.mockReset().mockResolvedValue({ language: "zh-CN", isSelectable: true });
+    getLanguage.mockReset().mockResolvedValue("zh-CN");
     onLanguageUpdate.mockReset().mockReturnValue(() => {});
   });
 
@@ -56,7 +56,7 @@ describe("renderer i18n", () => {
     });
     getLanguage.mockImplementation(async () => {
       notify("zh-CN");
-      return { language: "en", isSelectable: true };
+      return "en";
     });
 
     await syncLanguageWithMainAsync();
