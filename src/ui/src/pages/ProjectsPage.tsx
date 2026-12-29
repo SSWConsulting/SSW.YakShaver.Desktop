@@ -19,7 +19,14 @@ export function ProjectsPage() {
     setError(null);
     setSignedOut(false);
     try {
-      const result = await ipcClient.portal.getMyProjects();
+      let generation: number;
+      let result: Awaited<ReturnType<typeof ipcClient.portal.getMyProjects>>;
+      do {
+        generation = pageCache.projectsGeneration;
+        result = await ipcClient.portal.getMyProjects();
+        // Ask again if the account changed meanwhile: this answer is for the previous one.
+      } while (generation !== pageCache.projectsGeneration);
+
       if (!result.success) {
         if (result.code === "NOT_SIGNED_IN") {
           setSignedOut(true);

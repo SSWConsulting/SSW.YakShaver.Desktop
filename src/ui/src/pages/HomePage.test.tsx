@@ -219,45 +219,68 @@ describe("HomePage (#591 MyShaves re-render on shave completion)", () => {
     await screen.findByText("Something went wrong loading your shaves.");
   });
 
-  it("does not let an older background refresh overwrite a newer response", async () => {
-    getAll.mockResolvedValueOnce({
-      success: true,
-      data: [makeShave({ title: "Initial Shave" })],
-    });
+  it("runs one progress re-fetch at a time, and none after leaving the page", async () => {
+    getAll.mockResolvedValueOnce({ success: true, data: [makeShave({})] });
+    const { unmount } = render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    await screen.findByText("Untitled");
+
+    vi.useFakeTimers();
+    try {
+      const slowRefresh = deferredGetAllResult([makeShave({})]);
+      const secondRefresh = deferredGetAllResult([makeShave({})]);
+      getAll.mockReturnValueOnce(slowRefresh.promise).mockReturnValueOnce(secondRefresh.promise);
+
+      emit(completedRun("{}"));
+      emit(completedRun("{}"));
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(getAll).toHaveBeenCalledTimes(2);
+
+      slowRefresh.resolve();
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(getAll).toHaveBeenCalledTimes(3);
+
+      emit(completedRun("{}"));
+      unmount();
+      secondRefresh.resolve();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(getAll).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not let an older load overwrite a newer background refresh", async () => {
+    const staleLoad = deferredGetAllResult([
+      makeShave({ title: "Stale Result", shaveStatus: ShaveStatus.Processing }),
+    ]);
+    const freshRefresh = deferredGetAllResult([
+      makeShave({ title: "Fresh Result", shaveStatus: ShaveStatus.Completed }),
+    ]);
+    getAll.mockReturnValueOnce(staleLoad.promise);
+    getAll.mockReturnValueOnce(freshRefresh.promise);
 
     render(
       <MemoryRouter>
         <HomePage />
       </MemoryRouter>,
     );
-
-    await screen.findByText("Initial Shave");
-
-    const staleRefresh = deferredGetAllResult([
-      makeShave({ title: "Stale Result", shaveStatus: ShaveStatus.Processing }),
-    ]);
-    const freshRefresh = deferredGetAllResult([
-      makeShave({ title: "Fresh Result", shaveStatus: ShaveStatus.Completed }),
-    ]);
-    getAll.mockReturnValueOnce(staleRefresh.promise);
-    getAll.mockReturnValueOnce(freshRefresh.promise);
-
-    emit(completedRun(JSON.stringify({ Status: "success", Title: "Stale Result" })));
     emit(completedRun(JSON.stringify({ Status: "success", Title: "Fresh Result" })));
 
-    await waitFor(() => expect(getAll).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2));
 
     await act(async () => {
       freshRefresh.resolve();
     });
 
-    await screen.findByText("Fresh Result");
-
     await act(async () => {
-      staleRefresh.resolve();
+      staleLoad.resolve();
     });
 
-    expect(screen.getByText("Fresh Result")).toBeInTheDocument();
+    expect(await screen.findByText("Fresh Result")).toBeInTheDocument();
     expect(screen.queryByText("Stale Result")).not.toBeInTheDocument();
   });
 

@@ -100,24 +100,27 @@ export function HomePage() {
   // DB as workflow.onProgressNeo events arrive, but nothing told this page's list to
   // re-fetch. Subscribe here too and silently re-fetch (no loading skeleton) on every
   // progress event so the list picks up the persisted change as soon as it lands.
-  // The first event of a burst re-fetches at once, the rest share one re-fetch per interval.
+  // The first event of a burst re-fetches at once. The rest share one follow-up, which waits for both
+  // the interval and the running request so that slow responses never pile up.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    let refreshing = false;
     let refreshPending = false;
 
-    const refresh = () => {
-      if (timer !== undefined) {
+    const refresh = async () => {
+      if (refreshing) {
         refreshPending = true;
         return;
       }
-      void loadShaves({ showLoadingState: false });
-      timer = setTimeout(() => {
-        timer = undefined;
-        if (refreshPending) {
-          refreshPending = false;
-          refresh();
-        }
-      }, PROGRESS_REFRESH_INTERVAL_MS);
+      refreshing = true;
+      do {
+        refreshPending = false;
+        await Promise.all([
+          loadShaves({ showLoadingState: false }),
+          new Promise((resolve) => setTimeout(resolve, PROGRESS_REFRESH_INTERVAL_MS)),
+        ]);
+      } while (refreshPending && !cancelled);
+      refreshing = false;
     };
 
     const unsubscribe = ipcClient.workflow.onProgressNeo((data: unknown) => {
@@ -125,12 +128,12 @@ export function HomePage() {
       if (!shaveId) {
         return;
       }
-      refresh();
+      void refresh();
     });
 
     return () => {
       unsubscribe();
-      clearTimeout(timer);
+      cancelled = true;
     };
   }, [loadShaves]);
 
