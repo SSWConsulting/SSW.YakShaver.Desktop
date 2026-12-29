@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@ai-sdk/azure": "^3.0.158",
-    "@ai-sdk/deepseek": "^2.0.84",
+    "@ai-sdk/deepseek": "^3.0.94",
     "@ai-sdk/mcp": "^1.0.107",
     "@ai-sdk/openai": "^3.0.147",
     "@ai-sdk/provider": "^3.0.19",
