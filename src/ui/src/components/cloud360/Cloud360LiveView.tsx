@@ -175,6 +175,17 @@ export function Cloud360LiveView() {
               case "tool-result":
                 // biome-ignore lint/suspicious/noArrayIndexKey: live-view items are append-only, never reordered
                 return <ToolResultBlock key={i} text={item.text} />;
+              case "file-read":
+                return (
+                  <ToolResultBlock
+                    // biome-ignore lint/suspicious/noArrayIndexKey: live-view items are append-only, never reordered
+                    key={i}
+                    text={t("anywhere.fileRead", { name: item.name, lines: item.lines })}
+                  />
+                );
+              case "image-viewed":
+                // biome-ignore lint/suspicious/noArrayIndexKey: live-view items are append-only, never reordered
+                return <ToolResultBlock key={i} text={t("anywhere.imageViewed")} />;
               case "result":
                 return (
                   <div

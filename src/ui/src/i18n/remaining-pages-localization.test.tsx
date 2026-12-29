@@ -95,6 +95,9 @@ describe("home, recording and onboarding in Chinese", () => {
 
     expect(screen.getByText("未命名")).toBeInTheDocument();
     expect(screen.queryByText("Fix login")).not.toBeInTheDocument();
+
+    await act(() => i18n.changeLanguage("en"));
+    expect(screen.getByText("No shaves match your filters.")).toBeInTheDocument();
   });
 
   it("translates the empty shave list", async () => {

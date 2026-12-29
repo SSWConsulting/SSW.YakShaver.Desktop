@@ -33,7 +33,10 @@ interface LoadShavesOptions {
 }
 
 export function HomePage() {
-  const { t } = useTranslation(["home", "workflow"]);
+  const {
+    t,
+    i18n: { language },
+  } = useTranslation(["home", "workflow"]);
   const [shaves, setShaves] = useState<Shave[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoadError, setHasLoadError] = useState(false);
@@ -128,8 +131,12 @@ export function HomePage() {
 
   const shaveColumns = useMemo(() => createShaveColumns(t), [t]);
 
+  // The table filters again only for new data, but the search matches translated titles.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filter again when the language changes
+  const tableData = useMemo(() => [...shaves], [shaves, language]);
+
   const table = useReactTable({
-    data: shaves,
+    data: tableData,
     columns: shaveColumns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
