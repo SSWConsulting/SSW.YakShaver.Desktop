@@ -57,7 +57,7 @@
     "applicationinsights": "3.17.0",
     "better-sqlite3": "^12.11.1",
     "dotenv": "^17.2.3",
-    "drizzle-orm": "^0.45.1",
+    "drizzle-orm": "^0.45.4",
     "electron-audio-loopback": "^1.0.6",
     "electron-store": "^11.0.2",
     "electron-updater": "^6.8.11",
