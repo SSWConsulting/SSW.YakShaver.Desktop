@@ -15,17 +15,19 @@ interface WorkflowNavigationTarget {
 export function useWorkflowNavigation() {
   const navigate = useNavigate();
   const location = useLocation();
+  const currentBackend = (location.state as WorkflowNavState | null)?.backend;
 
   const navigateToWorkflow = useCallback(
     (target?: WorkflowNavigationTarget) => {
       const path = target?.shaveId
         ? `/workflow/${encodeURIComponent(target.shaveId)}`
         : "/workflow";
-      if (location.pathname !== path) {
+      // Live runs share one path, and the backend decides which view it shows.
+      if (location.pathname !== path || currentBackend !== target?.state?.backend) {
         navigate(path, target?.state ? { state: target.state } : undefined);
       }
     },
-    [navigate, location.pathname],
+    [navigate, location.pathname, currentBackend],
   );
 
   return navigateToWorkflow;
