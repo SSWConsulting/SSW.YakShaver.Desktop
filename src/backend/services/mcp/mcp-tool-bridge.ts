@@ -79,11 +79,14 @@ export class McpToolBridge {
    * maps `wait` to `bypassPermissions` because the OpenAI backend's `wait` is
    * "auto-approve after a delay", not a hard deny. Treating `wait` like `ask` here
    * would hard-deny every non-whitelisted tool and break wait-mode runs.
+   *
+   * Once `signal` is aborted no tool is started, and a tool that is running is told to stop.
    */
   async callTool(
     name: string,
     args: Record<string, unknown> = {},
     serverFilter?: string[],
+    signal?: AbortSignal,
   ): Promise<ToolCallResult> {
     // Resolve against the SAME filtered toolset `listTools` exposes, so a tool from an unselected
     // project isn't reachable even if the model guesses its name (the server-side gate for #915).
@@ -115,12 +118,18 @@ export class McpToolBridge {
       return { ok: false, error: `Tool '${name}' is not executable` };
     }
 
+    // Everything above can take a while, so check as late as possible.
+    if (signal?.aborted) {
+      return { ok: false, error: "The run has ended." };
+    }
+
     try {
       // The AI-SDK execute signature is execute(input, options). The bridge has
       // no streaming context, so we pass a minimal options object.
       const result = await (execute as ToolExecute)(args, {
         toolCallId: `bridge-${randomUUID()}`,
         messages: [],
+        abortSignal: signal,
       });
       return { ok: true, result };
     } catch (err) {
@@ -154,7 +163,7 @@ export class McpToolBridge {
 
 type ToolExecute = (
   input: unknown,
-  options: { toolCallId: string; messages: unknown[] },
+  options: { toolCallId: string; messages: unknown[]; abortSignal?: AbortSignal },
 ) => Promise<unknown> | unknown;
 
 function extractDescription(tool: unknown): string | undefined {

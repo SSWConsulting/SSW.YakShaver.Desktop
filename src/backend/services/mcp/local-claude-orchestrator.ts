@@ -208,16 +208,18 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
 
     // Aborted when the user presses Stop in an approval dialog, and when the run has ended.
     const stop = new AbortController();
+    // Covers the caller's time limit as well.
+    const endSignal = options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal;
     const toolBridge = new McpToolBridge(
       manager,
       settingsStorage,
-      this.createApprovalGate(options, stop),
+      this.createApprovalGate(options, stop, endSignal),
     );
     // `serverFilter` (the project's selected servers) restricts both the LISTED and the CALLABLE
     // tools to that project.
     const frontDoor = await this.openFrontDoor({
       listTools: () => toolBridge.listTools(options.serverFilter),
-      callTool: (name, args) => toolBridge.callTool(name, args, options.serverFilter),
+      callTool: (name, args) => toolBridge.callTool(name, args, options.serverFilter, endSignal),
     });
 
     const tmpConfigPath = join(tmpdir(), `yakshaver-mcp-${randomUUID()}.json`);
@@ -255,9 +257,12 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
   }
 
   /** Asks the user about each tool that is not whitelisted, like the OpenAI loop does. */
-  private createApprovalGate(options: ManualLoopOptions, stop: AbortController): ToolApprovalGate {
+  private createApprovalGate(
+    options: ManualLoopOptions,
+    stop: AbortController,
+    endSignal: AbortSignal,
+  ): ToolApprovalGate {
     const refuse = (error: string) => ({ ok: false, notApproved: true, error }) as const;
-    const endSignal = options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal;
     const hasEnded = () => endSignal.aborted;
 
     const askUser: ToolApprovalGate = async (toolName, args) => {

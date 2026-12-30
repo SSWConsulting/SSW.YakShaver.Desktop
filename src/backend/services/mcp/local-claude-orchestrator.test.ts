@@ -314,6 +314,71 @@ describe("LocalClaudeOrchestrator", () => {
       expect(runTool).not.toHaveBeenCalled();
     });
 
+    it("does not start a whitelisted tool that was still being prepared when the user stopped", async () => {
+      const ALLOWED = "GitHub__add_comment";
+      const runAllowed = vi.fn();
+      const manager = makeManager([ALLOWED]);
+      let finishPreparing: ((whitelist: string[]) => void) | undefined;
+      vi.mocked(manager.collectToolsForSelectedServersAsync).mockResolvedValue({
+        [CREATE]: { execute: runTool },
+        [ALLOWED]: { execute: runAllowed },
+      } as unknown as ToolSet);
+      vi.mocked(manager.getWhitelistWithServerPrefixAsync)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishPreparing = resolve;
+            }),
+        )
+        .mockResolvedValue([ALLOWED]);
+      requestToolApproval.mockResolvedValue({ kind: "deny_stop" });
+      runChild.kill = vi.fn();
+      let allowedCall: Promise<ToolCallResult> | undefined;
+      const { spawn } = makeSpawner(0, runChild, () => {
+        allowedCall = frontDoorTools.callTool(ALLOWED, {});
+        void frontDoorTools.callTool(CREATE, {});
+      });
+
+      await new LocalClaudeOrchestrator(
+        "claude",
+        { spawn },
+        manager,
+        frontDoor,
+        makeSettings("ask"),
+        { generateObject: vi.fn() },
+      ).manualLoopAsync("t");
+      finishPreparing?.([ALLOWED]);
+
+      expect(await allowedCall).toMatchObject({ ok: false });
+      expect(runAllowed).not.toHaveBeenCalled();
+    });
+
+    it.each(["stop", "timeout"])("aborts a tool that is already running on %s", async (reason) => {
+      const caller = new AbortController();
+      let toolSignal: AbortSignal | undefined;
+      runTool.mockImplementationOnce((_args, options) => {
+        toolSignal = options.abortSignal;
+        return new Promise(() => {});
+      });
+      runChild.kill = vi.fn();
+      requestToolApproval.mockResolvedValueOnce({ kind: "approve" });
+      requestToolApproval.mockResolvedValueOnce({ kind: "deny_stop" });
+
+      const run = runWithTools(
+        async () => {
+          void frontDoorTools.callTool(CREATE, {});
+          await vi.waitFor(() => expect(toolSignal).toBeDefined());
+          if (reason === "timeout") caller.abort();
+          else void frontDoorTools.callTool(CREATE, {});
+          await new Promise(() => {});
+        },
+        { options: { signal: caller.signal } },
+      );
+      await run.catch(() => undefined);
+
+      expect(toolSignal?.aborted).toBe(true);
+    });
+
     it("closes the front door when the run ends, so nothing can be filed afterwards", async () => {
       await runWithTools(async () => {
         expect(closeFrontDoor).not.toHaveBeenCalled();
