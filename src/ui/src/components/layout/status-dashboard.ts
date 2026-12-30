@@ -2,7 +2,11 @@ import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchBacklogProviderHealth, isBacklogProvider } from "@/components/home/mcp-status";
+import {
+  fetchBacklogProviderHealth,
+  isBacklogProvider,
+  MCP_HEALTH_REFRESH_EVENT,
+} from "@/components/home/mcp-status";
 import { fetchOrchestratorReadiness } from "@/components/settings/settings-health";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
@@ -277,10 +281,12 @@ export function useStatusDashboard(
     const onRefresh = () => void check();
     window.addEventListener("focus", onRefresh);
     window.addEventListener(STATUS_DASHBOARD_REFRESH_EVENT, onRefresh);
+    window.addEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     return () => {
       requestIdRef.current++; // invalidate any in-flight check() so it can't setState post-unmount
       window.removeEventListener("focus", onRefresh);
       window.removeEventListener(STATUS_DASHBOARD_REFRESH_EVENT, onRefresh);
+      window.removeEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     };
   }, [check]);
 

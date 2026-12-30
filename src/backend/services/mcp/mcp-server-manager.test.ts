@@ -296,6 +296,8 @@ describe("MCPServerManager.checkServerHealthAsync auth classification", () => {
       cached,
     );
 
+    mocks.createClientAsync.mockRejectedValue(new Error("fetch failed"));
+
     const manager = await MCPServerManager.getInstanceAsync();
     const result = await manager.checkServerHealthAsync("srv-1");
 
@@ -305,6 +307,51 @@ describe("MCPServerManager.checkServerHealthAsync auth classification", () => {
     expect(
       (MCPServerManager as unknown as { mcpClients: Map<string, unknown> }).mcpClients.has("srv-1"),
     ).toBe(false);
+  });
+
+  it("reconnects once before it reports a lost connection as unhealthy", async () => {
+    const lost = {
+      probeHealthAsync: vi
+        .fn()
+        .mockResolvedValue({ healthy: false, toolCount: 0, authFailed: false }),
+      disconnectAsync: vi.fn().mockResolvedValue(undefined),
+    };
+    const rebuilt = {
+      probeHealthAsync: vi
+        .fn()
+        .mockResolvedValue({ healthy: true, toolCount: 2, authFailed: false }),
+      disconnectAsync: vi.fn().mockResolvedValue(undefined),
+    };
+    const { mcpClients } = MCPServerManager as unknown as { mcpClients: Map<string, unknown> };
+    mcpClients.set("srv-1", lost);
+    mocks.createClientAsync.mockResolvedValue(rebuilt);
+
+    const manager = await MCPServerManager.getInstanceAsync();
+    const result = await manager.checkServerHealthAsync("srv-1");
+
+    expect(result.isHealthy).toBe(true);
+    expect(lost.disconnectAsync).toHaveBeenCalledTimes(1);
+    expect(mcpClients.get("srv-1")).toBe(rebuilt);
+  });
+
+  it("shares one connection between a health check and a run that starts at the same time", async () => {
+    mocks.createClientAsync.mockImplementation(async () => ({
+      probeHealthAsync: vi
+        .fn()
+        .mockResolvedValue({ healthy: true, toolCount: 1, authFailed: false }),
+      healthCheckAsync: vi.fn().mockResolvedValue({ healthy: true, toolCount: 1 }),
+      disconnectAsync: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    const manager = await MCPServerManager.getInstanceAsync();
+    const [health, client] = await Promise.all([
+      manager.checkServerHealthAsync("srv-1"),
+      manager.getMcpClientAsync("srv-1"),
+    ]);
+
+    expect(health.isHealthy).toBe(true);
+    expect(client).not.toBeNull();
+    expect(mocks.createClientAsync).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a cached client on an auth (401) probe failure — reauth owns eviction (#982)", async () => {

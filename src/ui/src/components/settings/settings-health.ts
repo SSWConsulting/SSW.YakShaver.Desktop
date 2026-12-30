@@ -3,7 +3,10 @@ import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { checkServerHealthWithTimeout } from "@/components/home/mcp-status";
+import {
+  checkServerHealthWithTimeout,
+  MCP_HEALTH_REFRESH_EVENT,
+} from "@/components/home/mcp-status";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import type { HealthStatusInfo } from "@/types";
@@ -207,9 +210,11 @@ export function useSettingsTabHealth(open: boolean): SettingsHealthMap {
     const onRefresh = () => void check();
     window.addEventListener("focus", onRefresh);
     window.addEventListener(SETTINGS_HEALTH_REFRESH_EVENT, onRefresh);
+    window.addEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     return () => {
       window.removeEventListener("focus", onRefresh);
       window.removeEventListener(SETTINGS_HEALTH_REFRESH_EVENT, onRefresh);
+      window.removeEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     };
   }, [open, check]);
 

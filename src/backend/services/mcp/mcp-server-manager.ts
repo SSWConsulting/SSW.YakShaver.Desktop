@@ -17,6 +17,8 @@ const HTTP_ONLY_FIELDS = ["url", "headers", "version", "timeoutMs"] as const;
 /** Fields valid ONLY on a stdio server config. */
 const STDIO_ONLY_FIELDS = ["command", "args", "env", "cwd", "stderr"] as const;
 
+type HealthProbe = Awaited<ReturnType<MCPServerClient["probeHealthAsync"]>>;
+
 function hasDuplicateServerName(
   configs: readonly MCPServerConfig[],
   name: string,
@@ -192,11 +194,14 @@ export class MCPServerManager {
 
     const creationPromise = (async () => {
       try {
-        const client = await MCPServerClient.createClientAsync(config, options);
+        const client = await MCPServerManager.getOrCreateClientAsync(config, options);
         const health = await client.healthCheckAsync();
         if (health.healthy) {
-          MCPServerManager.mcpClients.set(cacheKey, client);
           return client;
+        }
+        // An in-memory server has only one transport, which cannot be opened again once closed.
+        if (config.transport !== "inMemory") {
+          await MCPServerManager.evictClientAsync(cacheKey, client);
         }
         return null;
       } catch (err) {
@@ -399,10 +404,13 @@ export class MCPServerManager {
    * cache is never overwritten by a racing build (which would leak the loser's
    * connection / stdio process). The created client is cached before returning,
    * so it is always cache-owned and never orphaned. Rejects if creation fails
-   * (callers classify the error); unlike getMcpClientAsync this does not run a
-   * health check or swallow the error (#982).
+   * (callers classify the error); this does not run a health check or swallow
+   * the error, as getMcpClientAsync does on top of it (#982).
    */
-  private static async getOrCreateClientAsync(config: MCPServerConfig): Promise<MCPServerClient> {
+  private static async getOrCreateClientAsync(
+    config: MCPServerConfig,
+    options?: CreateClientOptions,
+  ): Promise<MCPServerClient> {
     const cacheKey = config.id;
 
     const cached = MCPServerManager.mcpClients.get(cacheKey);
@@ -416,7 +424,7 @@ export class MCPServerManager {
     }
 
     const creation = (async () => {
-      const client = await MCPServerClient.createClientAsync(config);
+      const client = await MCPServerClient.createClientAsync(config, options);
       MCPServerManager.mcpClients.set(cacheKey, client);
       return client;
     })();
@@ -427,6 +435,16 @@ export class MCPServerManager {
     } finally {
       MCPServerManager.clientCreationPromises.delete(cacheKey);
     }
+  }
+
+  /** Closes a client whose connection is dead and drops it from the cache. */
+  private static async evictClientAsync(serverId: string, client: MCPServerClient): Promise<void> {
+    // Only drop the entry if the cache still holds THIS client: a concurrent reauth or health
+    // check may have already replaced it.
+    if (MCPServerManager.mcpClients.get(serverId) === client) {
+      MCPServerManager.mcpClients.delete(serverId);
+    }
+    await client.disconnectAsync().catch(() => undefined);
   }
 
   public async checkServerHealthAsync(serverId: string): Promise<HealthStatusInfo> {
@@ -462,15 +480,19 @@ export class MCPServerManager {
     // spawning a fresh connection (a new stdio child process, in that transport's
     // case) on every recurring health check, and — critically — never disconnects
     // a client the orchestrator may currently be running tools through (#982).
-    let client: MCPServerClient;
+    const wasCached = MCPServerManager.mcpClients.has(serverConfig.id);
+    let probe: HealthProbe;
     try {
-      // Deduplicate concurrent creation: two overlapping health checks must not
-      // both build a client and race to overwrite the cache, leaking the loser's
-      // connection / stdio process. getOrCreateClientAsync returns the cached
-      // client if present, else shares ONE in-flight creation via
-      // mcpClientPromises and caches the result before returning (#982).
-      client = await MCPServerManager.getOrCreateClientAsync(serverConfig);
+      probe = await MCPServerManager.probeServerAsync(serverConfig);
+      if (wasCached && !probe.healthy && !probe.authFailed) {
+        // The connection worked before, so it may only have been lost: reconnect once.
+        console.warn(
+          `[MCPServerManager] Lost the connection to '${serverConfig.name}', reconnecting: ${probe.error}`,
+        );
+        probe = await MCPServerManager.probeServerAsync(serverConfig);
+      }
     } catch (err) {
+      console.warn(`[MCPServerManager] Could not connect to '${serverConfig.name}':`, err);
       return {
         isHealthy: false,
         ...toErrorInfo(err),
@@ -479,21 +501,10 @@ export class MCPServerManager {
       };
     }
 
-    // The client is now always cache-owned, so a probe failure just decides
-    // whether it should stay. Success: leave it. Non-auth failure: the
-    // connection / stdio process is likely dead — evict + close so the next
-    // getMcpClientAsync rebuilds a fresh one. Auth (401) failure: leave it in
-    // place; reauthorizeServerAsync owns that eviction and the connection object
-    // is still usable once re-credentialed (#982).
-    const probe = await client.probeHealthAsync();
-    if (!probe.healthy && !probe.authFailed) {
-      // Only evict if the cache still holds THIS client — a concurrent reauth or
-      // health check may have already swapped it out, and we must not close the
-      // replacement or drop a newer entry.
-      if (MCPServerManager.mcpClients.get(serverConfig.id) === client) {
-        MCPServerManager.mcpClients.delete(serverConfig.id);
-      }
-      await client.disconnectAsync().catch(() => undefined);
+    if (!probe.healthy) {
+      console.warn(
+        `[MCPServerManager] '${serverConfig.name}' is not connected (authFailed: ${probe.authFailed}): ${probe.error}`,
+      );
     }
     return {
       isHealthy: probe.healthy,
@@ -502,6 +513,20 @@ export class MCPServerManager {
       error: probe.healthy ? undefined : probe.error,
       ...(probe.healthy ? describeHealthy(probe.toolCount) : {}),
     };
+  }
+
+  /**
+   * Probes the server's shared client, connecting first if there is none. A client that fails for
+   * another reason than a 401 is evicted, so that the next attempt reconnects. After a 401 it stays:
+   * reauthorizeServerAsync owns that eviction (#982).
+   */
+  private static async probeServerAsync(config: MCPServerConfig): Promise<HealthProbe> {
+    const client = await MCPServerManager.getOrCreateClientAsync(config);
+    const probe = await client.probeHealthAsync();
+    if (!probe.healthy && !probe.authFailed) {
+      await MCPServerManager.evictClientAsync(config.id, client);
+    }
+    return probe;
   }
 
   /**

@@ -99,4 +99,28 @@ describe("fetchBacklogProviderHealth (address review #949: hung-server timeout)"
 
     expect(result.healthById[GITHUB]).toEqual({ isHealthy: false, isChecking: false });
   });
+
+  it("asks for a new check when a slow server turns out to be healthy after the timeout", async () => {
+    vi.useFakeTimers();
+    const { checkServerHealthWithTimeout, MCP_HEALTH_REFRESH_EVENT } = await import("./mcp-status");
+    const onRefresh = vi.fn();
+    window.addEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
+    checkServerHealthAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ isHealthy: true, isChecking: false }), 12_000);
+        }),
+    );
+
+    const first = checkServerHealthWithTimeout(GITHUB);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect((await first).isHealthy).toBe(false);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Still slow: another event here would check the server without end.
+    void checkServerHealthWithTimeout(GITHUB);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    window.removeEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
+  });
 });

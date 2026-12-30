@@ -487,6 +487,14 @@ and Backend. Both completion paths use `McpOAuthTokenStorage.completeOAuthAsync(
 result is stored. Polling uses the configured OAuth timeout; backend results expire after five
 minutes.
 
+#### MCP Connections and Token Refresh
+
+`MCPServerManager` keeps one client per server; health checks and runs share it through
+`getOrCreateClientAsync()`. A connection outlives its access token: `createOAuthFetch()`
+(`src/backend/services/mcp/mcp-token-refresh.ts`) reads the token for each request, and after a 401 it
+refreshes the token and sends the request again. Refresh only through `getValidTokensAsync()`, which
+runs one refresh per server at a time, because a refresh token may work only once.
+
 #### Database Service Pattern (Functions, Not Classes)
 
 Database services use plain exported functions (not classes) because better-sqlite3 is synchronous. No `async/await` in DB services. Use Drizzle ORM methods: `.get()` for single row, `.all()` for multiple rows, `.run()` for mutations. See `src/backend/db/services/shave-service.ts` for the pattern.

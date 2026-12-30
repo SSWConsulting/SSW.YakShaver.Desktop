@@ -96,9 +96,9 @@ describe("MCPServerClient.createClientAsync — token refresh failure handling (
     // After a genuine rejection the flow falls through to interactive re-auth; stub it as a
     // no-op that yields no tokens so the client builds with unauthenticated headers.
     mocks.authorize.mockResolvedValue(undefined);
-    mocks.mockStorage.getTokensAsync
-      .mockResolvedValueOnce(EXPIRED_TOKENS) // initial read
-      .mockResolvedValue(undefined); // after clear + after re-auth
+    mocks.mockStorage.clearTokensAsync.mockImplementationOnce(async () => {
+      mocks.mockStorage.getTokensAsync.mockResolvedValue(undefined);
+    });
 
     await MCPServerClient.createClientAsync(SERVER_CONFIG);
 
@@ -112,15 +112,48 @@ describe("MCPServerClient.createClientAsync — token refresh failure handling (
       expires_in: 3600,
     };
     mocks.refreshWithRetry.mockResolvedValue(fresh);
-    mocks.mockStorage.getTokensAsync
-      .mockResolvedValueOnce(EXPIRED_TOKENS) // initial read
-      .mockResolvedValue({ ...fresh, storedAt: 2 }); // after save
+    mocks.mockStorage.saveTokensAsync.mockImplementationOnce(async () => {
+      mocks.mockStorage.getTokensAsync.mockResolvedValue({ ...fresh, storedAt: 2 });
+    });
 
     await MCPServerClient.createClientAsync(SERVER_CONFIG);
 
     expect(mocks.mockStorage.saveTokensAsync).toHaveBeenCalledWith("github", fresh);
     expect(mocks.mockStorage.clearTokensAsync).not.toHaveBeenCalled();
     expect(mocks.createMcpClient).toHaveBeenCalled();
+  });
+});
+
+describe("MCPServerClient.createClientAsync — connecting", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.mockStorage.isTokenExpired.mockReturnValue(false);
+    return () => vi.useRealTimers();
+  });
+
+  it("gives an OAuth connection a fetch that reads the token for each request", async () => {
+    await MCPServerClient.createClientAsync(SERVER_CONFIG);
+
+    const { transport } = mocks.createMcpClient.mock.calls[0][0];
+    expect(transport.fetch).toBeTypeOf("function");
+    expect(transport.headers).not.toHaveProperty("Authorization");
+  });
+
+  it("tries once more when the connection fails", async () => {
+    mocks.createMcpClient.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    const created = MCPServerClient.createClientAsync(SERVER_CONFIG);
+    await vi.runAllTimersAsync();
+
+    await expect(created).resolves.toBeInstanceOf(MCPServerClient);
+    expect(mocks.createMcpClient).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not try again when the server rejects the credentials", async () => {
+    mocks.createMcpClient.mockRejectedValue(new Error("HTTP 401 Unauthorized"));
+
+    await expect(MCPServerClient.createClientAsync(SERVER_CONFIG)).rejects.toThrow("401");
+    expect(mocks.createMcpClient).toHaveBeenCalledTimes(1);
   });
 });
 
