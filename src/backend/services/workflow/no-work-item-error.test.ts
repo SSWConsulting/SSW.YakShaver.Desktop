@@ -16,8 +16,13 @@ describe("createNoWorkItemError — #833 failure copy per termination reason", (
   it.each(cases)("%s -> matching message", (reason, pattern) => {
     const msg = createNoWorkItemError(reason).message;
     expect(msg).toMatch(pattern);
-    // Every branch must say nothing was created — that's the whole point of the gate.
-    expect(msg.toLowerCase()).toContain("created");
+  });
+
+  it.each([
+    "timeout",
+    "cancelled",
+  ] as const)("%s -> asks to check the backlog, because an item may already exist", (reason) => {
+    expect(createNoWorkItemError(reason).message).toMatch(/check your backlog/i);
   });
 
   it("verificationUnavailable overrides the generic copy with a 'may have created / verify' message", () => {

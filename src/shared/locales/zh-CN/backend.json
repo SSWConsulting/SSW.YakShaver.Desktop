@@ -36,13 +36,15 @@
     "cannotRetryStage": "无法重试阶段 {{stage}}，它可能并未失败。",
     "checkpointMissing": "找不到之前阶段保存的数据，无法重试。",
     "cannotResume": "无法从 {{stage}} 继续：缺少之前阶段的数据（{{missing}}）。",
-    "stoppedByUser": "你在工作项创建之前停止了本次运行。",
+    "stoppedByUser": "你停止了本次运行。如果当时已经在创建工作项，请先检查待办列表再重新运行。",
     "unverified": "Claude Code 可能已经创建了工作项，但由于没有配置 OpenAI/Azure 语言模型，无法验证。请在设置中配置语言模型以便确认结果；重新运行前请先检查待办列表，避免重复创建。",
     "outOfRoom": "AI 工作流在创建完工作项之前就达到了长度或步数上限。没有创建任何 Issue，请重试。",
     "contentFiltered": "AI 工作流在创建工作项之前被内容过滤器停止。",
-    "taskTimedOut": "执行任务耗时过长，在创建工作项之前就超时了。AI 反复重试不可用的工具或资源时可能出现这种情况。请重试，也可以提供更具体的提示词。",
+    "taskTimedOut": "执行任务耗时过长，已超时。工作项可能已经创建，请先检查待办列表再重试。AI 反复重试不可用的工具或资源时可能出现这种情况，重试时可以提供更具体的提示词。",
     "noWorkItem": "没有创建工作项。你的待办列表连接（例如 GitHub 或 Azure DevOps）可能已退出登录或不可用，请重新连接后重试。",
-    "projectsUnavailable": "无法从门户加载你的项目（{{detail}}）。请检查网络连接后重试。"
+    "projectsUnavailable": "无法从门户加载你的项目（{{detail}}）。请重试。如果仍然失败，请重新登录 YakShaver 或检查网络连接。",
+    "cannotStop": "无法停止这次运行。它可能已经结束，或者正在 YakShaver Anywhere 中运行。",
+    "cannotRetryShave": "无法重试这个 Shave，因为它的录制文件已不在这台电脑上。请重新录制或上传。"
   },
   "recording": {
     "permissionDenied": "macOS 需要授予屏幕录制权限。",
@@ -90,7 +92,7 @@
     "versionCheckFailed": "找到了 Claude Code CLI，但运行 `claude --version` 时出错。请重新安装 CLI，或在设置中将编排器切换为 OpenAI。",
     "timedOut": "Claude Code 运行了 {{seconds}} 秒仍没有结果，已超时。Claude CLI 或某个 MCP 工具可能卡住了，请重试，或在设置中将编排器切换为 OpenAI。",
     "startFailed": "无法启动 Claude Code：{{detail}}",
-    "bridgeNotRunning": "应用的本地连接没有运行，Claude Code 无法使用 YakShaver 的工具。请重启 YakShaver，或在设置中将编排器切换为 OpenAI。",
+    "bridgeNotRunning": "应用的本地连接没有运行，Claude Code 无法使用 YakShaver 的工具。请在不设置 YAKSHAVER_DISABLE_CLI_BRIDGE 环境变量的情况下重启 YakShaver，或在设置中将编排器切换为 OpenAI。",
     "exited": "Claude Code 进程已退出，退出代码为 {{exitCode}}。Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。",
     "exitedWithOutput": "Claude Code 进程已退出，退出代码为 {{exitCode}}。错误：{{detail}} Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。"
   },

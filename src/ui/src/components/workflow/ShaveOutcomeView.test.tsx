@@ -106,6 +106,10 @@ describe("ShaveOutcomeView (#821 / #888 review)", () => {
 
     render(<ShaveOutcomeView shaveId="s1" />);
 
+    // The failed stage and its Retry button come first, as long as the app still has them.
+    expect(await screen.findByText("workflow-progress:s1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Simulate unavailable workflow" }));
+
     expect(await screen.findByText("This shave failed")).toBeInTheDocument();
     expect(screen.getByText("boom")).toBeInTheDocument();
   });

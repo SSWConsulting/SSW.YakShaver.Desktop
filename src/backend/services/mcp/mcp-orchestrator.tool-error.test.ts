@@ -112,6 +112,16 @@ describe("MCPOrchestrator tool errors", () => {
     expect(generateObject).not.toHaveBeenCalled();
   });
 
+  it("does not show an error for a call that succeeded without any output", async () => {
+    const { orchestrator, answers } = makeOrchestrator(vi.fn().mockResolvedValue({ content: [] }));
+    answers.push(toolTurn(CREATE_ISSUE), finalTurn);
+    const onStep = vi.fn();
+
+    await orchestrator.manualLoopAsync("t", undefined, { onStep });
+
+    expect(onStep).not.toHaveBeenCalledWith(expect.objectContaining({ error: expect.anything() }));
+  });
+
   it("answers a call to a tool that does not exist, because every call needs a result", async () => {
     const { orchestrator, turns, answers } = makeOrchestrator(vi.fn());
     answers.push(toolTurn("GitHub__gone"), finalTurn);

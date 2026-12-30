@@ -36,13 +36,15 @@
     "cannotRetryStage": "Cannot retry stage {{stage}}. It may not be in a failed state.",
     "checkpointMissing": "Previous stage checkpoint data not found. Cannot retry.",
     "cannotResume": "Cannot resume from \"{{stage}}\": missing data from prior stages ({{missing}}).",
-    "stoppedByUser": "You stopped this run before a work item was created.",
+    "stoppedByUser": "You stopped this run. If it was already creating a work item, check your backlog before you run it again.",
     "unverified": "Claude Code may have created a work item, but it could not be verified because no OpenAI/Azure language model is configured. Configure a language model in Settings to confirm success — and check your backlog before re-running to avoid creating a duplicate.",
     "outOfRoom": "The AI workflow ran out of room before it could finish creating a work item. No issue was created — please try again.",
     "contentFiltered": "The AI workflow was stopped by a content filter before a work item was created.",
-    "taskTimedOut": "Executing the task took too long and timed out before a work item was created. This can happen if the AI got stuck retrying a tool or resource that isn't available — try again, optionally with a more specific prompt.",
+    "taskTimedOut": "Executing the task took too long and timed out. A work item may already exist, so check your backlog before you try again. This can happen if the AI got stuck retrying a tool or resource that isn't available — you can try again with a more specific prompt.",
     "noWorkItem": "No work item was created. Your backlog connection (e.g. GitHub or Azure DevOps) may be signed out or unavailable — please reconnect and try again.",
-    "projectsUnavailable": "YakShaver could not load your projects from the portal ({{detail}}). Check your internet connection and try again."
+    "projectsUnavailable": "YakShaver could not load your projects from the portal ({{detail}}). Try again. If it keeps failing, sign in to YakShaver again or check your internet connection.",
+    "cannotStop": "This run can't be stopped. It may have ended already, or it runs in YakShaver Anywhere.",
+    "cannotRetryShave": "This shave can't be retried because its recording is no longer available here. Please record or upload it again."
   },
   "recording": {
     "permissionDenied": "MacOS - Permission required to record screen.",
@@ -90,7 +92,7 @@
     "versionCheckFailed": "Claude Code CLI was found but `claude --version` exited with an error. Reinstall the CLI, or switch Orchestrator to OpenAI in Settings.",
     "timedOut": "Claude Code run timed out after {{seconds}}s with no result. The Claude CLI or an MCP tool may be stalled — try again, or switch Orchestrator to OpenAI in Settings.",
     "startFailed": "Failed to start Claude Code: {{detail}}",
-    "bridgeNotRunning": "Claude Code can't reach YakShaver's tools because the app's local connection is not running. Restart YakShaver, or switch the Orchestrator to OpenAI in Settings.",
+    "bridgeNotRunning": "Claude Code can't reach YakShaver's tools because the app's local connection is not running. Restart YakShaver without the YAKSHAVER_DISABLE_CLI_BRIDGE environment variable, or switch the Orchestrator to OpenAI in Settings.",
     "exited": "Claude Code process exited with code {{exitCode}}. Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings.",
     "exitedWithOutput": "Claude Code process exited with code {{exitCode}}. Error: {{detail}} Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings."
   },

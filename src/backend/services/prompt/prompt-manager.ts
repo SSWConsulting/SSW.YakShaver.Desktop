@@ -14,6 +14,12 @@ export interface PromptSummary {
   source: "local" | "remote";
 }
 
+export interface PromptList {
+  prompts: PromptSummary[];
+  /** The portal's projects could not be loaded, so `prompts` only holds the local ones. */
+  portalUnavailable: boolean;
+}
+
 // Define the ProjectDto interface based on the C# class
 export interface ProjectDto {
   id: string;
@@ -50,16 +56,21 @@ export class PromptManager {
 
   /**
    * Fetches all prompts from local storage and remote API.
-   * Returns a unified list of prompts.
+   * Returns a unified list of prompts. Throws when the portal is unavailable and there are no local
+   * prompts to offer instead.
    */
-  async getAllPrompts(): Promise<PromptSummary[]> {
-    const [localPrompts, remotePrompts] = await Promise.all([
+  async getAllPrompts(): Promise<PromptList> {
+    const [localPrompts, remotePrompts] = await Promise.allSettled([
       this.getLocalPrompts(),
       this.getRemotePrompts(),
     ]);
+    const prompts = localPrompts.status === "fulfilled" ? localPrompts.value : [];
 
-    // Combine local and remote prompts
-    return [...localPrompts, ...remotePrompts];
+    if (remotePrompts.status === "rejected") {
+      if (!prompts.length) throw remotePrompts.reason;
+      return { prompts, portalUnavailable: true };
+    }
+    return { prompts: [...prompts, ...remotePrompts.value], portalUnavailable: false };
   }
 
   /**

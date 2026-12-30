@@ -251,6 +251,32 @@ describe("CliBridgeServer.openFrontDoor", () => {
     expect((await post(frontDoor.url, frontDoor.headers)).status).toBe(401);
   });
 
+  it("stops while a tool call is still open, so the app can quit", async () => {
+    await server.start();
+    callTool.mockReturnValue(new Promise(() => {}));
+    const { url, headers } = server.openFrontDoor(tools);
+    const call = fetch(url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "GitHub__create_issue", arguments: {} },
+      }),
+    }).then((response) => response.text());
+    call.catch(() => undefined);
+    await vi.waitFor(() => expect(callTool).toHaveBeenCalled());
+
+    await server.stop();
+
+    await expect(call).rejects.toThrow();
+  });
+
   it("says so when the bridge is not running, instead of giving Claude a dead address", () => {
     expect(() => server.openFrontDoor(tools)).toThrow(/local connection/);
   });

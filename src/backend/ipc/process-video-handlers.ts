@@ -60,6 +60,7 @@ import {
   resolveMetadataStage,
   shouldFailStageOnUnexpectedError,
 } from "../services/workflow/youtube-stage-decisions";
+import { ShaveStatus } from "../types";
 import { formatAndReportError } from "../utils/error-utils";
 import { IPC_CHANNELS } from "./channels";
 import { runCloud360Path, shouldUseCloud360 } from "./process-video-cloud360";
@@ -88,6 +89,8 @@ export class ProcessVideoIPCHandlers {
   private readonly retryService: WorkflowRetryService;
   private activeRetries: Set<string> = new Set();
   private activeWorkflows: Set<string> = new Set();
+  /** One entry per run that Stop can end, keyed by shave ID. */
+  private runs: Map<string, AbortController> = new Map();
 
   constructor() {
     this.metadataBuilder = new VideoMetadataBuilder();
@@ -117,9 +120,13 @@ export class ProcessVideoIPCHandlers {
           throw new Error("video-process-handler: Video file path is required");
         }
         if (await shouldUseCloud360()) {
-          return await runCloud360Path(filePath, shaveId, projectId, durationSeconds);
+          return await this.withShaveStatus(shaveId, () =>
+            runCloud360Path(filePath, shaveId, projectId, durationSeconds),
+          );
         }
-        return await this.processFileVideo(filePath, shaveId, shaveAutoApprove);
+        return await this.trackRun(shaveId, () =>
+          this.processFileVideo(filePath, shaveId, shaveAutoApprove),
+        );
       },
     );
 
@@ -130,7 +137,7 @@ export class ProcessVideoIPCHandlers {
           throw new Error("video-process-handler: Video URL is required");
         }
 
-        return await this.processUrlVideo(url, shaveId);
+        return await this.trackRun(shaveId, () => this.processUrlVideo(url, shaveId));
       },
     );
 
@@ -261,34 +268,24 @@ export class ProcessVideoIPCHandlers {
         if (!WORKFLOW_STAGE_ORDER.includes(stage)) {
           return { success: false, error: `Invalid stage: ${stage}` };
         }
-        if (shaveId && this.activeWorkflows.has(shaveId)) {
-          return {
-            success: false,
-            ...toErrorInfo(new AppError("workflow.stillRunning")),
-          };
-        }
-        if (shaveId && this.activeRetries.has(shaveId)) {
-          return {
-            success: false,
-            ...toErrorInfo(new AppError("workflow.retryInProgress")),
-          };
-        }
-
-        if (shaveId) this.activeRetries.add(shaveId);
-        try {
-          return await this.retryService.retryFromStage(
-            stage,
-            shaveId,
-            customPrompt?.trim() || undefined,
-          );
-        } catch (error) {
-          formatAndReportError(error, "retry_from_stage");
-          return { success: false, ...toErrorInfo(error) };
-        } finally {
-          if (shaveId) this.activeRetries.delete(shaveId);
-        }
+        return await this.retry(shaveId, () =>
+          this.retryService.retryFromStage(stage, shaveId, customPrompt?.trim() || undefined),
+        );
       },
     );
+
+    ipcMain.handle(IPC_CHANNELS.WORKFLOW_RETRY_SHAVE, (_event, shaveId: string) =>
+      this.retry(shaveId, () => this.retryShave(shaveId)),
+    );
+
+    ipcMain.handle(IPC_CHANNELS.WORKFLOW_STOP, (_event, shaveId: string) => {
+      const run = this.runs.get(shaveId);
+      if (!run) {
+        return { success: false, ...toErrorInfo(new AppError("workflow.cannotStop")) };
+      }
+      run.abort();
+      return { success: true };
+    });
 
     ipcMain.handle(
       IPC_CHANNELS.WORKFLOW_GET_STATE,
@@ -344,6 +341,80 @@ export class ProcessVideoIPCHandlers {
         return { success: false, error: errorMessage };
       }
     });
+  }
+
+  /** Keeps the shave's status in step with a run, also when the run ends without a final result. */
+  private async withShaveStatus<T extends { success: boolean }>(
+    shaveId: string | undefined,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    this.persistShaveStatus(shaveId, ShaveStatus.Processing);
+    try {
+      const result = await run();
+      if (!result.success) this.persistShaveStatus(shaveId, ShaveStatus.Failed);
+      return result;
+    } catch (error) {
+      this.persistShaveStatus(shaveId, ShaveStatus.Failed);
+      throw error;
+    }
+  }
+
+  /** Runs a shave so that `WORKFLOW_STOP` can end it. */
+  private async trackRun(
+    shaveId: string | undefined,
+    run: () => Promise<RetryResult>,
+  ): Promise<RetryResult> {
+    if (!shaveId) return run();
+    if (this.runs.has(shaveId)) {
+      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
+    }
+
+    this.runs.set(shaveId, new AbortController());
+    try {
+      return await this.withShaveStatus(shaveId, run);
+    } finally {
+      this.runs.delete(shaveId);
+    }
+  }
+
+  private async retry(
+    shaveId: string | undefined,
+    run: () => Promise<RetryResult>,
+  ): Promise<RetryResult> {
+    if (shaveId && this.activeRetries.has(shaveId)) {
+      return { success: false, ...toErrorInfo(new AppError("workflow.retryInProgress")) };
+    }
+    if (shaveId && this.runs.has(shaveId)) {
+      return { success: false, ...toErrorInfo(new AppError("workflow.stillRunning")) };
+    }
+
+    if (shaveId) this.activeRetries.add(shaveId);
+    try {
+      return await this.trackRun(shaveId, run);
+    } catch (error) {
+      formatAndReportError(error, "retry_from_stage");
+      return { success: false, ...toErrorInfo(error) };
+    } finally {
+      if (shaveId) this.activeRetries.delete(shaveId);
+    }
+  }
+
+  /** Resumes the failed stage. After a restart its data is gone, so the shave starts over. */
+  private async retryShave(shaveId: string): Promise<RetryResult> {
+    const [failed] = this.workflowManagers.get(shaveId)?.getRetryableFailedStages() ?? [];
+    if (failed) return this.retryService.retryFromStage(failed.stage, shaveId);
+
+    // YakShaver Anywhere needs the project that was chosen for the recording, which is not stored.
+    if (await shouldUseCloud360()) throw new AppError("workflow.cannotRetryShave");
+
+    this.workflowManagers.get(shaveId)?.reset({ silent: true });
+    const shaveService = ShaveService.getInstance();
+    const filePath = shaveService.getShaveVideoFilePath(shaveId);
+    if (filePath && fs.existsSync(filePath)) return this.processFileVideo(filePath, shaveId);
+
+    const videoUrl = shaveService.getShaveById(shaveId)?.videoEmbedUrl;
+    if (!videoUrl) throw new AppError("workflow.cannotRetryShave");
+    return this.processUrlVideo(videoUrl, shaveId);
   }
 
   private async processFileVideo(filePath: string, shaveId?: string, shaveAutoApprove?: boolean) {
@@ -549,6 +620,12 @@ export class ProcessVideoIPCHandlers {
 
     let currentStage: keyof WorkflowState | null = null;
 
+    const stopSignal = shaveId ? this.runs.get(shaveId)?.signal : undefined;
+    // Called right after a stage has started, so that the stop is shown on it and it can be retried.
+    const throwIfStopped = () => {
+      if (stopSignal?.aborted) throw new WorkflowCancelledError();
+    };
+
     try {
       this.lastVideoFilePath = filePath;
 
@@ -565,6 +642,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.CONVERTING_AUDIO)) {
         currentStage = WorkflowProgressStage.CONVERTING_AUDIO;
         workflowManager.startStage(WorkflowProgressStage.CONVERTING_AUDIO);
+        throwIfStopped();
 
         const hasAudio = await this.ffmpegService.hasAudibleAudio(filePath);
 
@@ -591,6 +669,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.TRANSCRIBING)) {
         currentStage = WorkflowProgressStage.TRANSCRIBING;
         workflowManager.startStage(WorkflowProgressStage.TRANSCRIBING);
+        throwIfStopped();
 
         const transcriptionModelProvider = await TranscriptionModelProvider.getInstance();
         // mp3FilePath guaranteed by: normal flow sets it in CONVERTING_AUDIO; retry validated at entry
@@ -618,6 +697,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.OPTIMIZING_TRANSCRIPT)) {
         currentStage = WorkflowProgressStage.OPTIMIZING_TRANSCRIPT;
         workflowManager.startStage(WorkflowProgressStage.OPTIMIZING_TRANSCRIPT);
+        throwIfStopped();
 
         try {
           const languageModelProvider = await LanguageModelProvider.getInstance();
@@ -654,6 +734,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.ANALYZING_TRANSCRIPT)) {
         currentStage = WorkflowProgressStage.ANALYZING_TRANSCRIPT;
         workflowManager.startStage(WorkflowProgressStage.ANALYZING_TRANSCRIPT);
+        throwIfStopped();
 
         const languageModelProvider = await LanguageModelProvider.getInstance();
 
@@ -685,6 +766,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.SELECTING_PROMPT)) {
         currentStage = WorkflowProgressStage.SELECTING_PROMPT;
         workflowManager.startStage(WorkflowProgressStage.SELECTING_PROMPT);
+        throwIfStopped();
 
         const languageModelProvider = await LanguageModelProvider.getInstance();
 
@@ -697,6 +779,7 @@ export class ProcessVideoIPCHandlers {
             "SELECTING_PROMPT",
           ),
           shaveId,
+          stopSignal,
         );
 
         ({ desktopAgentProjectPrompt, projectMetaData } =
@@ -725,6 +808,7 @@ export class ProcessVideoIPCHandlers {
       if (shouldRunStage(WorkflowProgressStage.EXECUTING_TASK)) {
         currentStage = WorkflowProgressStage.EXECUTING_TASK;
         workflowManager.startStage(WorkflowProgressStage.EXECUTING_TASK);
+        throwIfStopped();
 
         const serverFilter = projectDetails?.selectedMcpServerIds;
 
@@ -756,6 +840,7 @@ export class ProcessVideoIPCHandlers {
             videoFilePath: filePath,
             serverFilter,
             shaveId,
+            signal: stopSignal,
             onStep: mcpAdapter.onStep,
           },
           executingTaskTimeoutMs,
@@ -771,7 +856,7 @@ export class ProcessVideoIPCHandlers {
           const failure = createNoWorkItemError(loopResult.terminationReason, {
             verificationUnavailable: loopResult.verificationUnavailable,
           });
-          // "cancelled" here means the user hit Stop in the tool-approval dialog.
+          // "cancelled" here means the user hit Stop, in the tool-approval dialog or the shave list.
           mcpAdapter.fail(mcpResult, finalOutput, failure, {
             cancelled: loopResult.terminationReason === "cancelled",
           });
@@ -1008,6 +1093,16 @@ export class ProcessVideoIPCHandlers {
    */
   private async getBacklogItemResolver(): Promise<BacklogItemResolver> {
     return new McpBacklogItemResolver(await MCPServerManager.getInstanceAsync());
+  }
+
+  /** Best-effort: a status that cannot be saved must never fail the run itself. */
+  private persistShaveStatus(shaveId: string | undefined, status: ShaveStatus): void {
+    if (!shaveId) return;
+    try {
+      ShaveService.getInstance().updateShaveStatus(shaveId, status);
+    } catch (error) {
+      console.warn("[ProcessVideo] Failed to persist the shave status (non-fatal):", error);
+    }
   }
 
   /**

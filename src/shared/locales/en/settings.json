@@ -209,7 +209,7 @@
   "orchestrator": {
     "descriptions": {
       "openai": "Drive backlog creation with the built-in language model loop. (Default)",
-      "local-claude": "Drive backlog creation with a local headless `claude` process. Requires the `claude` CLI installed and on PATH, and still needs a configured OpenAI/Azure language model to verify success. Under \"ask\" approval mode only whitelisted tools run (no runtime approval prompt), and YakShaver's built-in screenshot tools are unavailable.",
+      "local-claude": "Drive backlog creation with a local headless `claude` process. Requires the `claude` CLI installed and on PATH, and still needs a configured OpenAI/Azure language model to verify success. Tools that are not whitelisted ask for your approval, as with OpenAI.",
       "cloud-360": "Process recordings in a cloud sandbox (no local Claude CLI needed). Requires sign-in and a GitHub project selected before recording."
     },
     "loadFailed": "Failed to load orchestrator setting: {{error}}",

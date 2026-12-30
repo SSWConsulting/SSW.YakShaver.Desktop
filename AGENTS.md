@@ -435,6 +435,12 @@ The EXECUTING_TASK stage drives backlog creation through the `IBacklogOrchestrat
 
 Both run inside `runManualLoopWithTimeout`. A backend must stop on `options.signal`, and must wrap
 every wait for the user in `options.waitForUser` so that the wait does not count as run time.
+`UserInteractionService` queues the questions of all runs and shows one at a time. Pass it the run's
+`signal`, so that a question closes when its run ends.
+
+`ProcessVideoIPCHandlers.trackRun` keeps the shave status in step with a run and lets
+`workflow:stop` end it, after the stage in progress. A new stage calls `throwIfStopped()` right after
+`startStage()`. At app start, shaves that were still running are marked as failed.
 
 The backend is selected per run by `getBacklogOrchestrator()` from the `orchestrationBackend`
 field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced in Settings via

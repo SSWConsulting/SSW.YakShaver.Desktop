@@ -86,6 +86,8 @@ const IPC_CHANNELS = {
   WORKFLOW_GET_STATE: "workflow:get-state",
   WORKFLOW_GET_RETRY_STATUS: "workflow:get-retry-status",
   WORKFLOW_CANCEL_RETRY: "workflow:cancel-retry",
+  WORKFLOW_STOP: "workflow:stop",
+  WORKFLOW_RETRY_SHAVE: "workflow:retry-shave",
 
   // Video upload with recorded file
   UPLOAD_RECORDED_VIDEO: "upload-recorded-video",
@@ -144,6 +146,7 @@ const IPC_CHANNELS = {
   // User Interaction (Generic)
   USER_INTERACTION_REQUEST: "user-interaction:request",
   USER_INTERACTION_RESPONSE: "user-interaction:response",
+  USER_INTERACTION_GET_CURRENT: "user-interaction:get-current",
 
   // Telemetry
   TELEMETRY_GET_SETTINGS: "telemetry:get-settings",
@@ -269,6 +272,8 @@ const electronAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.WORKFLOW_GET_RETRY_STATUS, shaveId),
     cancelRetry: (shaveId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.WORKFLOW_CANCEL_RETRY, shaveId),
+    stop: (shaveId: string) => ipcRenderer.invoke(IPC_CHANNELS.WORKFLOW_STOP, shaveId),
+    retryShave: (shaveId: string) => ipcRenderer.invoke(IPC_CHANNELS.WORKFLOW_RETRY_SHAVE, shaveId),
   },
   cloud360: {
     listProjects: () => ipcRenderer.invoke(IPC_CHANNELS.CLOUD360_LIST_PROJECTS),
@@ -345,6 +350,7 @@ const electronAPI = {
     clearCustomPrompts: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_CUSTOM_PROMPTS),
   },
   userInteraction: {
+    getCurrentRequest: () => ipcRenderer.invoke(IPC_CHANNELS.USER_INTERACTION_GET_CURRENT),
     sendResponse: (responseData: unknown) =>
       ipcRenderer.invoke(IPC_CHANNELS.USER_INTERACTION_RESPONSE, responseData),
     onRequest: (callback: (request: unknown) => void) =>

@@ -57,6 +57,7 @@
     "continuing": "Continuing...",
     "selectTitle": "Select a Prompt",
     "noMatch": "YakShaver couldn't match this recording to a project, so please choose one.",
+    "portalUnavailable": "YakShaver couldn't load your portal projects, so only your local prompts are listed. Choose one, or stop and try again later.",
     "selectDescription": "Prompts are templates that control how YakShaver writes your issue. Select the one that best fits your project.",
     "sourceHint": "Local prompts are saved on your device; portal prompts are synced from YakShaver Portal.",
     "search": "Search prompts...",

@@ -27,14 +27,25 @@ export const InteractionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Listen for requests from backend
+    let superseded = false;
+
+    // The backend sends the question to show, or null when none is left
     const unsubscribe = ipcClient.userInteraction.onRequest((req: unknown) => {
-      const request = req as InteractionRequest;
-      setCurrentRequest(request);
+      superseded = true;
+      setCurrentRequest(req as InteractionRequest | null);
       setSubmitError(null);
     });
 
+    // A question may already be open, for example when this window was reloaded
+    ipcClient.userInteraction
+      .getCurrentRequest()
+      .then((request) => {
+        if (!superseded) setCurrentRequest(request);
+      })
+      .catch((error) => console.error("Failed to load the open question:", error));
+
     return () => {
+      superseded = true;
       unsubscribe();
     };
   }, []);
@@ -52,8 +63,10 @@ export const InteractionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
 
       if (success) {
-        // Clear current request after successful submission
-        setCurrentRequest(null);
+        // The backend may already have sent the next question
+        setCurrentRequest((shown) =>
+          shown?.requestId === currentRequest.requestId ? null : shown,
+        );
         setSubmitError(null);
       } else {
         console.error("Interaction request no longer valid or already handled");

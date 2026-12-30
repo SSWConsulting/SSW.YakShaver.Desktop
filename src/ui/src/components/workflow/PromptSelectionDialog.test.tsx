@@ -144,6 +144,20 @@ describe("PromptSelectionDialog without a suggested project", () => {
     expect(onSubmit).toHaveBeenCalledWith({ kind: "select", projectId: "proj-2" });
   });
 
+  it("says that the portal projects are missing when only local prompts could be loaded", () => {
+    const request = makeRequest();
+    const { allProjects } = request.payload as ProjectSelectionPayload;
+    render(
+      <PromptSelectionDialog
+        request={{ ...request, payload: { allProjects, portalUnavailable: true } }}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/couldn't load your portal projects/i)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't match this recording/i)).not.toBeInTheDocument();
+  });
+
   it("offers Stop, because there is no confirmation to go back to", async () => {
     const user = userEvent.setup();
     const onSubmit = renderWithoutSuggestion();

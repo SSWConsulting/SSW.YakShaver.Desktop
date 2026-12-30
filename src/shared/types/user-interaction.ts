@@ -35,6 +35,8 @@ export interface ProjectSelectionPayload {
     description?: string;
     source?: "local" | "remote";
   }[];
+  /** The portal's projects could not be loaded, so `allProjects` only holds the local prompts. */
+  portalUnavailable?: boolean;
 }
 
 /**

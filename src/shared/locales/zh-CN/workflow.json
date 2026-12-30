@@ -57,6 +57,7 @@
     "continuing": "正在继续……",
     "selectTitle": "选择提示词",
     "noMatch": "YakShaver 没能为这次录制匹配到项目，请手动选择一个。",
+    "portalUnavailable": "YakShaver 无法加载你的门户项目，这里只列出了本地提示词。请选择一个，或停止后稍后再试。",
     "selectDescription": "提示词是控制 YakShaver 如何撰写 issue 的模板。请选择最适合你项目的一个。",
     "sourceHint": "本地提示词保存在你的设备上；门户提示词从 YakShaver Portal 同步。",
     "search": "搜索提示词……",

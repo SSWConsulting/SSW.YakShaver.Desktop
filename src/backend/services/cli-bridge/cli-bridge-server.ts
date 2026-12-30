@@ -295,7 +295,11 @@ export class CliBridgeServer {
     this.frontDoors.clear();
 
     if (server) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        // A tool call can stay open for as long as the user takes to approve it.
+        server.closeAllConnections();
+      });
     }
 
     try {

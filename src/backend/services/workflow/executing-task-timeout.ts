@@ -11,7 +11,8 @@ import type {
  *
  * - The limit covers the agent's own work. Time spent waiting for the user to answer an approval
  *   dialog does not count: the orchestrator wraps those waits in `options.waitForUser`.
- * - On timeout the `signal` is aborted. `LocalClaudeOrchestrator` kills its child process and
+ * - `options.signal` lets the caller stop the run early, which ends it as "cancelled".
+ * - On timeout or stop the `signal` is aborted. `LocalClaudeOrchestrator` kills its child process and
  *   `MCPOrchestrator` stops before its next model turn or tool call.
  * - Steps can still arrive after the run has ended: from a call in flight at the timeout, or as
  *   buffered output of a stopped Claude Code. They are dropped here, because they would set the
@@ -37,22 +38,28 @@ export async function runManualLoopWithTimeout(
     remainingMs -= Date.now() - resumedAt;
   };
 
-  const timedOut = new Promise<MCPLoopResult>((resolve) => {
+  const callerSignal = options?.signal;
+  const onCallerStop = () => controller.abort();
+
+  const endedEarly = new Promise<MCPLoopResult>((resolve) => {
     signal.addEventListener("abort", () => {
-      const timeoutSeconds = Math.round(timeoutMs / 1000);
-      console.warn(
-        `[ProcessVideo] Executing Task timed out after ${timeoutSeconds}s — failing the stage.`,
-      );
+      if (!callerSignal?.aborted) {
+        const timeoutSeconds = Math.round(timeoutMs / 1000);
+        console.warn(
+          `[ProcessVideo] Executing Task timed out after ${timeoutSeconds}s — failing the stage.`,
+        );
+      }
       resolve({
         text: "",
         backlogActionSucceeded: false,
         artifacts: [],
-        terminationReason: "timeout",
+        terminationReason: callerSignal?.aborted ? "cancelled" : "timeout",
       });
     });
   });
 
   const resumeTimer = () => {
+    if (hasEnded || signal.aborted) return;
     resumedAt = Date.now();
     timer = setTimeout(() => controller.abort(), Math.max(0, remainingMs));
   };
@@ -67,6 +74,8 @@ export async function runManualLoopWithTimeout(
   };
 
   resumeTimer();
+  callerSignal?.addEventListener("abort", onCallerStop);
+  if (callerSignal?.aborted) onCallerStop();
   try {
     return await Promise.race([
       orchestrator.manualLoopAsync(videoTranscription, videoUploadResult, {
@@ -77,10 +86,11 @@ export async function runManualLoopWithTimeout(
         signal,
         waitForUser,
       }),
-      timedOut,
+      endedEarly,
     ]);
   } finally {
     hasEnded = true;
     clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", onCallerStop);
   }
 }

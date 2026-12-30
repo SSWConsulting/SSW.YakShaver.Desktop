@@ -30,27 +30,29 @@ export class PromptSelectionService {
     languageModelProvider: LanguageModelProvider,
     transcriptText: string,
     shaveId?: string,
+    signal?: AbortSignal,
   ) {
     const promptManager = PromptManager.getInstance();
-    const projectPrompts = await promptManager.getAllPrompts();
+    const { prompts: projectPrompts, portalUnavailable } = await promptManager.getAllPrompts();
     if (!projectPrompts.length) {
       console.warn("[PromptSelectionService] No project prompts available for selection");
       return null;
     }
 
-    // Use LLM to select the most relevant project based on video transcription
-    const suggestedProject = await this.selectProjectPrompt(
-      languageModelProvider,
-      projectPrompts,
-      transcriptText,
-    );
+    // Use LLM to select the most relevant project based on video transcription. While the portal's
+    // projects are missing the right one may not be in the list, so only the user can choose.
+    const suggestedProject = portalUnavailable
+      ? undefined
+      : await this.selectProjectPrompt(languageModelProvider, projectPrompts, transcriptText);
 
     // Confirm the suggestion with the user unless YOLO mode or per-shave auto-approve skips
     // confirmation. Without a suggestion the user always chooses.
     const selectedProject = await this.confirmSelectionWithUser(
       suggestedProject,
       projectPrompts,
+      portalUnavailable,
       shaveId,
+      signal,
     );
     if (!selectedProject) return null;
 
@@ -81,7 +83,9 @@ export class PromptSelectionService {
   private async confirmSelectionWithUser(
     selectedProject: PromptSelectionResult | undefined,
     allProjects: PromptSummary[],
+    portalUnavailable: boolean,
     shaveId?: string,
+    signal?: AbortSignal,
   ): Promise<PromptSelectionResult | undefined> {
     try {
       // Send project selection to user for confirmation, allowing them to change the selection if they want
@@ -101,9 +105,11 @@ export class PromptSelectionService {
             description: p.description,
             source: p.source,
           })),
+          portalUnavailable,
         },
-        { shaveId },
+        { shaveId, signal },
       );
+      if (signal?.aborted) throw new WorkflowCancelledError();
 
       // The user stopped the run from the dialog instead of picking a prompt. This must abort
       // the workflow, not fall through to the AI's suggestion below — hence a throw rather than

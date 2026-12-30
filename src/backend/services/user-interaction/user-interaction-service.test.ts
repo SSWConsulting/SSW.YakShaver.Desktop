@@ -60,3 +60,46 @@ describe("UserInteractionService.requestProjectSelection", () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe("UserInteractionService with several questions", () => {
+  const service = UserInteractionService.getInstance();
+  const lastSent = () => send.mock.lastCall?.[1] as InteractionRequest | null;
+
+  beforeEach(() => {
+    send.mockReset();
+  });
+
+  it("shows one question at a time and starts the next one's countdown when it is shown", async () => {
+    settings.toolApprovalMode = "wait";
+    const first = service.requestToolApproval("first", {});
+    const second = service.requestToolApproval("second", {});
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(send).toHaveBeenCalledOnce();
+    const shownFirst = lastSent();
+    expect(shownFirst).toMatchObject({ payload: { toolName: "first" } });
+    expect(service.getCurrentRequest()).toEqual(shownFirst);
+
+    service.resolveInteraction(shownFirst?.requestId ?? "", { kind: "approve" });
+
+    expect(await first).toEqual({ kind: "approve" });
+    const shownSecond = lastSent();
+    expect(shownSecond).toMatchObject({ payload: { toolName: "second" } });
+    expect(shownSecond?.autoApproveAt).toBeGreaterThan(shownFirst?.autoApproveAt ?? 0);
+    service.resolveInteraction(shownSecond?.requestId ?? "", { kind: "approve" });
+    await second;
+    expect(service.getCurrentRequest()).toBeNull();
+  });
+
+  it("closes the question when the run that asked it ends", async () => {
+    settings.toolApprovalMode = "ask";
+    const run = new AbortController();
+    const answer = service.requestToolApproval("tool", {}, { signal: run.signal });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+
+    run.abort();
+
+    expect(await answer).toEqual({ kind: "deny_stop" });
+    expect(lastSent()).toBeNull();
+  });
+});

@@ -182,6 +182,7 @@ describe("workflow page in Chinese", () => {
       success: true,
       data: { id: "s1", title: "My shave", shaveStatus: ShaveStatus.Failed, errorCode: "E1" },
     });
+    ipc.workflow.getState.mockResolvedValue({ success: false, reason: "not_found" });
     render(<ShaveOutcomeView shaveId="s1" />);
 
     expect(await screen.findByText("失败")).toBeInTheDocument();
@@ -294,7 +295,8 @@ describe("dialogs in Chinese", () => {
 
 describe("backend messages", () => {
   const stoppedByUser = {
-    error: "You stopped this run before a work item was created.",
+    error:
+      "You stopped this run. If it was already creating a work item, check your backlog before you run it again.",
     errorCode: "workflow.stoppedByUser",
   };
 
@@ -310,7 +312,9 @@ describe("backend messages", () => {
 
   it("translates a stage failure, and follows a language change", async () => {
     await expandFailedStage(stoppedByUser);
-    expect(screen.getByText("你在工作项创建之前停止了本次运行。")).toBeInTheDocument();
+    expect(
+      screen.getByText("你停止了本次运行。如果当时已经在创建工作项，请先检查待办列表再重新运行。"),
+    ).toBeInTheDocument();
 
     await act(() => i18n.changeLanguage("en"));
     expect(screen.getByText(stoppedByUser.error)).toBeInTheDocument();

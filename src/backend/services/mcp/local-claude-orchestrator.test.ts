@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, spawn as spawnProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import type { ToolSet } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +24,7 @@ import type { ToolApprovalMode } from "../../../shared/types/user-settings";
 // vi.mock calls above are hoisted, so this static import sees the stubbed modules.
 import type { ManualLoopOptions } from "./backlog-orchestrator";
 import {
+  killProcessTree,
   LocalClaudeOrchestrator,
   type OrchestratorServerManager,
   stripFrontDoorPrefix,
@@ -291,6 +292,28 @@ describe("LocalClaudeOrchestrator", () => {
       expect(mostOpen).toBe(1);
     });
 
+    it("runs nothing when the user approves after Claude has already exited", async () => {
+      let approve: ((decision: { kind: "approve" }) => void) | undefined;
+      let signal: AbortSignal | undefined;
+      requestToolApproval.mockImplementation((_tool, _args, options) => {
+        signal = options.signal;
+        return new Promise((resolve) => {
+          approve = resolve;
+        });
+      });
+      let call: Promise<ToolCallResult> | undefined;
+
+      await runWithTools(async () => {
+        call = frontDoorTools.callTool(CREATE, {});
+        await vi.waitFor(() => expect(requestToolApproval).toHaveBeenCalled());
+      });
+      expect(signal?.aborted).toBe(true);
+      approve?.({ kind: "approve" });
+
+      expect(await call).toMatchObject({ ok: false, notApproved: true });
+      expect(runTool).not.toHaveBeenCalled();
+    });
+
     it("closes the front door when the run ends, so nothing can be filed afterwards", async () => {
       await runWithTools(async () => {
         expect(closeFrontDoor).not.toHaveBeenCalled();
@@ -299,6 +322,19 @@ describe("LocalClaudeOrchestrator", () => {
       expect(closeFrontDoor).toHaveBeenCalledOnce();
     });
   });
+
+  it("ends the program inside the shell too, which Windows needs to start Claude", async () => {
+    const child = spawnProcess("node", ["-e", "setInterval(Date,1000);console.log(process.pid)"], {
+      shell: process.platform === "win32",
+    });
+    const pid = await new Promise<number>((resolve) => {
+      child.stdout.once("data", (data) => resolve(Number(data)));
+    });
+
+    killProcessTree(child);
+
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5_000 });
+  }, 10_000);
 
   describe("argv building per approval mode", () => {
     it("always passes --strict-mcp-config + the single --mcp-config", () => {

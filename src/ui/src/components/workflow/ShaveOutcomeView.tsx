@@ -37,8 +37,8 @@ export function parseFinalOutput(finalOutput: string | null | undefined): FinalO
 }
 
 /**
- * #821: load the selected shave reached via `/workflow/:shaveId`. Active shaves reconnect to
- * their in-memory workflow state; finished shaves render their persisted outcome.
+ * #821: load the selected shave reached via `/workflow/:shaveId`. Active and failed
+ * shaves reconnect to their in-memory workflow state; the others render their persisted outcome.
  */
 export function ShaveOutcomeView({ shaveId }: ShaveOutcomeViewProps) {
   const { t } = useTranslation("workflow");
@@ -168,7 +168,8 @@ export function ShaveOutcomeView({ shaveId }: ShaveOutcomeViewProps) {
     </div>
   );
 
-  if (isActive) {
+  // A failed run keeps its stages, errors and Retry button until the app restarts.
+  if (isActive || isFailed) {
     return (
       <>
         {/* Keep the live panels mounted while showing the persisted fallback so their subscriptions

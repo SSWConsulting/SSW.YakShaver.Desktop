@@ -111,7 +111,8 @@ describe("WorkflowStateManager.failStage error codes", () => {
 
     const { payload } = manager.getStepState(ProgressStage.SELECTING_PROMPT);
     expect(JSON.parse(payload ?? "{}")).toEqual({
-      error: "You stopped this run before a work item was created.",
+      error:
+        "You stopped this run. If it was already creating a work item, check your backlog before you run it again.",
       errorCode: "workflow.stoppedByUser",
       cancelled: true,
     });

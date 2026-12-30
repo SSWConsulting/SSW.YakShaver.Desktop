@@ -35,7 +35,7 @@ export function PromptSelectionDialog({
 }: PromptSelectionDialogProps) {
   const { t } = useTranslation(["workflow", "common"]);
   const payload = request.payload as ProjectSelectionPayload;
-  const { selectedProject: initialProject, allProjects } = payload;
+  const { selectedProject: initialProject, allProjects, portalUnavailable } = payload;
   const autoApproveAt = request.autoApproveAt;
 
   // Which action is in flight, so Stop and Continue each show their own progress label while
@@ -248,7 +248,11 @@ export function PromptSelectionDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("project.selectTitle")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {!initialProject && <>{t("project.noMatch")} </>}
+                {portalUnavailable ? (
+                  <>{t("project.portalUnavailable")} </>
+                ) : (
+                  !initialProject && <>{t("project.noMatch")} </>
+                )}
                 {t("project.selectDescription")}{" "}
                 <span className="text-foreground/60">{t("project.sourceHint")}</span>
               </AlertDialogDescription>

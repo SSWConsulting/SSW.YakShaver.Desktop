@@ -40,7 +40,7 @@ function makeModelProvider(
 
 beforeEach(() => {
   requestProjectSelection.mockReset();
-  getAllPrompts.mockReset().mockResolvedValue([PROJECT]);
+  getAllPrompts.mockReset().mockResolvedValue({ prompts: [PROJECT], portalUnavailable: false });
 });
 
 describe("PromptSelectionService stop handling", () => {
@@ -95,14 +95,46 @@ describe("PromptSelectionService without a matching project", () => {
     const details = await select(makeModelProvider(generateObject));
 
     expect(requestProjectSelection).toHaveBeenCalledWith(
-      { selectedProject: undefined, allProjects: [PROJECT] },
+      { selectedProject: undefined, allProjects: [PROJECT], portalUnavailable: false },
       expect.anything(),
     );
     expect(details?.name).toBe("My Project");
   });
 
+  it("lets the user choose without a suggestion when the portal projects are missing", async () => {
+    getAllPrompts.mockResolvedValue({ prompts: [PROJECT], portalUnavailable: true });
+    requestProjectSelection.mockResolvedValueOnce({ kind: "select", projectId: "proj-1" });
+    const generateObject = vi.fn();
+
+    const details = await select(makeModelProvider(generateObject));
+
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(requestProjectSelection).toHaveBeenCalledWith(
+      { selectedProject: undefined, allProjects: [PROJECT], portalUnavailable: true },
+      expect.anything(),
+    );
+    expect(details?.name).toBe("My Project");
+  });
+
+  it("stops instead of using the suggestion when the run was stopped during the question", async () => {
+    const stop = new AbortController();
+    requestProjectSelection.mockImplementationOnce(async () => {
+      stop.abort();
+      return { kind: "deny_stop" };
+    });
+
+    await expect(
+      PromptSelectionService.getInstance().getConfirmedProjectDetails(
+        makeModelProvider(),
+        "transcript",
+        "shave-1",
+        stop.signal,
+      ),
+    ).rejects.toThrow(WorkflowCancelledError);
+  });
+
   it("does not open an empty dialog when there is no project to choose from", async () => {
-    getAllPrompts.mockResolvedValue([]);
+    getAllPrompts.mockResolvedValue({ prompts: [], portalUnavailable: false });
 
     expect(await select(makeModelProvider())).toBeNull();
     expect(requestProjectSelection).not.toHaveBeenCalled();

@@ -8,6 +8,7 @@ import type { AppLanguage } from "@shared/types/language";
 import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { ReleaseListResult, ReleaseUpdateCheckResult } from "@shared/types/release-channel";
 import type { TelemetrySettings } from "@shared/types/telemetry";
+import type { InteractionRequest } from "@shared/types/user-interaction";
 import type { UserSettings } from "@shared/types/user-settings";
 import type { GetWorkflowStateResult, WorkflowState } from "@shared/types/workflow";
 import type { MCPServerConfig } from "@/components/settings/mcp/McpServerForm";
@@ -157,6 +158,10 @@ declare global {
           error?: string;
         }>;
         cancelRetry: (shaveId: string) => Promise<{ success: boolean; error?: string }>;
+        stop: (shaveId: string) => Promise<{ success: boolean; error?: string } & ErrorCodeFields>;
+        retryShave: (
+          shaveId: string,
+        ) => Promise<{ success: boolean; error?: string } & ErrorCodeFields>;
       };
       mcp: {
         processMessage: (
@@ -213,6 +218,7 @@ declare global {
         clearCustomPrompts: () => Promise<void>;
       };
       userInteraction: {
+        getCurrentRequest(): Promise<InteractionRequest | null>;
         sendResponse(data: unknown): Promise<boolean>;
         onRequest(callback: (request: unknown) => void): () => void;
       };

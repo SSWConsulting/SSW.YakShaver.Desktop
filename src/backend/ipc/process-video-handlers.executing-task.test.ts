@@ -10,6 +10,10 @@ import { ProgressStage } from "../../shared/types/workflow";
 const testState = vi.hoisted(() => ({
   manualLoopAsync: vi.fn(),
   getConfirmedProjectDetails: vi.fn(),
+  uploadVideo: vi.fn(),
+  updateShaveStatus: vi.fn(),
+  getShaveVideoFilePath: vi.fn(),
+  getShaveById: vi.fn(),
   handlers: new Map<string, (...args: unknown[]) => Promise<unknown>>(),
 }));
 
@@ -32,7 +36,7 @@ vi.mock("../services/telemetry/telemetry-service", () => ({
 vi.mock("node:fs", () => ({ default: { existsSync: vi.fn(() => true) } }));
 vi.mock("../services/auth/youtube-client", () => ({
   YouTubeClient: {
-    getInstance: () => ({}),
+    getInstance: () => ({ uploadVideo: testState.uploadVideo }),
   },
 }));
 vi.mock("../services/ffmpeg/ffmpeg-service", () => ({
@@ -45,8 +49,10 @@ vi.mock("../services/shave/shave-service", () => ({
   ShaveService: {
     getInstance: () => ({
       updateShave: vi.fn(),
-      // Already has an embed URL, so the #808 backstop is a no-op and stays out of the way.
-      getShaveById: vi.fn(() => ({ videoEmbedUrl: "https://youtube.com/watch?v=abc" })),
+      getShaveById: testState.getShaveById,
+      getShaveVideoSourceInfo: vi.fn(),
+      getShaveVideoFilePath: testState.getShaveVideoFilePath,
+      updateShaveStatus: testState.updateShaveStatus,
       attachVideoSourceToShave: vi.fn(),
       markShaveVideoFilesAsDeleted: vi.fn(),
     }),
@@ -120,6 +126,10 @@ describe("EXECUTING_TASK without a work item", () => {
   beforeEach(() => {
     testState.manualLoopAsync.mockReset();
     testState.getConfirmedProjectDetails.mockReset().mockResolvedValue(null);
+    // Already has an embed URL, so the #808 backstop is a no-op and stays out of the way.
+    testState.getShaveById
+      .mockReset()
+      .mockReturnValue({ videoEmbedUrl: "https://youtube.com/watch?v=abc" });
   });
 
   it("marks the stage failed when the run times out, so the UI stops spinning", async () => {
@@ -170,5 +180,75 @@ describe("EXECUTING_TASK without a work item", () => {
 
     const { projectDetails } = resolveCheckpointData(manager, ProgressStage.EXECUTING_TASK);
     expect(projectDetails).toMatchObject({ id: "project-1", projectSource: "remote" });
+  });
+});
+
+describe("stopping and retrying a shave from the list", () => {
+  const call = (channel: string, ...args: unknown[]) =>
+    testState.handlers.get(channel)?.({}, ...args);
+  const uploaded = { success: true, origin: "upload", data: { url: "https://youtu.be/abc" } };
+
+  beforeEach(() => {
+    testState.updateShaveStatus.mockReset();
+    testState.uploadVideo.mockReset();
+    testState.getShaveVideoFilePath.mockReset();
+    testState.getShaveById.mockReset().mockReturnValue({ videoEmbedUrl: "https://youtu.be/abc" });
+    new ProcessVideoIPCHandlers();
+  });
+
+  it("stops the run after the step in progress and keeps it retryable", async () => {
+    let finishUpload: ((result: unknown) => void) | undefined;
+    testState.uploadVideo.mockReturnValue(
+      new Promise((resolve) => {
+        finishUpload = resolve;
+      }),
+    );
+    const run = call(IPC_CHANNELS.PROCESS_VIDEO_FILE, "C:\\temp\\a.mp4", "stop-shave");
+    await vi.waitFor(() => expect(testState.uploadVideo).toHaveBeenCalled());
+    expect(testState.updateShaveStatus).toHaveBeenLastCalledWith("stop-shave", "Processing");
+
+    expect(await call(IPC_CHANNELS.WORKFLOW_STOP, "stop-shave")).toEqual({ success: true });
+    finishUpload?.(uploaded);
+
+    expect(await run).toMatchObject({ success: false, errorCode: "workflow.stoppedByUser" });
+    expect(testState.updateShaveStatus).toHaveBeenLastCalledWith("stop-shave", "Failed");
+    expect(await call(IPC_CHANNELS.WORKFLOW_GET_RETRY_STATUS, "stop-shave")).toMatchObject({
+      stages: [{ stage: ProgressStage.CONVERTING_AUDIO }],
+    });
+  });
+
+  it("says so when there is no run to stop", async () => {
+    expect(await call(IPC_CHANNELS.WORKFLOW_STOP, "idle-shave")).toMatchObject({
+      success: false,
+      errorCode: "workflow.cannotStop",
+    });
+  });
+
+  it("does not mark a running shave as failed when it is started a second time", async () => {
+    testState.uploadVideo.mockReturnValue(new Promise(() => {}));
+    void call(IPC_CHANNELS.PROCESS_VIDEO_FILE, "C:\\temp\\a.mp4", "twice-shave");
+    const second = await call(IPC_CHANNELS.PROCESS_VIDEO_FILE, "C:\\temp\\a.mp4", "twice-shave");
+
+    expect(second).toMatchObject({ success: false, errorCode: "workflow.alreadyRunning" });
+    expect(testState.updateShaveStatus).not.toHaveBeenCalledWith("twice-shave", "Failed");
+  });
+
+  it("starts over with the recording when a restart lost the run's data", async () => {
+    testState.getShaveVideoFilePath.mockReturnValue("C:\\temp\\kept.mp4");
+    testState.uploadVideo.mockRejectedValue(new Error("offline"));
+
+    await call(IPC_CHANNELS.WORKFLOW_RETRY_SHAVE, "restarted-shave");
+
+    expect(testState.uploadVideo).toHaveBeenCalledWith("C:\\temp\\kept.mp4");
+  });
+
+  it("says so when nothing is left to retry with", async () => {
+    testState.getShaveById.mockReturnValue({ videoEmbedUrl: null });
+
+    expect(await call(IPC_CHANNELS.WORKFLOW_RETRY_SHAVE, "gone-shave")).toMatchObject({
+      success: false,
+      errorCode: "workflow.cannotRetryShave",
+    });
+    expect(testState.updateShaveStatus).toHaveBeenLastCalledWith("gone-shave", "Failed");
   });
 });

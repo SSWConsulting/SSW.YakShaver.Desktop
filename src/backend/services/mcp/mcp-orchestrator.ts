@@ -325,9 +325,11 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 {
                   message: `Approval required to run ${toolCall.toolName}`,
                   shaveId: options.shaveId,
+                  signal: options.signal,
                 },
               );
             const decision = await (options.waitForUser?.(askForApproval) ?? askForApproval());
+            options.signal?.throwIfAborted();
 
             if (decision.kind === "deny_stop") {
               const feedback = decision.feedback?.trim();
@@ -515,7 +517,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                     toolCallId: toolCall.toolCallId,
                     type: "tool-result",
                     output: {
-                      type: toolOutput.content[0].type,
+                      type: toolOutput.content[0]?.type ?? "text",
                       value: toolResultValue,
                     },
                   },

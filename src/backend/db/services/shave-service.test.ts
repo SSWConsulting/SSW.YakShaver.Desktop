@@ -5,6 +5,7 @@ import { createTestDb } from "../client";
 import {
   createShave,
   deleteShave,
+  failUnfinishedShaves,
   findShaveByVideoUrl,
   getAllShaves,
   getShaveById,
@@ -24,6 +25,19 @@ describe("ShaveService", () => {
     videoEmbedUrl: "https://youtube.com/watch?v=test123",
     shaveStatus: ShaveStatus.Unknown,
   };
+
+  it("marks only the shaves that were still running as failed", () => {
+    const statuses = [ShaveStatus.Pending, ShaveStatus.Processing, ShaveStatus.Completed];
+    const ids = statuses.map((shaveStatus) => createShave({ title: "Shave", shaveStatus }).id);
+
+    failUnfinishedShaves();
+
+    expect(ids.map((id) => getShaveById(id)?.shaveStatus)).toEqual([
+      ShaveStatus.Failed,
+      ShaveStatus.Failed,
+      ShaveStatus.Completed,
+    ]);
+  });
 
   describe("createShave", () => {
     it("should create a new shave", () => {

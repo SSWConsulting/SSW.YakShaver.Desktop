@@ -39,6 +39,7 @@ import { CountdownWindow } from "./services/recording/countdown-window";
 import { RecordingService } from "./services/recording/recording-service";
 import { ScreenFrameWindow } from "./services/recording/screen-frame-window";
 import { HotkeyManager } from "./services/settings/hotkey-manager";
+import { ShaveService } from "./services/shave/shave-service";
 import { removeLegacyGitHubToken } from "./services/storage/legacy-github-token-cleanup";
 import { UserSettingsStorage } from "./services/storage/user-settings-storage";
 import { TelemetryService } from "./services/telemetry/telemetry-service";
@@ -381,6 +382,7 @@ app.whenReady().then(async () => {
   // Initialize database on startup with automatic backup and rollback
   try {
     await initDatabase();
+    ShaveService.getInstance().failUnfinishedShaves();
   } catch (error) {
     console.error("Failed to initialize database:", error);
 

@@ -208,7 +208,7 @@
   "orchestrator": {
     "descriptions": {
       "openai": "使用内置的语言模型流程创建工作项（默认）。",
-      "local-claude": "使用本地无界面的 `claude` 进程创建工作项。需要安装 `claude` CLI 并将其加入 PATH，还需要配置 OpenAI/Azure 语言模型来验证结果。在“询问”审批模式下只会运行白名单中的工具（运行时不会弹出审批提示），且无法使用 YakShaver 内置的截图工具。",
+      "local-claude": "使用本地无界面的 `claude` 进程创建工作项。需要安装 `claude` CLI 并将其加入 PATH，还需要配置 OpenAI/Azure 语言模型来验证结果。不在白名单中的工具会请你审批，与 OpenAI 相同。",
       "cloud-360": "在云端沙盒中处理录制内容（无需本地 Claude CLI）。需要先登录，并在录制前选择 GitHub 项目。"
     },
     "loadFailed": "无法加载编排器设置：{{error}}",

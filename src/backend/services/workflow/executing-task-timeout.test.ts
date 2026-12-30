@@ -85,6 +85,52 @@ describe("runManualLoopWithTimeout — #698 wall-clock guard on the Executing Ta
     expect(capturedSignal?.aborted).toBe(true);
   });
 
+  it("does not report a timeout for a question that is closed after the run has ended", async () => {
+    let answer: (() => void) | undefined;
+    let signal: AbortSignal | undefined;
+    const orchestrator: IBacklogOrchestrator = {
+      manualLoopAsync: vi.fn().mockImplementation(async (_transcript, _upload, options) => {
+        signal = options.signal;
+        void options.waitForUser(
+          () =>
+            new Promise<void>((resolve) => {
+              answer = resolve;
+            }),
+        );
+        return { text: "", backlogActionSucceeded: false, terminationReason: "unknown" };
+      }),
+    };
+
+    await runManualLoopWithTimeout(orchestrator, "transcript", undefined, {}, 5_000);
+    answer?.();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(signal?.aborted).toBe(false);
+  });
+
+  it("ends as cancelled when the caller stops the run, also while a question is open", async () => {
+    const stop = new AbortController();
+    let signal: AbortSignal | undefined;
+    const orchestrator: IBacklogOrchestrator = {
+      manualLoopAsync: vi.fn().mockImplementation((_transcript, _upload, options) => {
+        signal = options.signal;
+        return options.waitForUser(() => new Promise(() => {}));
+      }),
+    };
+
+    const resultPromise = runManualLoopWithTimeout(
+      orchestrator,
+      "transcript",
+      undefined,
+      { signal: stop.signal },
+      5_000,
+    );
+    stop.abort();
+
+    expect((await resultPromise).terminationReason).toBe("cancelled");
+    expect(signal?.aborted).toBe(true);
+  });
+
   it("re-throws non-timeout errors from the loop unchanged", async () => {
     const orchestrator: IBacklogOrchestrator = {
       manualLoopAsync: vi.fn().mockRejectedValue(new Error("LLM client not initialized")),

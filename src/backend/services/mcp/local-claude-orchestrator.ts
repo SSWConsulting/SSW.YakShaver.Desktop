@@ -64,6 +64,23 @@ const defaultClaudeSpawner: IProcessSpawner = {
     }),
 };
 
+/**
+ * Ends the process and everything it started. On Windows `child.kill()` would only end the shell that
+ * `defaultClaudeSpawner` needs there, and leave Claude itself running.
+ */
+export function killProcessTree(child: ChildProcess): void {
+  if (process.platform !== "win32" || child.pid === undefined) {
+    child.kill();
+    return;
+  }
+  // Once the process is gone, Windows can give its id to another program.
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
+    "error",
+    () => child.kill(),
+  );
+}
+
 /** Claude Code sends plain HTTP through the user's proxy too, which cannot reach this machine. */
 export function withLocalhostUnproxied(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const existing = env.NO_PROXY ?? env.no_proxy;
@@ -189,7 +206,7 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
       options.videoFilePath,
     );
 
-    // Aborted when the user presses Stop in an approval dialog.
+    // Aborted when the user presses Stop in an approval dialog, and when the run has ended.
     const stop = new AbortController();
     const toolBridge = new McpToolBridge(
       manager,
@@ -223,6 +240,8 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
       );
       return await this.runClaude(argv, videoTranscription, options, stop.signal);
     } finally {
+      // Closes a dialog that is still open, so that approving it cannot file an item any more.
+      stop.abort();
       frontDoor.close();
       await Promise.all([
         fs.unlink(tmpConfigPath).catch(() => {
@@ -238,7 +257,8 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
   /** Asks the user about each tool that is not whitelisted, like the OpenAI loop does. */
   private createApprovalGate(options: ManualLoopOptions, stop: AbortController): ToolApprovalGate {
     const refuse = (error: string) => ({ ok: false, notApproved: true, error }) as const;
-    const hasEnded = () => stop.signal.aborted || options.signal?.aborted;
+    const endSignal = options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal;
+    const hasEnded = () => endSignal.aborted;
 
     const askUser: ToolApprovalGate = async (toolName, args) => {
       if (hasEnded()) return refuse("The run has ended.");
@@ -247,8 +267,10 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
         UserInteractionService.getInstance().requestToolApproval(toolName, args, {
           message: `Approval required to run ${toolName}`,
           shaveId: options.shaveId,
+          signal: endSignal,
         });
       const decision = await (options.waitForUser?.(askForApproval) ?? askForApproval());
+      if (hasEnded()) return refuse("The run has ended.");
 
       if (decision.kind === "deny_stop") {
         const feedback = decision.feedback?.trim();
@@ -279,7 +301,7 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
         );
       }
 
-      return hasEnded() ? refuse("The run has ended.") : undefined;
+      return undefined;
     };
 
     // Claude can call several tools at once, but the UI shows one dialog, so ask one at a time.
@@ -443,7 +465,7 @@ ${videoEmbeddingRules}`;
       // stalled `claude -p` never lingers as an orphan after we stop awaiting it.
       const killChild = () => {
         try {
-          child.kill();
+          killProcessTree(child);
         } catch {
           /* the child may already be gone — best effort */
         }

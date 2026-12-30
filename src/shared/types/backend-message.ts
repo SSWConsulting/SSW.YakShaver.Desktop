@@ -43,6 +43,8 @@ export const BACKEND_MESSAGE_PARAMS = {
   "workflow.taskTimedOut": [],
   "workflow.noWorkItem": [],
   "workflow.projectsUnavailable": ["detail"],
+  "workflow.cannotStop": [],
+  "workflow.cannotRetryShave": [],
   "recording.permissionDenied": [],
   "recording.noSources": [],
   "recording.sourceNotFound": [],

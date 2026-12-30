@@ -38,7 +38,10 @@ describe("PromptManager.getAllPrompts", () => {
   it("tries once more when the portal cannot be reached", async () => {
     mocks.fetchProjectSummaries.mockRejectedValueOnce(new Error("connect ETIMEDOUT"));
 
-    expect(await PromptManager.getInstance().getAllPrompts()).toEqual([REMOTE]);
+    expect(await PromptManager.getInstance().getAllPrompts()).toEqual({
+      prompts: [REMOTE],
+      portalUnavailable: false,
+    });
   });
 
   it("fails when the projects cannot be loaded, instead of reporting that there are none", async () => {
@@ -51,10 +54,23 @@ describe("PromptManager.getAllPrompts", () => {
     expect(mocks.fetchProjectSummaries).toHaveBeenCalledTimes(2);
   });
 
+  it("still offers local prompts when the portal cannot be reached", async () => {
+    mocks.fetchProjectSummaries.mockRejectedValue(new Error("connect ETIMEDOUT"));
+    mocks.getLocal.mockResolvedValue([{ id: "l1", name: "Local" }]);
+
+    expect(await PromptManager.getInstance().getAllPrompts()).toEqual({
+      prompts: [{ id: "l1", name: "Local", description: undefined, source: "local" }],
+      portalUnavailable: true,
+    });
+  });
+
   it("does not ask the portal when the user is signed out", async () => {
     mocks.isAuthenticated.mockResolvedValue(false);
 
-    expect(await PromptManager.getInstance().getAllPrompts()).toEqual([]);
+    expect(await PromptManager.getInstance().getAllPrompts()).toEqual({
+      prompts: [],
+      portalUnavailable: false,
+    });
     expect(mocks.fetchProjectSummaries).not.toHaveBeenCalled();
   });
 });
