@@ -21,7 +21,7 @@ import {
 
 interface ParsedShaveOutput {
   status: ShaveStatus;
-  workItemUrl: string;
+  workItemUrl?: string;
 }
 
 /**
@@ -41,7 +41,7 @@ function parseShaveOutput(finalOutput: string): ParsedShaveOutput | null {
     return {
       status:
         llmOutput.Status?.toLowerCase() === "fail" ? ShaveStatus.Failed : ShaveStatus.Completed,
-      workItemUrl: llmOutput.URL || "",
+      workItemUrl: llmOutput.URL || undefined,
     };
   } catch (e) {
     console.error("[Shave] Failed to parse finalOutput as JSON:", e);
@@ -243,7 +243,8 @@ export function useShaveManager() {
 
         await ipcClient.shave.update(shaveId, {
           shaveStatus,
-          workItemUrl: parsedOutput.workItemUrl,
+          // Without a link, keep the one the backend may have saved from the portal's record.
+          ...(parsedOutput.workItemUrl ? { workItemUrl: parsedOutput.workItemUrl } : {}),
         });
       }
     } catch (error) {

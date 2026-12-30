@@ -4,16 +4,52 @@ import { basename } from "node:path";
 import FormData from "form-data";
 import { z } from "zod";
 import { config } from "../../config/env";
+import { delay } from "../../utils/async-utils";
 import { formatAndReportError } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
+
+const CONNECT_RETRY_DELAY_MS = 1000;
+
+interface PortalRequestOptions {
+  body?: string | Buffer;
+  headers?: Record<string, string>;
+}
+
+/** The connection was never opened, so the portal cannot have received the request. */
+function isConnectError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "syscall" in error &&
+    (error.syscall === "connect" || error.syscall === "getaddrinfo")
+  );
+}
+
+/**
+ * Makes a request to the portal API. Tries once more when the connection could not be opened; any
+ * other failure is not repeated, because the portal may have processed the request.
+ */
+async function makePortalRequest(
+  endpoint: string,
+  options: PortalRequestOptions,
+  accessToken: string,
+): Promise<string> {
+  try {
+    return await sendPortalRequest(endpoint, options, accessToken);
+  } catch (error) {
+    if (!isConnectError(error)) throw error;
+    console.warn(`[Portal] Could not connect for ${endpoint}, trying once more:`, error);
+    await delay(CONNECT_RETRY_DELAY_MS);
+    return await sendPortalRequest(endpoint, options, accessToken);
+  }
+}
 
 /**
  * Makes an HTTP request to the portal API using Node.js https module
  * This provides better SSL certificate handling for localhost development
  */
-async function makePortalRequest(
+async function sendPortalRequest(
   endpoint: string,
-  options: { body?: string | Buffer; headers?: Record<string, string> },
+  options: PortalRequestOptions,
   accessToken: string,
 ): Promise<string> {
   const apiUrl = config.portalApiUrl();
