@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // recording-service.ts imports electron + ../../index purely for source listing;
@@ -122,5 +123,21 @@ describe("RecordingService error codes", () => {
       error: "No video data provided",
       errorCode: "recording.noVideoData",
     });
+  });
+
+  it("saves a recording that ends with an empty track fragment so that ffmpeg can open it", async () => {
+    // moof > traf > trun with 0 samples
+    const recording = Buffer.from(
+      "000000206d6f6f660000001874726166000000107472756e0000000000000000",
+      "hex",
+    );
+    const service = RecordingService.getInstance();
+
+    const result = await service.handleStopRecording(new Uint8Array(recording));
+
+    const saved = await readFile(result.filePath ?? "");
+    await service.cleanupTempFile(result.filePath ?? "");
+    expect(saved.toString("latin1", 12, 16)).toBe("free");
+    expect(saved).toHaveLength(recording.length);
   });
 });
