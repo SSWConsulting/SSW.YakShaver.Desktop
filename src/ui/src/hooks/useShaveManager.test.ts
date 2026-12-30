@@ -9,7 +9,7 @@ vi.mock("../services/ipc-client", () => ({
   ipcClient: { shave: { update, getById: vi.fn() }, workflow: { onProgressNeo } },
 }));
 
-function finishRun(finalOutput: string) {
+function makeState(finalOutput: string) {
   const state = Object.fromEntries(
     WORKFLOW_STAGE_ORDER.map((stage) => [
       stage,
@@ -17,8 +17,12 @@ function finishRun(finalOutput: string) {
     ]),
   );
   state.executing_task.payload = JSON.stringify({ finalOutput });
+  return state;
+}
+
+function finishRun(finalOutput: string) {
   renderHook(() => useShaveManager());
-  onProgressNeo.mock.calls[0][0]({ shaveId: "shave-1", state });
+  onProgressNeo.mock.calls[0][0]({ shaveId: "shave-1", state: makeState(finalOutput) });
 }
 
 describe("useShaveManager", () => {
@@ -44,5 +48,43 @@ describe("useShaveManager", () => {
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update.mock.calls).toEqual([["shave-1", { shaveStatus: "Completed" }]]);
+  });
+
+  describe("when the video is uploaded again for an existing work item", () => {
+    const failedUpload = makeState('{"Status":"Success"}');
+    failedUpload.uploading_video.status = "failed";
+    failedUpload.updating_metadata.status = "skipped";
+    const uploading = makeState('{"Status":"Success"}');
+    uploading.uploading_video.status = "in_progress";
+    uploading.updating_metadata.status = "not_started";
+
+    it("saves the status again when the upload fails a second time", async () => {
+      renderHook(() => useShaveManager());
+      const send = (state: unknown) =>
+        onProgressNeo.mock.calls[0][0]({ shaveId: "shave-1", state });
+
+      send(failedUpload);
+      send(uploading);
+      send(failedUpload);
+
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+      expect(update).toHaveBeenLastCalledWith("shave-1", { shaveStatus: "Failed" });
+    });
+
+    it("keeps the title of the work item", async () => {
+      const uploaded = makeState('{"Status":"Success"}');
+      uploaded.uploading_video.payload = JSON.stringify({
+        sourceOrigin: "upload",
+        uploadResult: { success: true, data: { url: "https://youtu.be/abc", title: "Recording" } },
+      });
+      renderHook(() => useShaveManager());
+      onProgressNeo.mock.calls[0][0]({ shaveId: "shave-1", state: uploaded });
+
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith("shave-1", { shaveStatus: "Completed" }),
+      );
+      expect(update).toHaveBeenCalledWith("shave-1", { videoEmbedUrl: "https://youtu.be/abc" });
+      expect(update).not.toHaveBeenCalledWith("shave-1", { title: "Recording" });
+    });
   });
 });

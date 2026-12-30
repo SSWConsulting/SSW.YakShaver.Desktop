@@ -4,12 +4,15 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { i18n } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { ipcClient } from "@/services/ipc-client";
 import {
   findStoppedStage,
   formatErrorMessage,
   isWorkflowFailed,
+  isWorkflowReadyForFinalOutput,
   parseWorkflowProgressNeoPayload,
+  requiredPostCreationStageFailure,
 } from "@/utils";
 import { resultError } from "@/utils/backend-message";
 import { WORKFLOW_CLEAR_EVENT_CHANNEL } from "../../types/index";
@@ -118,6 +121,10 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
     // A run the user stopped themselves is not a failure — it just ended early, and picking it
     // back up is the likely next move, so it gets its own message and a retry alongside Clear.
     const stoppedStage = findStoppedStage(state);
+    // The work item exists and only a video step failed, so this is a warning, not a failure.
+    const failedVideoStage = isWorkflowReadyForFinalOutput(state)
+      ? requiredPostCreationStageFailure(state)?.stage
+      : undefined;
 
     const handleRetryStoppedStage = async () => {
       if (!stoppedStage || !shaveId) return;
@@ -187,17 +194,33 @@ export function WorkflowProgressPanel(props: WorkflowProgressPanelProps = { mode
             )}
 
             {hasFailed && !stoppedStage && (
-              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3">
-                <div className="flex items-start gap-2 text-sm text-red-400/90">
+              <div
+                className={cn(
+                  "mt-4 flex flex-col gap-3 rounded-lg border p-3",
+                  failedVideoStage
+                    ? "border-amber-500/30 bg-amber-500/5"
+                    : "border-red-500/30 bg-red-500/5",
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex items-start gap-2 text-sm",
+                    failedVideoStage ? "text-amber-300" : "text-red-400/90",
+                  )}
+                >
                   <AlertTriangle className="size-4 mt-0.5 shrink-0" />
-                  <span>{t("progress.failed")}</span>
+                  <span>
+                    {failedVideoStage
+                      ? t(`postCreation.${failedVideoStage}`)
+                      : t("progress.failed")}
+                  </span>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleClear}
                   className="self-start"
-                  aria-label={t("progress.clearFailed")}
+                  aria-label={failedVideoStage ? undefined : t("progress.clearFailed")}
                 >
                   <X className="size-4" />
                   {t("progress.clear")}

@@ -139,6 +139,22 @@ describe("WorkflowProgressPanel — clear on processing failure (#733)", () => {
     expect(screen.getByText(/processing failed/i)).toBeInTheDocument();
   });
 
+  it("says that only the video failed when the work item exists", () => {
+    stubElectronApi();
+    render(<WorkflowProgressPanel />);
+
+    const state = makeFailedState();
+    state.executing_task = makeStep("completed", ProgressStage.EXECUTING_TASK);
+    state.updating_metadata = makeStep("skipped", ProgressStage.UPDATING_METADATA);
+    act(() => {
+      emitProgress({ shaveId: "shave-1", state });
+    });
+
+    expect(screen.getByText(/the work item was created, but uploading/i)).toBeInTheDocument();
+    expect(screen.queryByText(/processing failed/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^clear$/i })).toBeInTheDocument();
+  });
+
   it("re-populates the panel after Clear when a fresh run arrives (Clear is a soft dismiss)", async () => {
     stubElectronApi();
     const user = userEvent.setup();

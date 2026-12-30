@@ -15,6 +15,7 @@ const testState = vi.hoisted(() => ({
   updateVideoMetadata: vi.fn(),
   buildMetadata: vi.fn(),
   resolveAsync: vi.fn(),
+  markShaveVideoFilesAsDeleted: vi.fn(),
   checkpoint: {} as Record<string, unknown>,
 }));
 
@@ -43,7 +44,7 @@ vi.mock("../services/shave/shave-service", () => ({
       // Already has an embed URL, so the #808 backstop is a no-op and stays out of the way.
       getShaveById: vi.fn(() => ({ videoEmbedUrl: "https://youtube.com/watch?v=abc" })),
       attachVideoSourceToShave: vi.fn(),
-      markShaveVideoFilesAsDeleted: vi.fn(),
+      markShaveVideoFilesAsDeleted: testState.markShaveVideoFilesAsDeleted,
     }),
   },
 }));
@@ -96,8 +97,9 @@ interface TestableHandler {
 
 const RESUMED_TITLE = "🐛 The title that is actually on the issue";
 
-function makeWorkflowManager() {
+function makeWorkflowManager(failedStages: ProgressStage[] = []) {
   return {
+    getRetryableFailedStages: () => failedStages.map((stage) => ({ stage })),
     getWorkflowId: () => "shave-1",
     startStage: vi.fn(),
     completeStage: vi.fn(),
@@ -109,9 +111,8 @@ function makeWorkflowManager() {
   };
 }
 
-async function runMetadataOnlyRetry() {
+async function runMetadataOnlyRetry(workflowManager = makeWorkflowManager()) {
   const handler = new ProcessVideoIPCHandlers() as unknown as TestableHandler;
-  const workflowManager = makeWorkflowManager();
 
   await handler.processVideoSource(
     {
@@ -182,5 +183,24 @@ describe("resuming UPDATING_METADATA on its own", () => {
       expect.objectContaining({ title: "Title the model wrote for the video" }),
       "upload",
     );
+  });
+});
+
+describe("cleaning up when a run ends", () => {
+  it.each([
+    { name: "deletes the recording of a clean run", failedStages: [], deletions: 1 },
+    {
+      name: "keeps the recording while the upload can be retried",
+      failedStages: [ProgressStage.UPLOADING_VIDEO],
+      deletions: 0,
+    },
+  ])("$name", async ({ failedStages, deletions }) => {
+    testState.markShaveVideoFilesAsDeleted.mockClear();
+    testState.buildMetadata.mockResolvedValue({ snippet: {}, metadata: {} });
+    testState.updateVideoMetadata.mockResolvedValue({ success: true, origin: "upload", data: {} });
+
+    await runMetadataOnlyRetry(makeWorkflowManager(failedStages));
+
+    expect(testState.markShaveVideoFilesAsDeleted).toHaveBeenCalledTimes(deletions);
   });
 });

@@ -1015,8 +1015,11 @@ export class ProcessVideoIPCHandlers {
         }
       }
 
-      // Clean up temp files and mark DB records on successful completion
-      await this.cleanupTempFiles(shaveId);
+      // Clean up temp files and mark DB records on successful completion. A failed upload or metadata
+      // update does not end the run early, and its retry needs the recording and the checkpoints.
+      if (workflowManager.getRetryableFailedStages().length === 0) {
+        await this.cleanupTempFiles(shaveId);
+      }
 
       const workflowId = workflowManager.getWorkflowId();
       return { success: true, youtubeResult, mcpResult, workflowId };

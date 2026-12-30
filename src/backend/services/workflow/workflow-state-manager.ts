@@ -71,6 +71,19 @@ export class WorkflowStateManager {
   }
 
   /**
+   * Prepare a failed upload for a retry that keeps the work item: only the video stages run again.
+   */
+  public prepareUploadOnlyRetry(): boolean {
+    if (this.state[ProgressStage.UPLOADING_VIDEO].status !== "failed") return false;
+
+    for (const stage of [ProgressStage.UPLOADING_VIDEO, ProgressStage.UPDATING_METADATA]) {
+      this.state[stage] = { stage, status: "not_started" };
+    }
+    this.broadcast();
+    return true;
+  }
+
+  /**
    * Prepare a stage for retry by resetting it and all subsequent stages.
    */
   public prepareStageForRetry(stageKey: keyof WorkflowState): boolean {

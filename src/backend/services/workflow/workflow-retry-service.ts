@@ -114,7 +114,14 @@ export class WorkflowRetryService {
 
     const workflowManager = this.deps.getOrCreateWorkflowManager(shaveId);
 
-    const canProceed = workflowManager.prepareStageForRetry(stage);
+    // Running every stage again would file a work item that already exists a second time.
+    const uploadOnly =
+      stage === WorkflowProgressStage.UPLOADING_VIDEO &&
+      workflowManager.getStepState(WorkflowProgressStage.EXECUTING_TASK).status === "completed";
+
+    const canProceed = uploadOnly
+      ? workflowManager.prepareUploadOnlyRetry()
+      : workflowManager.prepareStageForRetry(stage);
     if (!canProceed) {
       return {
         success: false,
@@ -126,7 +133,7 @@ export class WorkflowRetryService {
 
     switch (stage) {
       case "uploading_video":
-        return this.retryUploadingVideo(workflowManager, checkpoint, shaveId);
+        return this.retryUploadingVideo(workflowManager, checkpoint, shaveId, uploadOnly);
       case "downloading_video":
         return this.retryDownloadingVideo(workflowManager, checkpoint, shaveId);
       default:
@@ -138,6 +145,7 @@ export class WorkflowRetryService {
     workflowManager: WorkflowStateManager,
     checkpoint: CheckpointData,
     shaveId: string,
+    uploadOnly: boolean,
   ): Promise<RetryResult> {
     try {
       workflowManager.startStage(WorkflowProgressStage.UPLOADING_VIDEO);
@@ -174,10 +182,16 @@ export class WorkflowRetryService {
 
       this.deps.trackTempFile(filePath, shaveId);
 
-      return this.deps.processVideoSource({ filePath, youtubeResult, shaveId }, workflowManager);
+      return this.deps.processVideoSource(
+        { filePath, youtubeResult, shaveId },
+        workflowManager,
+        uploadOnly ? WorkflowProgressStage.UPDATING_METADATA : undefined,
+      );
     } catch (error) {
       formatAndReportError(error, "retry_upload");
       workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, error);
+      // Without a video there is no metadata to update, and the run has its final result.
+      if (uploadOnly) workflowManager.skipStage(WorkflowProgressStage.UPDATING_METADATA);
       return { success: false, ...toErrorInfo(error) };
     }
   }

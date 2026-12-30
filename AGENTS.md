@@ -447,6 +447,10 @@ field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced i
 `OrchestratorBackendSetting`. Both backends return the same `MCPLoopResult`, whose
 `backlogActionSucceeded` gates COMPLETE vs FAIL.
 
+A failed video upload or metadata update does not end a run early. The recording and checkpoints are
+then kept, and once the work item exists, retrying the upload runs only the video stages
+(`prepareUploadOnlyRetry`), so that no second work item is filed.
+
 #### Work Item Title Reconciliation (who owns the title)
 
 Once a work item exists, the platform hosting it owns its title — not the workflow. After a

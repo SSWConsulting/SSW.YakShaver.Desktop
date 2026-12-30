@@ -75,7 +75,7 @@ const REQUIRED_POST_CREATION_STAGES = [
 
 export function requiredPostCreationStageFailure(
   state: WorkflowState,
-): { stage: ProgressStage; error: string } | null {
+): { stage: (typeof REQUIRED_POST_CREATION_STAGES)[number]; error: string } | null {
   for (const stage of REQUIRED_POST_CREATION_STAGES) {
     const step = state[stage];
     if (step?.status === "failed") {
