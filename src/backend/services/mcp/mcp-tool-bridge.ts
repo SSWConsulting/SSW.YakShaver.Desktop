@@ -26,6 +26,15 @@ export interface ToolBridgeSettings {
 }
 
 /**
+ * Asks the user whether a non-whitelisted tool may run. Resolves to the refusal to hand back to the
+ * model, or to undefined when the tool may run.
+ */
+export type ToolApprovalGate = (
+  toolName: string,
+  args: Record<string, unknown>,
+) => Promise<Extract<ToolCallResult, { ok: false }> | undefined>;
+
+/**
  * Bridges the app's aggregated MCP toolset to the localhost bridge endpoints
  * (`GET /tools`, `POST /tools/call`) consumed by the single `yakshaver` MCP
  * front-door (#915).
@@ -36,12 +45,14 @@ export interface ToolBridgeSettings {
  *  2. Apply the app's tool-approval policy SERVER-SIDE on every call so a
  *     headless run never hangs on an interactive prompt: `yolo` runs everything;
  *     `ask`/`wait` run only whitelisted tools, otherwise return a STRUCTURED
- *     "not approved" result.
+ *     "not approved" result. A caller inside the app can pass an `approvalGate`
+ *     instead, which asks the user in the app's own approval dialog.
  */
 export class McpToolBridge {
   constructor(
     private readonly manager: ToolBridgeManager,
     private readonly settings: ToolBridgeSettings,
+    private readonly approvalGate?: ToolApprovalGate,
   ) {}
 
   /** Aggregated tool list for `GET /tools`. Names/descriptions/schemas only. */
@@ -83,14 +94,19 @@ export class McpToolBridge {
     }
 
     const approvalMode = (await this.settings.getSettingsAsync()).toolApprovalMode;
-    if (approvalMode === "ask") {
+    if (this.approvalGate || approvalMode === "ask") {
       const whitelist = new Set(await this.manager.getWhitelistWithServerPrefixAsync());
       if (!whitelist.has(name)) {
-        return {
-          ok: false,
-          notApproved: true,
-          error: `Tool '${name}' is not approved under the 'ask' approval mode. Whitelist it in YakShaver, or switch the approval mode to 'yolo'.`,
-        };
+        if (this.approvalGate) {
+          const refusal = await this.approvalGate(name, args);
+          if (refusal) return refusal;
+        } else {
+          return {
+            ok: false,
+            notApproved: true,
+            error: `Tool '${name}' is not approved under the 'ask' approval mode. Whitelist it in YakShaver, or switch the approval mode to 'yolo'.`,
+          };
+        }
       }
     }
 

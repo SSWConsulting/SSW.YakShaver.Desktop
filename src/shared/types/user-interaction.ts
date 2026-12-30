@@ -21,7 +21,8 @@ export interface ToolApprovalPayload {
 }
 
 export interface ProjectSelectionPayload {
-  selectedProject: {
+  /** The AI's suggestion. Missing when no project matched, so the user has to choose one. */
+  selectedProject?: {
     id: string;
     name: string;
     description?: string;

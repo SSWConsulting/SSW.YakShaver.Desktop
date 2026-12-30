@@ -144,8 +144,9 @@ export class ProcessVideoIPCHandlers {
         videoUploadResult: VideoUploadResult,
         shaveId?: string,
       ) => {
+        const workflowManager = new WorkflowStateManager(shaveId);
+        let currentStage: keyof WorkflowState = WorkflowProgressStage.SELECTING_PROMPT;
         try {
-          const workflowManager = new WorkflowStateManager(shaveId);
           workflowManager.startStage(WorkflowProgressStage.SELECTING_PROMPT);
 
           const languageModelProvider = await LanguageModelProvider.getInstance();
@@ -175,6 +176,7 @@ export class ProcessVideoIPCHandlers {
             this.formatProjectDetails(projectDetails);
 
           workflowManager.completeStage(WorkflowProgressStage.SELECTING_PROMPT, projectDetails);
+          currentStage = WorkflowProgressStage.EXECUTING_TASK;
           workflowManager.startStage(WorkflowProgressStage.EXECUTING_TASK);
 
           const serverFilter = projectDetails?.selectedMcpServerIds;
@@ -205,7 +207,6 @@ export class ProcessVideoIPCHandlers {
               onStep: mcpAdapter.onStep,
             },
             executingTaskTimeoutMs,
-            () => mcpAdapter.discard(),
           );
 
           const mcpResult = loopResult.text;
@@ -239,6 +240,9 @@ export class ProcessVideoIPCHandlers {
           } satisfies RetryResult;
         } catch (error) {
           formatAndReportError(error, "rerun_task");
+          if (shouldFailStageOnUnexpectedError(workflowManager.getStepState(currentStage).status)) {
+            workflowManager.failStage(currentStage, error);
+          }
           return { success: false, ...toErrorInfo(error) } satisfies RetryResult;
         }
       },
@@ -509,16 +513,10 @@ export class ProcessVideoIPCHandlers {
     if (startFromStage && startIdx > 0) {
       const { valid, missing } = validateCheckpointData(startFromStage, checkpoint);
       if (!valid) {
-        return {
-          success: false,
-          ...toErrorInfo(
-            new AppError("workflow.cannotResume", {
-              stage: startFromStage,
-              missing: missing.join(", "),
-            }),
-          ),
-          workflowId: workflowManager.getWorkflowId(),
-        };
+        throw new AppError("workflow.cannotResume", {
+          stage: startFromStage,
+          missing: missing.join(", "),
+        });
       }
     }
 
@@ -708,6 +706,9 @@ export class ProcessVideoIPCHandlers {
         workflowManager.createCheckpoint(WorkflowProgressStage.SELECTING_PROMPT, {
           projectDetails: projectDetails
             ? {
+                // Without these two, a retried run is not sent to the portal.
+                id: projectDetails.id,
+                projectSource: projectDetails.projectSource,
                 name: projectDetails.name,
                 description: projectDetails.description,
                 desktopAgentProjectPrompt: projectDetails.desktopAgentProjectPrompt,
@@ -758,7 +759,6 @@ export class ProcessVideoIPCHandlers {
             onStep: mcpAdapter.onStep,
           },
           executingTaskTimeoutMs,
-          () => mcpAdapter.discard(),
         );
 
         mcpResult = loopResult.text;

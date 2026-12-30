@@ -262,8 +262,9 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
 
     // the orchestrator loop
     for (let i = 0; i < (options.maxToolIterations || 20); i++) {
+      options.signal?.throwIfAborted();
       const llmResponse = await MCPOrchestrator.languageModelProvider
-        .generateTextWithTools(messages, tools)
+        .generateTextWithTools(messages, tools, options.signal)
         .catch((error) => {
           console.error("[MCPOrchestrator] Error generating response from LLM:", error);
           throw error;
@@ -292,20 +293,41 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
           (await MCPOrchestrator.mcpServerManager?.getWhitelistWithServerPrefixAsync()) ?? [],
         );
         for (const toolCall of llmResponse.toolCalls) {
+          // The model can only continue once every call it made has a result.
+          const reportToolError = (error: string, advice: string) => {
+            toolActivity.push({ toolName: toolCall.toolName, ok: false, resultText: error });
+            options.onStep?.({ type: "tool_result", toolName: toolCall.toolName, error });
+            messages.push({
+              role: "tool",
+              content: [
+                {
+                  type: "tool-result",
+                  toolName: toolCall.toolName,
+                  toolCallId: toolCall.toolCallId,
+                  output: { type: "error-text", value: `${error}\n\n${advice}` },
+                },
+              ],
+            });
+          };
+
+          // An aborted run was already reported as failed, so it must not go on to file an item.
+          options.signal?.throwIfAborted();
           const isWhitelisted = toolWhiteList.has(toolCall.toolName);
           const toolStartTime = Date.now();
 
           if (!isWhitelisted) {
             const requestId = randomUUID();
 
-            const decision = await UserInteractionService.getInstance().requestToolApproval(
-              toolCall.toolName,
-              toolCall.input,
-              {
-                message: `Approval required to run ${toolCall.toolName}`,
-                shaveId: options.shaveId,
-              },
-            );
+            const askForApproval = () =>
+              UserInteractionService.getInstance().requestToolApproval(
+                toolCall.toolName,
+                toolCall.input,
+                {
+                  message: `Approval required to run ${toolCall.toolName}`,
+                  shaveId: options.shaveId,
+                },
+              );
+            const decision = await (options.waitForUser?.(askForApproval) ?? askForApproval());
 
             if (decision.kind === "deny_stop") {
               const feedback = decision.feedback?.trim();
@@ -429,6 +451,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
 
               const toolOutput = await toolToCall.execute(resolvedInput, {
                 toolCallId: toolCall.toolCallId,
+                abortSignal: options.signal,
               } as ToolExecutionOptions);
 
               const rawOutputText =
@@ -528,11 +551,19 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 },
               });
 
-              throw toolError;
+              if (options.signal?.aborted) throw toolError;
+              reportToolError(
+                errorMessage,
+                "The call may still have taken effect. If it creates or changes something, check for that before you try again.",
+              );
             }
           } else {
             console.warn(
               `[MCPOrchestrator] Tool '${toolCall.toolName}' not found or has no execute method`,
+            );
+            reportToolError(
+              `Tool ${toolCall.toolName} is not available.`,
+              "Use one of the tools you were given.",
             );
           }
         }

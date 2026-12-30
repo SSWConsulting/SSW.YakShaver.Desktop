@@ -41,7 +41,8 @@
     "outOfRoom": "The AI workflow ran out of room before it could finish creating a work item. No issue was created — please try again.",
     "contentFiltered": "The AI workflow was stopped by a content filter before a work item was created.",
     "taskTimedOut": "Executing the task took too long and timed out before a work item was created. This can happen if the AI got stuck retrying a tool or resource that isn't available — try again, optionally with a more specific prompt.",
-    "noWorkItem": "No work item was created. Your backlog connection (e.g. GitHub or Azure DevOps) may be signed out or unavailable — please reconnect and try again."
+    "noWorkItem": "No work item was created. Your backlog connection (e.g. GitHub or Azure DevOps) may be signed out or unavailable — please reconnect and try again.",
+    "projectsUnavailable": "YakShaver could not load your projects from the portal ({{detail}}). Check your internet connection and try again."
   },
   "recording": {
     "permissionDenied": "MacOS - Permission required to record screen.",
@@ -89,6 +90,7 @@
     "versionCheckFailed": "Claude Code CLI was found but `claude --version` exited with an error. Reinstall the CLI, or switch Orchestrator to OpenAI in Settings.",
     "timedOut": "Claude Code run timed out after {{seconds}}s with no result. The Claude CLI or an MCP tool may be stalled — try again, or switch Orchestrator to OpenAI in Settings.",
     "startFailed": "Failed to start Claude Code: {{detail}}",
+    "bridgeNotRunning": "Claude Code can't reach YakShaver's tools because the app's local connection is not running. Restart YakShaver, or switch the Orchestrator to OpenAI in Settings.",
     "exited": "Claude Code process exited with code {{exitCode}}. Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings.",
     "exitedWithOutput": "Claude Code process exited with code {{exitCode}}. Error: {{detail}} Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings."
   },

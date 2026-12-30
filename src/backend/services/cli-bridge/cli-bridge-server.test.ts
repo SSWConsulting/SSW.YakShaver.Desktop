@@ -1,5 +1,7 @@
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CliBridgeTokenFileSchema } from "../../../shared/cli-bridge/protocol";
 import type { BridgeServices } from "./bridge-router";
@@ -161,6 +163,96 @@ describe("CliBridgeServer", () => {
     const filePath = join(TEST_USER_DATA, "yakshaver-tokens", "cli-bridge.json");
     await server.stop();
     await expect(fs.access(filePath)).rejects.toThrow();
+  });
+});
+
+describe("CliBridgeServer.openFrontDoor", () => {
+  let server: CliBridgeServer;
+  const callTool = vi.fn();
+  const tools = {
+    listTools: async () => [
+      { name: "GitHub__create_issue", description: "Create", inputSchema: { type: "object" } },
+    ],
+    callTool,
+  };
+
+  beforeEach(async () => {
+    // @ts-expect-error reset private static for isolation
+    CliBridgeServer.instance = null;
+    server = CliBridgeServer.getInstance(makeServices());
+    callTool.mockReset();
+  });
+
+  afterEach(async () => {
+    await server.stop();
+    await fs.rm(TEST_USER_DATA, { recursive: true, force: true });
+  });
+
+  function post(url: string, headers: Record<string, string>) {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+  }
+
+  it("serves the run's tools to an MCP client over HTTP", async () => {
+    await server.start();
+    const frontDoor = server.openFrontDoor(tools);
+    callTool.mockResolvedValueOnce({ ok: true, result: "created #5" });
+    callTool.mockResolvedValueOnce({ ok: false, notApproved: true, error: "wrong repo" });
+
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(frontDoor.url), {
+        requestInit: { headers: frontDoor.headers },
+      }),
+    );
+
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual([
+      "GitHub__create_issue",
+    ]);
+    const call = { name: "GitHub__create_issue", arguments: { title: "Bug" } };
+    expect(await client.callTool(call)).toMatchObject({
+      content: [{ type: "text", text: "created #5" }],
+    });
+    expect(callTool).toHaveBeenCalledWith("GitHub__create_issue", { title: "Bug" });
+    expect(await client.callTool(call)).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: "Tool not approved: wrong repo" }],
+    });
+    await client.close();
+  });
+
+  it("only accepts the run's own token, which opens nothing else on the bridge", async () => {
+    await server.start();
+    const { port, token } = await readToken();
+    const frontDoor = server.openFrontDoor(tools);
+
+    expect((await post(frontDoor.url, frontDoor.headers)).status).toBe(200);
+    expect((await post(frontDoor.url, {})).status).toBe(401);
+    expect((await post(frontDoor.url, { Authorization: `Bearer ${token}` })).status).toBe(401);
+    const settings = await fetch(`http://127.0.0.1:${port}/settings`, {
+      headers: frontDoor.headers,
+    });
+    expect(settings.status).toBe(401);
+  });
+
+  it("refuses the run's token once the run has closed it", async () => {
+    await server.start();
+    const frontDoor = server.openFrontDoor(tools);
+
+    frontDoor.close();
+
+    expect((await post(frontDoor.url, frontDoor.headers)).status).toBe(401);
+  });
+
+  it("says so when the bridge is not running, instead of giving Claude a dead address", () => {
+    expect(() => server.openFrontDoor(tools)).toThrow(/local connection/);
   });
 });
 

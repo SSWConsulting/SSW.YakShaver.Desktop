@@ -1,18 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanguageModelProvider } from "../mcp/language-model-provider";
 import { PromptSelectionService } from "./prompt-selection-service";
 import { WorkflowCancelledError } from "./workflow-cancelled-error";
 
 const requestProjectSelection = vi.fn();
+const getAllPrompts = vi.fn();
 
 // The real PromptManager reaches for portal auth/config/storage singletons; the selection logic
 // under test only needs the prompt list and the details lookup.
 vi.mock("../prompt/prompt-manager", () => ({
   PromptManager: {
     getInstance: () => ({
-      getAllPrompts: async () => [
-        { id: "proj-1", name: "My Project", description: "The primary project", source: "local" },
-      ],
+      getAllPrompts: () => getAllPrompts(),
       getProjectDetails: async () => ({
         id: "proj-1",
         name: "My Project",
@@ -26,11 +25,23 @@ vi.mock("../user-interaction/user-interaction-service", () => ({
   UserInteractionService: { getInstance: () => ({ requestProjectSelection }) },
 }));
 
-function makeModelProvider(): LanguageModelProvider {
-  return {
-    generateObject: vi.fn().mockResolvedValue({ id: "proj-1", reason: "Best match" }),
-  } as unknown as LanguageModelProvider;
+const PROJECT = {
+  id: "proj-1",
+  name: "My Project",
+  description: "The primary project",
+  source: "local",
+};
+
+function makeModelProvider(
+  generateObject = vi.fn().mockResolvedValue({ id: "proj-1", reason: "Best match" }),
+): LanguageModelProvider {
+  return { generateObject } as unknown as LanguageModelProvider;
 }
+
+beforeEach(() => {
+  requestProjectSelection.mockReset();
+  getAllPrompts.mockReset().mockResolvedValue([PROJECT]);
+});
 
 describe("PromptSelectionService stop handling", () => {
   it("aborts the workflow when the user stops from the confirmation dialog", async () => {
@@ -65,5 +76,35 @@ describe("PromptSelectionService stop handling", () => {
 
     expect(details?.name).toBe("My Project");
     expect(details?.selectionReason).toBe("Best match");
+  });
+});
+
+describe("PromptSelectionService without a matching project", () => {
+  const select = (provider: LanguageModelProvider) =>
+    PromptSelectionService.getInstance().getConfirmedProjectDetails(provider, "a transcript");
+
+  it.each([
+    [
+      "the model finds no relevant project",
+      vi.fn().mockResolvedValue({ id: "0000-0000-0000-0000", reason: "None fits" }),
+    ],
+    ["the model request fails", vi.fn().mockRejectedValue(new Error("offline"))],
+  ])("asks the user to choose when %s", async (_case, generateObject) => {
+    requestProjectSelection.mockResolvedValueOnce({ kind: "select", projectId: "proj-1" });
+
+    const details = await select(makeModelProvider(generateObject));
+
+    expect(requestProjectSelection).toHaveBeenCalledWith(
+      { selectedProject: undefined, allProjects: [PROJECT] },
+      expect.anything(),
+    );
+    expect(details?.name).toBe("My Project");
+  });
+
+  it("does not open an empty dialog when there is no project to choose from", async () => {
+    getAllPrompts.mockResolvedValue([]);
+
+    expect(await select(makeModelProvider())).toBeNull();
+    expect(requestProjectSelection).not.toHaveBeenCalled();
   });
 });

@@ -30,9 +30,9 @@ MCP
   remove/enable/update also accept --name <name> instead of a positional <id>
   (resolved against the server list; errors if the name is missing or ambiguous).
 
-MCP FRONT-DOOR (internal — used by the Claude Code orchestrator)
+MCP FRONT-DOOR (for other MCP clients)
   yakshaver mcp-serve                       # run the stdio MCP server that proxies
-                                            # the app's aggregated toolset to Claude
+                                            # the app's aggregated toolset
 
 CONFIG
   yakshaver config get [llm|orchestrator|settings]   # defaults to settings

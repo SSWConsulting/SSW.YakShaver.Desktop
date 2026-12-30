@@ -86,15 +86,21 @@ export class LanguageModelProvider {
   public async generateTextWithTools(
     messages: ModelMessage[],
     tools?: ToolSet,
+    abortSignal?: AbortSignal,
   ): Promise<Awaited<ReturnType<typeof generateText>>> {
     if (!this.languageModel) {
       throw new Error("[LanguageModelProvider]: LLM client not initialized");
     }
 
     // remove 'execute' functions from tools before passing to generateText to prevent ai sdk auto execute the tool
-    const sanitizedTools = tools
+    // OpenAI treats a tool without `strict` as strict, and then requires every optional argument. The
+    // model fills those in with made-up values, which servers such as GitHub's reject.
+    const sanitizedTools: ToolSet | undefined = tools
       ? Object.fromEntries(
-          Object.entries(tools).map(([name, { execute, ...rest }]) => [name, rest]),
+          Object.entries(tools).map(([name, { execute, ...rest }]) => [
+            name,
+            { ...rest, strict: false },
+          ]),
         )
       : undefined;
 
@@ -102,6 +108,7 @@ export class LanguageModelProvider {
       model: this.languageModel,
       messages: messages,
       tools: sanitizedTools,
+      abortSignal,
     });
 
     return response;

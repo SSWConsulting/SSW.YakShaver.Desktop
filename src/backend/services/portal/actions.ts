@@ -68,9 +68,11 @@ async function makePortalRequest(
   });
 }
 
+// The portal's ids are sequential GUIDs. `z.uuid()` rejects those, because their version and variant
+// digits can be anything.
 export const WorkItemDtoSchema = z.object({
   projectName: z.string(),
-  projectId: z.uuid(),
+  projectId: z.guid(),
   title: z.string(),
   description: z.string(),
   workItemUrl: z.string().nullable(),
@@ -83,7 +85,7 @@ export const WorkItemDtoSchema = z.object({
 export type WorkItemDto = z.infer<typeof WorkItemDtoSchema>;
 
 const PostTaskRecordResponseSchema = z.object({
-  workItemId: z.uuid(),
+  workItemId: z.guid(),
 });
 
 /**

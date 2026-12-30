@@ -41,7 +41,8 @@
     "outOfRoom": "AI 工作流在创建完工作项之前就达到了长度或步数上限。没有创建任何 Issue，请重试。",
     "contentFiltered": "AI 工作流在创建工作项之前被内容过滤器停止。",
     "taskTimedOut": "执行任务耗时过长，在创建工作项之前就超时了。AI 反复重试不可用的工具或资源时可能出现这种情况。请重试，也可以提供更具体的提示词。",
-    "noWorkItem": "没有创建工作项。你的待办列表连接（例如 GitHub 或 Azure DevOps）可能已退出登录或不可用，请重新连接后重试。"
+    "noWorkItem": "没有创建工作项。你的待办列表连接（例如 GitHub 或 Azure DevOps）可能已退出登录或不可用，请重新连接后重试。",
+    "projectsUnavailable": "无法从门户加载你的项目（{{detail}}）。请检查网络连接后重试。"
   },
   "recording": {
     "permissionDenied": "macOS 需要授予屏幕录制权限。",
@@ -89,6 +90,7 @@
     "versionCheckFailed": "找到了 Claude Code CLI，但运行 `claude --version` 时出错。请重新安装 CLI，或在设置中将编排器切换为 OpenAI。",
     "timedOut": "Claude Code 运行了 {{seconds}} 秒仍没有结果，已超时。Claude CLI 或某个 MCP 工具可能卡住了，请重试，或在设置中将编排器切换为 OpenAI。",
     "startFailed": "无法启动 Claude Code：{{detail}}",
+    "bridgeNotRunning": "应用的本地连接没有运行，Claude Code 无法使用 YakShaver 的工具。请重启 YakShaver，或在设置中将编排器切换为 OpenAI。",
     "exited": "Claude Code 进程已退出，退出代码为 {{exitCode}}。Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。",
     "exitedWithOutput": "Claude Code 进程已退出，退出代码为 {{exitCode}}。错误：{{detail}} Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。"
   },

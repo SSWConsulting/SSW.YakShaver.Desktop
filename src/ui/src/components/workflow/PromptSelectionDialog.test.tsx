@@ -118,3 +118,39 @@ describe("PromptSelectionDialog (#967)", () => {
     expect(screen.getByText("Other Project")).toBeInTheDocument();
   });
 });
+
+describe("PromptSelectionDialog without a suggested project", () => {
+  function renderWithoutSuggestion() {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const request = makeRequest();
+    const { allProjects } = request.payload as ProjectSelectionPayload;
+    render(
+      <PromptSelectionDialog
+        request={{ ...request, payload: { allProjects } }}
+        onSubmit={onSubmit}
+      />,
+    );
+    return onSubmit;
+  }
+
+  it("opens on the list and submits the project the user picks", async () => {
+    const user = userEvent.setup();
+    const onSubmit = renderWithoutSuggestion();
+
+    expect(screen.getByText(/couldn't match this recording to a project/i)).toBeInTheDocument();
+    await user.click(screen.getByText("Other Project"));
+    await user.click(screen.getByRole("button", { name: "Select Prompt" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ kind: "select", projectId: "proj-2" });
+  });
+
+  it("offers Stop, because there is no confirmation to go back to", async () => {
+    const user = userEvent.setup();
+    const onSubmit = renderWithoutSuggestion();
+
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ kind: "stop" });
+  });
+});

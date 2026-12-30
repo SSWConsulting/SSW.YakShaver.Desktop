@@ -68,7 +68,7 @@ vi.mock("../services/backlog/backlog-item-resolver", () => ({
 }));
 vi.mock("../services/workflow/mcp-workflow-adapter", () => ({
   McpWorkflowAdapter: vi.fn().mockImplementation(function McpWorkflowAdapter() {
-    return { onStep: vi.fn(), discard: vi.fn() };
+    return { onStep: vi.fn() };
   }),
 }));
 vi.mock("../services/workflow/workflow-retry-service", () => ({

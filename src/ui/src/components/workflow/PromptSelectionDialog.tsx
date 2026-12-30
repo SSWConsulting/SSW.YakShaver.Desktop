@@ -45,8 +45,9 @@ export function PromptSelectionDialog({
   const [localError, setLocalError] = useState<string | null>(null);
   const [autoApprovalCountdown, setAutoApprovalCountdown] = useState<number | null>(null);
 
-  // View state: 'confirm' or 'select'
-  const [view, setView] = useState<"confirm" | "select">("confirm");
+  // View state: 'confirm' or 'select'. Without a suggestion there is nothing to confirm.
+  const initialView = initialProject ? "confirm" : "select";
+  const [view, setView] = useState<"confirm" | "select">(initialView);
 
   // Selection state
   const [searchQuery, setSearchQuery] = useState("");
@@ -60,10 +61,10 @@ export function PromptSelectionDialog({
     setPendingAction(null);
     setLocalError(null);
     setAutoApprovalCountdown(null);
-    setView("confirm");
+    setView(initialView);
     setSearchQuery("");
     setTempSelectedProjectId(null);
-  }, [request]);
+  }, [request, initialView]);
 
   const resolveSelection = useCallback(
     async (projectId: string) => {
@@ -99,7 +100,7 @@ export function PromptSelectionDialog({
       return;
     }
 
-    if (!autoApproveAt) {
+    if (!autoApproveAt || !initialProject) {
       setAutoApprovalCountdown(null);
       return;
     }
@@ -126,7 +127,7 @@ export function PromptSelectionDialog({
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
     };
-  }, [autoApproveAt, resolveSelection, initialProject.id, view]);
+  }, [autoApproveAt, resolveSelection, initialProject, view]);
 
   const lowerQuery = searchQuery.toLowerCase();
   const filteredProjects = allProjects
@@ -147,10 +148,32 @@ export function PromptSelectionDialog({
       return a.name.localeCompare(b.name);
     });
 
+  const stopButton = (
+    <Button
+      type="button"
+      variant="destructiveOutline"
+      className="sm:mr-auto"
+      disabled={submitting}
+      onClick={(e) => {
+        e.preventDefault();
+        void stopWorkflow();
+      }}
+    >
+      {pendingAction === "stop" ? (
+        <>
+          <LoadingState inline />
+          {t("stopping")}
+        </>
+      ) : (
+        t("stop")
+      )}
+    </Button>
+  );
+
   return (
     <AlertDialog open={true}>
       <AlertDialogContent className="sm:max-w-125">
-        {view === "confirm" ? (
+        {view === "confirm" && initialProject ? (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle>{t("project.confirmTitle")}</AlertDialogTitle>
@@ -191,25 +214,7 @@ export function PromptSelectionDialog({
             {displayError && <p className="text-destructive text-sm font-medium">{displayError}</p>}
 
             <AlertDialogFooter className="mt-4">
-              <Button
-                type="button"
-                variant="destructiveOutline"
-                className="sm:mr-auto"
-                disabled={submitting}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void stopWorkflow();
-                }}
-              >
-                {pendingAction === "stop" ? (
-                  <>
-                    <LoadingState inline />
-                    {t("stopping")}
-                  </>
-                ) : (
-                  t("stop")
-                )}
-              </Button>
+              {stopButton}
               <Button
                 variant="outline"
                 disabled={submitting}
@@ -243,6 +248,7 @@ export function PromptSelectionDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("project.selectTitle")}</AlertDialogTitle>
               <AlertDialogDescription>
+                {!initialProject && <>{t("project.noMatch")} </>}
                 {t("project.selectDescription")}{" "}
                 <span className="text-foreground/60">{t("project.sourceHint")}</span>
               </AlertDialogDescription>
@@ -318,17 +324,21 @@ export function PromptSelectionDialog({
             )}
 
             <AlertDialogFooter className="mt-4">
-              <Button
-                variant="ghost"
-                disabled={submitting}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setView("confirm");
-                  setTempSelectedProjectId(null);
-                }}
-              >
-                {t("common:cancel")}
-              </Button>
+              {initialProject ? (
+                <Button
+                  variant="ghost"
+                  disabled={submitting}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setView("confirm");
+                    setTempSelectedProjectId(null);
+                  }}
+                >
+                  {t("common:cancel")}
+                </Button>
+              ) : (
+                stopButton
+              )}
               <Button
                 disabled={submitting || !tempSelectedProjectId}
                 onClick={(e) => {

@@ -1,4 +1,3 @@
-import { withTimeout } from "../../utils/async-utils";
 import type { VideoUploadResult } from "../auth/types";
 import type {
   IBacklogOrchestrator,
@@ -7,24 +6,16 @@ import type {
 } from "../mcp/backlog-orchestrator";
 
 /**
- * Runs the Executing Task loop with a wall-clock timeout (#698). Neither orchestrator backend
- * guarantees it returns in bounded time on its own: the in-process OpenAI/Azure loop
- * (`MCPOrchestrator`) has only a 20-iteration safety cap and does not read `options.signal` at
- * all, so a single stuck LLM/tool round-trip (e.g. repeatedly retrying a tool or resource that
- * doesn't exist) can hang indefinitely with no error and no way to retry. Racing the call against
- * a timer here guarantees the EXECUTING_TASK stage always settles — the timeout fails the stage
- * with a clear `terminationReason: "timeout"` instead of leaving the UI spinning for 30+ minutes.
+ * Runs the Executing Task loop with a time limit (#698), so a stuck LLM or tool round-trip fails
+ * the stage with `terminationReason: "timeout"` instead of leaving the UI spinning.
  *
- * On timeout we also fire `signal`, which `LocalClaudeOrchestrator` already honours (killing the
- * spawned child); `MCPOrchestrator` ignores it, so its underlying HTTP call may keep running
- * detached in the background — the same accepted tradeoff `LocalClaudeOrchestrator`'s own
- * internal timeout makes, since abandoning a hung call is strictly better than never surfacing an
- * error at all. Callers should also pass `onTimeout` to detach whatever was observing the call
- * (see the parameter doc below) so a late completion from the detached call can't corrupt state a
- * subsequent retry is by then relying on.
- *
- * Extracted as a standalone function (rather than a private method) so the timeout/race behaviour
- * is unit-testable without standing up `ProcessVideoIPCHandlers` and its Electron dependencies.
+ * - The limit covers the agent's own work. Time spent waiting for the user to answer an approval
+ *   dialog does not count: the orchestrator wraps those waits in `options.waitForUser`.
+ * - On timeout the `signal` is aborted. `LocalClaudeOrchestrator` kills its child process and
+ *   `MCPOrchestrator` stops before its next model turn or tool call.
+ * - Steps can still arrive after the run has ended: from a call in flight at the timeout, or as
+ *   buffered output of a stopped Claude Code. They are dropped here, because they would set the
+ *   finished stage back to "in_progress", and a retry of the same shave uses the same stage.
  */
 export async function runManualLoopWithTimeout(
   orchestrator: IBacklogOrchestrator,
@@ -32,44 +23,64 @@ export async function runManualLoopWithTimeout(
   videoUploadResult: VideoUploadResult | undefined,
   options: ManualLoopOptions | undefined,
   timeoutMs: number,
-  /**
-   * Called synchronously right when the timeout fires, before this function returns. Lets the
-   * caller detach/mute whatever was observing the abandoned `manualLoopAsync` call (e.g.
-   * `McpWorkflowAdapter.discard()`) so a late completion from a backend that ignores `signal`
-   * (`MCPOrchestrator`) can't write into a `WorkflowStateManager` that a subsequent retry for the
-   * same shave is by then using — see the class-level comment on `McpWorkflowAdapter`.
-   */
-  onTimeout?: () => void,
 ): Promise<MCPLoopResult> {
   const controller = new AbortController();
+  const { signal } = controller;
 
+  let timer: NodeJS.Timeout | undefined;
+  let remainingMs = timeoutMs;
+  let resumedAt = 0;
+  let hasEnded = false;
+
+  const pauseTimer = () => {
+    clearTimeout(timer);
+    remainingMs -= Date.now() - resumedAt;
+  };
+
+  const timedOut = new Promise<MCPLoopResult>((resolve) => {
+    signal.addEventListener("abort", () => {
+      const timeoutSeconds = Math.round(timeoutMs / 1000);
+      console.warn(
+        `[ProcessVideo] Executing Task timed out after ${timeoutSeconds}s — failing the stage.`,
+      );
+      resolve({
+        text: "",
+        backlogActionSucceeded: false,
+        artifacts: [],
+        terminationReason: "timeout",
+      });
+    });
+  });
+
+  const resumeTimer = () => {
+    resumedAt = Date.now();
+    timer = setTimeout(() => controller.abort(), Math.max(0, remainingMs));
+  };
+
+  const waitForUser = async <T>(ask: () => Promise<T>): Promise<T> => {
+    pauseTimer();
+    try {
+      return await ask();
+    } finally {
+      resumeTimer();
+    }
+  };
+
+  resumeTimer();
   try {
-    return await withTimeout(
+    return await Promise.race([
       orchestrator.manualLoopAsync(videoTranscription, videoUploadResult, {
         ...options,
-        signal: controller.signal,
+        onStep: (step) => {
+          if (!hasEnded && !signal.aborted) options?.onStep?.(step);
+        },
+        signal,
+        waitForUser,
       }),
-      timeoutMs,
-      "Executing Task",
-    );
-  } catch (error) {
-    if (!(error instanceof Error) || !/^Timeout waiting for/.test(error.message)) {
-      throw error;
-    }
-    // Signal cancellation to whichever backend is honouring it (LocalClaudeOrchestrator kills its
-    // spawned child; MCPOrchestrator currently ignores the signal — see the doc comment above for
-    // why that's accepted).
-    controller.abort();
-    onTimeout?.();
-    const timeoutSeconds = Math.round(timeoutMs / 1000);
-    console.warn(
-      `[ProcessVideo] Executing Task timed out after ${timeoutSeconds}s — failing the stage.`,
-    );
-    return {
-      text: "",
-      backlogActionSucceeded: false,
-      artifacts: [],
-      terminationReason: "timeout",
-    } satisfies MCPLoopResult;
+      timedOut,
+    ]);
+  } finally {
+    hasEnded = true;
+    clearTimeout(timer);
   }
 }

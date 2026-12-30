@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { app } from "electron";
+import type { FrontDoorTools } from "../../../shared/cli-bridge/front-door-server";
 import {
   CLI_BRIDGE_DEFAULT_PORT,
   CLI_BRIDGE_DISABLE_ENV,
@@ -11,6 +12,7 @@ import {
   CLI_BRIDGE_TOKEN_FILE,
   type CliBridgeTokenFile,
 } from "../../../shared/cli-bridge/protocol";
+import { AppError } from "../../../shared/utils/app-error";
 import { MCPServerManager } from "../mcp/mcp-server-manager";
 import { McpToolBridge } from "../mcp/mcp-tool-bridge";
 import { applySettingsSideEffectsAsync } from "../settings/settings-side-effects";
@@ -19,6 +21,16 @@ import { UserSettingsStorage } from "../storage/user-settings-storage";
 import { type BridgeServices, routeRequest } from "./bridge-router";
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB is plenty for config payloads.
+const BEARER_PREFIX = "Bearer ";
+const FRONT_DOOR_PATH = "/mcp";
+
+/** How an MCP client reaches the front-door of one orchestrator run. */
+export interface FrontDoorConnection {
+  url: string;
+  headers: Record<string, string>;
+  /** Ends the run's access. Requests made afterwards are refused. */
+  close(): void;
+}
 
 /**
  * Localhost-only HTTP bridge that lets the `yakshaver` CLI read and mutate the
@@ -29,6 +41,7 @@ const MAX_BODY_BYTES = 256 * 1024; // 256 KB is plenty for config payloads.
  *  - A random 256-bit token is generated at startup and written, alongside the
  *    chosen port, to `userData/yakshaver-tokens/cli-bridge.json` (same-user
  *    readable). Every request must present `Authorization: Bearer <token>`.
+ *  - `/mcp` accepts only the token of an open orchestrator run, see `openFrontDoor`.
  *  - Secrets (api keys, header/env values) are redacted in every response.
  *  - Opt-out via the YAKSHAVER_DISABLE_CLI_BRIDGE env var.
  */
@@ -38,6 +51,8 @@ export class CliBridgeServer {
   private server: Server | null = null;
   private token: string | null = null;
   private port: number | null = null;
+  /** Tools of the runs that currently have a front-door open, keyed by the run's own token. */
+  private readonly frontDoors = new Map<string, FrontDoorTools>();
 
   private constructor(private readonly services: BridgeServices) {}
 
@@ -132,13 +147,66 @@ export class CliBridgeServer {
     await fs.writeFile(filePath, JSON.stringify(payload, null, 2), { mode: 0o600 });
   }
 
+  /**
+   * Serve `tools` as an MCP server on `/mcp` for one orchestrator run, until `close()` is called.
+   *
+   * The app serves MCP itself because a packaged build cannot spawn `yakshaver mcp-serve`: its
+   * RunAsNode fuse is off, so the executable always starts as the app. Every run gets a token of
+   * its own, which only opens its tools and none of the bridge's config routes.
+   */
+  openFrontDoor(tools: FrontDoorTools): FrontDoorConnection {
+    if (!this.server || this.port === null) {
+      throw new AppError("claude.bridgeNotRunning");
+    }
+    const token = randomBytes(32).toString("hex");
+    this.frontDoors.set(token, tools);
+    return {
+      url: `http://${CLI_BRIDGE_HOST}:${this.port}${FRONT_DOOR_PATH}`,
+      headers: { Authorization: `${BEARER_PREFIX}${token}` },
+      close: () => {
+        this.frontDoors.delete(token);
+      },
+    };
+  }
+
+  private async handleFrontDoorRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const tools = this.frontDoors.get(readBearerToken(req) ?? "");
+    if (!tools) {
+      this.sendJson(res, 401, { ok: false, error: "Unauthorized" });
+      return;
+    }
+    // Stateless: each POST carries one exchange, so there is no stream to open or session to end.
+    if (req.method !== "POST") {
+      this.sendJson(res, 405, { ok: false, error: "Method not allowed" });
+      return;
+    }
+
+    // Loaded on first use, because this module is imported at startup.
+    const [{ StreamableHTTPServerTransport }, { createFrontDoorServer }] = await Promise.all([
+      import("@modelcontextprotocol/sdk/server/streamableHttp.js"),
+      import("../../../shared/cli-bridge/front-door-server"),
+    ]);
+    const server = createFrontDoorServer(tools);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on("close", () => {
+      void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res);
+  }
+
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", `http://${CLI_BRIDGE_HOST}`);
+    if (url.pathname === FRONT_DOOR_PATH) {
+      await this.handleFrontDoorRequest(req, res);
+      return;
+    }
+
     if (!this.isAuthorized(req)) {
       this.sendJson(res, 401, { ok: false, error: "Unauthorized" });
       return;
     }
 
-    const url = new URL(req.url ?? "/", `http://${CLI_BRIDGE_HOST}`);
     const path = url.pathname;
     const method = req.method ?? "GET";
 
@@ -160,11 +228,8 @@ export class CliBridgeServer {
 
   private isAuthorized(req: IncomingMessage): boolean {
     if (!this.token) return false;
-    const header = req.headers.authorization ?? "";
-    const prefix = "Bearer ";
-    if (!header.startsWith(prefix)) return false;
-    const provided = header.slice(prefix.length);
-    return safeStringEquals(provided, this.token);
+    const provided = readBearerToken(req);
+    return provided !== null && safeStringEquals(provided, this.token);
   }
 
   private readJsonBody(req: IncomingMessage): Promise<unknown> {
@@ -227,6 +292,7 @@ export class CliBridgeServer {
     const server = this.server;
     this.server = null;
     this.token = null;
+    this.frontDoors.clear();
 
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -243,15 +309,11 @@ export class CliBridgeServer {
   getPort(): number | null {
     return this.port;
   }
+}
 
-  /**
-   * The current bearer token, or null if not started. Used by the orchestrator to hand the
-   * `yakshaver mcp-serve` front-door a deterministic token (rather than relying on the token-file
-   * read racing app startup). NOT exposed over HTTP.
-   */
-  getToken(): string | null {
-    return this.token;
-  }
+function readBearerToken(req: IncomingMessage): string | null {
+  const header = req.headers.authorization ?? "";
+  return header.startsWith(BEARER_PREFIX) ? header.slice(BEARER_PREFIX.length) : null;
 }
 
 function safeStringEquals(a: string, b: string): boolean {

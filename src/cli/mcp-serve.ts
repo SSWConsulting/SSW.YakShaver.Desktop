@@ -1,10 +1,11 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import {
-  CallToolRequestSchema,
-  type CallToolResult,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+  type McpToolResult,
+  toMcpToolResult,
+  toMcpTools,
+} from "../shared/cli-bridge/front-door-server";
 import {
   type BridgeToolSummary,
   CLI_BRIDGE_PORT_ENV,
@@ -15,21 +16,14 @@ import {
 import { BridgeClient, BridgeUnavailableError } from "./bridge-client";
 
 /**
- * The single `yakshaver` MCP front-door (#915).
+ * The `yakshaver` MCP front-door over stdio, for MCP clients the user configures.
  *
- * Runs a stdio MCP SERVER that the Claude Code orchestrator spawns (via a
- * one-entry `--mcp-config`). It owns NO tools itself — every `tools/list` and
- * `tools/call` is proxied to the running desktop app over the localhost CLI
- * bridge:
+ * It owns NO tools itself: `tools/list` and `tools/call` are proxied to the running desktop app over
+ * the localhost CLI bridge (`GET /tools`, `POST /tools/call`), which applies the app's approval
+ * policy. The bridge token and port come from the same token file the rest of the CLI uses.
  *
- *   tools/list → GET  /tools        (the app's full aggregated, server-prefixed
- *                                    toolset, INCLUDING internal/in-memory
- *                                    servers Claude Code can't reach directly)
- *   tools/call → POST /tools/call   (executes through the app's approval policy)
- *
- * To Claude the tools appear as `mcp__yakshaver__<Server__tool>`. The bridge
- * token+port are resolved from the same token file the rest of the CLI uses
- * (or env vars the orchestrator injects).
+ * The Claude Code orchestrator does not use this. It connects to the app over HTTP, see
+ * `CliBridgeServer.openFrontDoor`.
  */
 
 export interface McpServeOptions {
@@ -37,9 +31,8 @@ export interface McpServeOptions {
   /** Injectable for testing. Defaults to a real {@link BridgeClient}. */
   client?: Pick<BridgeClient, "get" | "post">;
   /**
-   * Server ids/names to restrict the toolset to. Injectable for testing; in production it is read
-   * from {@link CLI_BRIDGE_SERVER_FILTER_ENV}, which the orchestrator sets to the project's
-   * selected servers. Undefined/empty means every enabled server.
+   * Server ids/names to restrict the toolset to. Injectable for testing; otherwise it is read
+   * from {@link CLI_BRIDGE_SERVER_FILTER_ENV}. Undefined/empty means every enabled server.
    */
   serverFilter?: string[];
 }
@@ -51,8 +44,7 @@ export interface McpServeOptions {
  */
 export function createMcpServer(options: McpServeOptions = {}): Server {
   const client = options.client ?? buildClient(options.dev);
-  // The orchestrator injects the project's selected servers; the front-door forwards them so the
-  // app restricts the toolset (and tool execution) to that project, not every configured server.
+  // Forwarded with every request, so the app restricts both the toolset and the tool execution.
   const serverFilter = options.serverFilter ?? readServerFilterFromEnv();
 
   const server = new Server(
@@ -96,17 +88,8 @@ export async function listToolsViaBridge(
     }
     throw err;
   }
-  return {
-    tools: tools.map((t) => ({
-      name: t.name,
-      description: t.description,
-      inputSchema: normalizeInputSchema(t.inputSchema),
-    })),
-  };
+  return { tools: toMcpTools(tools) };
 }
-
-/** The MCP tool-result shape this front-door returns over stdio. */
-type McpToolResult = Pick<CallToolResult, "content" | "isError">;
 
 /**
  * Proxy `tools/call` to `POST /tools/call`. Every failure path becomes an MCP
@@ -138,39 +121,7 @@ export async function callToolViaBridge(
     };
   }
 
-  if (!result.ok) {
-    const prefix = result.notApproved ? "Tool not approved: " : "Tool failed: ";
-    return {
-      isError: true,
-      content: [{ type: "text", text: `${prefix}${result.error ?? "unknown error"}` }],
-    };
-  }
-
-  // If the tool returned a native MCP CallToolResult, relay its content + isError
-  // unchanged rather than stringifying it as a single text blob. This is what
-  // preserves a tool-level failure (isError:true) instead of masking it as success.
-  const passthrough = asMcpResult(result.result);
-  if (passthrough) {
-    return passthrough;
-  }
-
-  return { content: [toTextContent(result.result)] };
-}
-
-/**
- * Narrow an arbitrary `execute()` return value to an MCP `CallToolResult` shape
- * (`{ content: [...], isError? }`). Returns null when it isn't one, so the caller
- * falls back to stringifying. Only a `content` ARRAY qualifies — that is the MCP
- * contract — and `isError` is normalized to a boolean (defaulting to false).
- */
-function asMcpResult(value: unknown): McpToolResult | null {
-  if (!value || typeof value !== "object") return null;
-  const obj = value as { content?: unknown; isError?: unknown };
-  if (!Array.isArray(obj.content)) return null;
-  return {
-    content: obj.content as CallToolResult["content"],
-    isError: obj.isError === true,
-  };
+  return toMcpToolResult(result);
 }
 
 /** Start the front-door over stdio. Resolves when the transport closes. */
@@ -189,7 +140,7 @@ export async function runMcpServe(options: McpServeOptions = {}): Promise<void> 
   // The process now lives until stdin closes; the SDK manages the lifecycle.
 }
 
-/** Construct a BridgeClient, honouring orchestrator-injected env overrides. */
+/** Construct a BridgeClient, honouring env overrides. */
 function buildClient(dev?: boolean): BridgeClient {
   const port = process.env[CLI_BRIDGE_PORT_ENV];
   const token = process.env[CLI_BRIDGE_TOKEN_ENV];
@@ -209,7 +160,7 @@ function buildClient(dev?: boolean): BridgeClient {
   return new BridgeClient({ dev });
 }
 
-/** Read the comma-separated server filter the orchestrator injected, as a trimmed list (or undefined). */
+/** Read the comma-separated server filter from the environment as a trimmed list (or undefined). */
 function readServerFilterFromEnv(): string[] | undefined {
   const raw = process.env[CLI_BRIDGE_SERVER_FILTER_ENV];
   if (!raw) return undefined;
@@ -224,24 +175,6 @@ function readServerFilterFromEnv(): string[] | undefined {
 function serverFilterQuery(serverFilter?: string[]): string {
   if (!serverFilter || serverFilter.length === 0) return "";
   return `?serverFilter=${encodeURIComponent(serverFilter.join(","))}`;
-}
-
-/** MCP requires `inputSchema` to be an object schema; default to a permissive one. */
-function normalizeInputSchema(
-  schema: Record<string, unknown> | undefined,
-): Record<string, unknown> {
-  if (schema && typeof schema === "object" && schema.type === "object") {
-    return schema;
-  }
-  return { type: "object", properties: {} };
-}
-
-/** Wrap a tool result as MCP text content (stringifying non-strings). */
-function toTextContent(result: unknown): { type: "text"; text: string } {
-  if (typeof result === "string") {
-    return { type: "text", text: result };
-  }
-  return { type: "text", text: JSON.stringify(result ?? null) };
 }
 
 /** Print a clear, actionable error to stderr and set a non-zero exit code. */

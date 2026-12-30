@@ -1,4 +1,5 @@
 import https from "node:https";
+import { AppError } from "../../../shared/utils/app-error";
 import { config } from "../../config/env";
 import { formatErrorMessage } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
@@ -85,13 +86,15 @@ export class PromptManager {
    * Retrieves prompts from the remote API.
    * Endpoint: api.yakshaver.ai/api/projects/summaries
    * If user is not authenticated, returns an empty array.
+   * Throws when the projects cannot be loaded. A run without them would file the work item in
+   * whichever repository the AI guesses.
    */
   async getRemotePrompts(): Promise<PromptSummary[]> {
-    try {
-      if (!(await this.identityServerAuthService.isAuthenticated())) {
-        return [];
-      }
+    if (!(await this.identityServerAuthService.isAuthenticated())) {
+      return [];
+    }
 
+    try {
       const accessToken = await this.identityServerAuthService.getAccessToken();
 
       if (!accessToken) {
@@ -100,7 +103,10 @@ export class PromptManager {
       }
 
       // Shared portal-projects fetch — single owner of the /projects/summaries contract.
-      const parsed = await fetchProjectSummaries(accessToken);
+      const parsed = await fetchProjectSummaries(accessToken).catch((error) => {
+        console.warn("Failed to fetch remote prompts, trying once more:", error);
+        return fetchProjectSummaries(accessToken);
+      });
       // This consumer treats an unexpected body as "no remote prompts" rather than an error.
       const data: ProjectSummaryDto[] = Array.isArray(parsed)
         ? (parsed as ProjectSummaryDto[])
@@ -115,7 +121,7 @@ export class PromptManager {
       }));
     } catch (error) {
       console.error("Failed to fetch remote prompts:", error);
-      return []; // Return empty array on failure
+      throw new AppError("workflow.projectsUnavailable", { detail: formatErrorMessage(error) });
     }
   }
 

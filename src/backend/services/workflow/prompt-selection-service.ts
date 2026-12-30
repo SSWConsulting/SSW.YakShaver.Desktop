@@ -33,16 +33,26 @@ export class PromptSelectionService {
   ) {
     const promptManager = PromptManager.getInstance();
     const projectPrompts = await promptManager.getAllPrompts();
+    if (!projectPrompts.length) {
+      console.warn("[PromptSelectionService] No project prompts available for selection");
+      return null;
+    }
 
     // Use LLM to select the most relevant project based on video transcription
-    let selectedProject = await this.selectProjectPrompt(
+    const suggestedProject = await this.selectProjectPrompt(
       languageModelProvider,
       projectPrompts,
       transcriptText,
     );
 
-    // Confirm project prompt selection with the user unless YOLO mode or per-shave auto-approve skips confirmation
-    selectedProject = await this.confirmSelectionWithUser(selectedProject, projectPrompts, shaveId);
+    // Confirm the suggestion with the user unless YOLO mode or per-shave auto-approve skips
+    // confirmation. Without a suggestion the user always chooses.
+    const selectedProject = await this.confirmSelectionWithUser(
+      suggestedProject,
+      projectPrompts,
+      shaveId,
+    );
+    if (!selectedProject) return null;
 
     const projectDetails = await promptManager.getProjectDetails(
       selectedProject.id,
@@ -69,16 +79,16 @@ export class PromptSelectionService {
   }
 
   private async confirmSelectionWithUser(
-    selectedProject: PromptSelectionResult,
+    selectedProject: PromptSelectionResult | undefined,
     allProjects: PromptSummary[],
     shaveId?: string,
-  ): Promise<PromptSelectionResult> {
+  ): Promise<PromptSelectionResult | undefined> {
     try {
       // Send project selection to user for confirmation, allowing them to change the selection if they want
       // The UserInteractionService handles logic for yolo/wait/ask modes internally
       const userResponse = await UserInteractionService.getInstance().requestProjectSelection(
         {
-          selectedProject: {
+          selectedProject: selectedProject && {
             id: selectedProject.id,
             name: selectedProject.name,
             description: selectedProject.description,
@@ -103,7 +113,7 @@ export class PromptSelectionService {
       }
 
       // Update selected project if user changed it
-      if (userResponse.projectId !== selectedProject.id) {
+      if (userResponse.projectId !== selectedProject?.id) {
         const newProject = allProjects.find((p) => p.id === userResponse.projectId);
         if (newProject) {
           const updatedProject = {
@@ -131,10 +141,10 @@ export class PromptSelectionService {
     languageModelProvider: LanguageModelProvider,
     promptSummaries: PromptSummary[],
     videoTranscription: string,
-  ): Promise<PromptSelectionResult> {
-    const errorResult = await this.validateSelectProjectInputs(promptSummaries, videoTranscription);
-    if (errorResult) {
-      return errorResult;
+  ): Promise<PromptSelectionResult | undefined> {
+    if (!videoTranscription?.trim()) {
+      console.warn("[PromptSelectionService] Empty video transcription provided");
+      return undefined;
     }
 
     const projectsList = promptSummaries
@@ -173,30 +183,14 @@ ${projectsList}`;
       return this.mapLlmResultToProject(result, promptSummaries);
     } catch (error) {
       console.error("[ProjectSelectionService] Failed to select project prompt:", error);
-      return this.createErrorResult("Failed to select project prompt due to an error");
+      return undefined;
     }
-  }
-
-  private async validateSelectProjectInputs(
-    promptSummaries: PromptSummary[],
-    videoTranscription: string,
-  ): Promise<PromptSelectionResult | null> {
-    if (!promptSummaries.length) {
-      console.warn("[PromptSelectionService] No project prompts available for selection");
-      return this.createErrorResult("No project prompts available for selection");
-    }
-
-    if (!videoTranscription?.trim()) {
-      console.warn("[PromptSelectionService] Empty video transcription provided");
-      return this.createErrorResult("Empty video transcription provided");
-    }
-    return null;
   }
 
   private mapLlmResultToProject(
     result: { id?: string; reason?: string } | undefined,
     promptSummaries: PromptSummary[],
-  ): PromptSelectionResult {
+  ): PromptSelectionResult | undefined {
     if (result?.id) {
       const matchedProject = promptSummaries.find((p) => p.id === result.id);
       if (matchedProject) {
@@ -210,19 +204,9 @@ ${projectsList}`;
       }
     }
 
-    console.warn(`[PromptSelectionService] LLM selected unknown project ID: ${result?.id}`);
-    return this.createErrorResult(
-      result?.reason || "Failed to select project prompt due to an error",
+    console.warn(
+      `[PromptSelectionService] No project matched (id: ${result?.id}): ${result?.reason ?? "no reason given"}`,
     );
-  }
-
-  private createErrorResult(reason: string): PromptSelectionResult {
-    return {
-      id: "0000-0000-0000-0000",
-      name: "N/A",
-      description: "N/A",
-      reason,
-      source: "local",
-    };
+    return undefined;
   }
 }

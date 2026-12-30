@@ -95,55 +95,82 @@ describe("runManualLoopWithTimeout — #698 wall-clock guard on the Executing Ta
     ).rejects.toThrow("LLM client not initialized");
   });
 
-  it("calls onTimeout when — and only when — the timeout actually fires (#698 stale-write guard)", async () => {
-    const onTimeout = vi.fn();
+  it("drops steps that arrive after the run has ended, such as output of a stopped Claude Code", async () => {
+    const onStep = vi.fn();
+    let sendLateStep: (() => void) | undefined;
     const orchestrator: IBacklogOrchestrator = {
-      manualLoopAsync: vi.fn().mockReturnValue(new Promise(() => {})),
+      manualLoopAsync: vi.fn().mockImplementation(async (_transcript, _upload, options) => {
+        sendLateStep = () => options.onStep({ type: "tool_result", toolName: "late" });
+        return { text: "", backlogActionSucceeded: false, terminationReason: "cancelled" };
+      }),
+    };
+
+    await runManualLoopWithTimeout(orchestrator, "transcript", undefined, { onStep }, 5_000);
+    sendLateStep?.();
+
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it("drops steps from the abandoned run once the timeout has fired (#698 stale-write guard)", async () => {
+    const onStep = vi.fn();
+    let lateStep: (() => void) | undefined;
+    const orchestrator: IBacklogOrchestrator = {
+      manualLoopAsync: vi.fn().mockImplementation((_transcript, _upload, options) => {
+        options.onStep({ type: "start", message: "before the timeout" });
+        lateStep = () => options.onStep({ type: "tool_call", toolName: "late" });
+        return new Promise(() => {});
+      }),
     };
 
     const resultPromise = runManualLoopWithTimeout(
       orchestrator,
       "transcript",
       undefined,
-      {},
+      { onStep },
       2_000,
-      onTimeout,
     );
-
-    expect(onTimeout).not.toHaveBeenCalled();
-
     await vi.advanceTimersByTimeAsync(2_000);
     await resultPromise;
+    lateStep?.();
 
-    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledWith({ type: "start", message: "before the timeout" });
   });
 
-  it("does not call onTimeout when the loop finishes before the timeout", async () => {
-    const onTimeout = vi.fn();
+  it("does not count time spent waiting for the user, and resumes with the time that was left", async () => {
+    let answer: (() => void) | undefined;
     const orchestrator: IBacklogOrchestrator = {
-      manualLoopAsync: vi.fn().mockResolvedValue({
-        text: "done",
-        backlogActionSucceeded: true,
-        artifacts: [],
-        terminationReason: "stop",
+      manualLoopAsync: vi.fn().mockImplementation(async (_transcript, _upload, options) => {
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        await options.waitForUser(
+          () =>
+            new Promise<void>((resolve) => {
+              answer = resolve;
+            }),
+        );
+        return new Promise(() => {});
       }),
     };
+    const settled = vi.fn();
 
-    await runManualLoopWithTimeout(orchestrator, "transcript", undefined, {}, 60_000, onTimeout);
+    const resultPromise = runManualLoopWithTimeout(
+      orchestrator,
+      "transcript",
+      undefined,
+      {},
+      5_000,
+    );
+    void resultPromise.then(settled);
 
-    expect(onTimeout).not.toHaveBeenCalled();
-  });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(settled).not.toHaveBeenCalled();
 
-  it("does not call onTimeout when the loop rejects with a non-timeout error", async () => {
-    const onTimeout = vi.fn();
-    const orchestrator: IBacklogOrchestrator = {
-      manualLoopAsync: vi.fn().mockRejectedValue(new Error("boom")),
-    };
+    answer?.();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
 
-    await expect(
-      runManualLoopWithTimeout(orchestrator, "transcript", undefined, {}, 5_000, onTimeout),
-    ).rejects.toThrow("boom");
-
-    expect(onTimeout).not.toHaveBeenCalled();
+    expect((await resultPromise).terminationReason).toBe("timeout");
   });
 });

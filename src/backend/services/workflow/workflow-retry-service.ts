@@ -82,7 +82,7 @@ const STAGE_REQUIRED_INPUTS: Partial<Record<keyof WorkflowState, (keyof Checkpoi
   [WorkflowProgressStage.OPTIMIZING_TRANSCRIPT]: ["transcript", "transcriptText"],
   [WorkflowProgressStage.ANALYZING_TRANSCRIPT]: ["transcript", "transcriptText"],
   [WorkflowProgressStage.SELECTING_PROMPT]: ["transcriptText", "intermediateOutput"],
-  [WorkflowProgressStage.EXECUTING_TASK]: ["transcriptText", "projectDetails"],
+  [WorkflowProgressStage.EXECUTING_TASK]: ["transcriptText"],
   [WorkflowProgressStage.UPDATING_METADATA]: ["mcpResult"],
 };
 
@@ -231,17 +231,27 @@ export class WorkflowRetryService {
     const filePath = checkpoint.filePath || this.deps.getLastVideoFilePath();
     const youtubeResult = checkpoint.youtubeResult;
 
-    if (!filePath || !youtubeResult) {
-      return {
-        success: false,
-        ...toErrorInfo(new AppError("workflow.checkpointMissing")),
-      };
-    }
+    // A run that found no project most likely failed because of that, so let the user choose now.
+    const startFromStage =
+      stage === WorkflowProgressStage.EXECUTING_TASK && !checkpoint.projectDetails
+        ? WorkflowProgressStage.SELECTING_PROMPT
+        : stage;
 
-    return this.deps.processVideoSource(
-      { filePath, youtubeResult, shaveId, customPrompt },
-      workflowManager,
-      stage,
-    );
+    try {
+      if (!filePath || !youtubeResult) {
+        throw new AppError("workflow.checkpointMissing");
+      }
+
+      return await this.deps.processVideoSource(
+        { filePath, youtubeResult, shaveId, customPrompt },
+        workflowManager,
+        startFromStage,
+      );
+    } catch (error) {
+      // The stage was reset to "not_started" for this retry. Fail it again so it stays retryable.
+      formatAndReportError(error, "retry_middle_stage");
+      workflowManager.failStage(stage, error);
+      return { success: false, ...toErrorInfo(error) };
+    }
   }
 }

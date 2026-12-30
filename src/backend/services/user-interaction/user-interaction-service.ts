@@ -78,12 +78,17 @@ export class UserInteractionService {
   }
 
   /**
-   * Request confirmation for a project selection
+   * Request confirmation for a project selection. Without a suggested project there is nothing to
+   * approve automatically, so every approval mode waits for the user's choice.
    */
   public async requestProjectSelection(
     payload: ProjectSelectionPayload,
     options?: { message?: string; shaveId?: string },
   ): Promise<ProjectSelectionResponse> {
+    if (!payload.selectedProject) {
+      return this.request<ProjectSelectionResponse>("project_selection", payload, options);
+    }
+
     const settings = await UserSettingsStorage.getInstance().getSettingsAsync();
     const mode = settings?.toolApprovalMode || "ask";
 
