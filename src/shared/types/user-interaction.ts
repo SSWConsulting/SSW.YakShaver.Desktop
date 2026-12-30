@@ -28,6 +28,8 @@ export interface ProjectSelectionPayload {
     description?: string;
     reason: string;
     source?: "local" | "remote";
+    /** False when the AI is only guessing, so the user has to confirm even with auto-approve on. */
+    confident: boolean;
   };
   allProjects: {
     id: string;

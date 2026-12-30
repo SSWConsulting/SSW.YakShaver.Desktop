@@ -437,6 +437,7 @@ Both run inside `runManualLoopWithTimeout`. A backend must stop on `options.sign
 every wait for the user in `options.waitForUser` so that the wait does not count as run time.
 `UserInteractionService` queues the questions of all runs and shows one at a time. Pass it the run's
 `signal`, so that a question closes when its run ends.
+It asks for the project even with auto-approve on when the AI is not confident about its suggestion.
 
 `ProcessVideoIPCHandlers.trackRun` keeps the shave status in step with a run and lets
 `workflow:stop` end it, after the stage in progress. A new stage calls `throwIfStopped()` right after

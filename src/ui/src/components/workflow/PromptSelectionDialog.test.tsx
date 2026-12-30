@@ -19,6 +19,7 @@ function makeRequest(): InteractionRequest {
       description: "The primary project",
       reason: "This project best matches the video content because it discusses the same feature.",
       source: "local",
+      confident: true,
     },
     allProjects: [
       {
@@ -116,6 +117,24 @@ describe("PromptSelectionDialog (#967)", () => {
 
     expect(screen.getByRole("heading", { name: "Select a Prompt" })).toBeInTheDocument();
     expect(screen.getByText("Other Project")).toBeInTheDocument();
+  });
+});
+
+describe("PromptSelectionDialog with an unsure suggestion", () => {
+  it("asks the user to check the project and shows why it was suggested", () => {
+    const request = makeRequest();
+    const payload = request.payload as ProjectSelectionPayload;
+    if (payload.selectedProject) payload.selectedProject.confident = false;
+    render(<PromptSelectionDialog request={request} onSubmit={vi.fn()} />);
+
+    expect(screen.getByText(/isn't sure this is the right project/i)).toBeInTheDocument();
+    expect(screen.getByText("Why this project?").closest("details")).toHaveAttribute("open");
+  });
+
+  it("does not say so when the AI is confident", () => {
+    render(<PromptSelectionDialog request={makeRequest()} onSubmit={vi.fn()} />);
+
+    expect(screen.queryByText(/isn't sure this is the right project/i)).not.toBeInTheDocument();
   });
 });
 

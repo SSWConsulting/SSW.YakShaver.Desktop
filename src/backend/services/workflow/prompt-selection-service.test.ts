@@ -33,7 +33,9 @@ const PROJECT = {
 };
 
 function makeModelProvider(
-  generateObject = vi.fn().mockResolvedValue({ id: "proj-1", reason: "Best match" }),
+  generateObject = vi
+    .fn()
+    .mockResolvedValue({ id: "proj-1", reason: "Best match", confident: true }),
 ): LanguageModelProvider {
   return { generateObject } as unknown as LanguageModelProvider;
 }
@@ -79,6 +81,28 @@ describe("PromptSelectionService stop handling", () => {
   });
 });
 
+describe("PromptSelectionService confidence", () => {
+  it.each([
+    ["is confident", { confident: true }, true],
+    ["is unsure", { confident: false }, false],
+  ])("passes on that the model %s", async (_case, answer, confident) => {
+    requestProjectSelection.mockResolvedValueOnce({ kind: "select", projectId: "proj-1" });
+    const generateObject = vi.fn().mockResolvedValue({ id: "proj-1", reason: "Why", ...answer });
+
+    await PromptSelectionService.getInstance().getConfirmedProjectDetails(
+      makeModelProvider(generateObject),
+      "a transcript",
+    );
+
+    expect(requestProjectSelection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedProject: expect.objectContaining({ id: "proj-1", confident }),
+      }),
+      expect.anything(),
+    );
+  });
+});
+
 describe("PromptSelectionService without a matching project", () => {
   const select = (provider: LanguageModelProvider) =>
     PromptSelectionService.getInstance().getConfirmedProjectDetails(provider, "a transcript");
@@ -86,7 +110,9 @@ describe("PromptSelectionService without a matching project", () => {
   it.each([
     [
       "the model finds no relevant project",
-      vi.fn().mockResolvedValue({ id: "0000-0000-0000-0000", reason: "None fits" }),
+      vi
+        .fn()
+        .mockResolvedValue({ id: "0000-0000-0000-0000", reason: "None fits", confident: false }),
     ],
     ["the model request fails", vi.fn().mockRejectedValue(new Error("offline"))],
   ])("asks the user to choose when %s", async (_case, generateObject) => {

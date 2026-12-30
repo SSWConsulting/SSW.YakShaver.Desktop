@@ -96,7 +96,8 @@ export class UserInteractionService {
     payload: ProjectSelectionPayload,
     options?: InteractionOptions,
   ): Promise<ProjectSelectionResponse> {
-    if (!payload.selectedProject) {
+    // A wrong project puts the work item in the wrong place, so only the user can settle a doubt.
+    if (!payload.selectedProject?.confident) {
       return this.request<ProjectSelectionResponse>("project_selection", payload, options);
     }
 

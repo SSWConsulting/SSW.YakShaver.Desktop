@@ -47,6 +47,7 @@
   "project": {
     "confirmTitle": "要继续使用这个项目吗？",
     "confirmDescription": "继续前，请先查看下面选定的项目。",
+    "unsure": "YakShaver 不确定这是不是正确的项目，请确认后再继续。",
     "source": {
       "local": "本地",
       "portal": "门户"

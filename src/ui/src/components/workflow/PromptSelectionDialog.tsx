@@ -177,7 +177,9 @@ export function PromptSelectionDialog({
           <>
             <AlertDialogHeader>
               <AlertDialogTitle>{t("project.confirmTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("project.confirmDescription")}</AlertDialogDescription>
+              <AlertDialogDescription>
+                {t(initialProject.confident ? "project.confirmDescription" : "project.unsure")}
+              </AlertDialogDescription>
             </AlertDialogHeader>
 
             <div className="bg-secondary/20 p-4 rounded-md space-y-2 mt-2">
@@ -194,7 +196,10 @@ export function PromptSelectionDialog({
               {initialProject.description && (
                 <p className="text-sm text-muted-foreground">{initialProject.description}</p>
               )}
-              <details className="group pt-2 border-t border-border/50">
+              <details
+                className="group pt-2 border-t border-border/50"
+                open={!initialProject.confident}
+              >
                 <summary className="flex items-center gap-1 cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground list-none [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" />
                   {t("project.why")}

@@ -47,6 +47,7 @@
   "project": {
     "confirmTitle": "Do you want to proceed with the project?",
     "confirmDescription": "Review the selected project below before continuing.",
+    "unsure": "YakShaver isn't sure this is the right project, so please check it before continuing.",
     "source": {
       "local": "local",
       "portal": "portal"

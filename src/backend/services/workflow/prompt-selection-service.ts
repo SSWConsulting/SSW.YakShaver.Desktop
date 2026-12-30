@@ -12,6 +12,7 @@ export interface PromptSelectionResult {
   description?: string;
   source: "local" | "remote";
   reason: string;
+  confident: boolean;
 }
 
 export class PromptSelectionService {
@@ -46,7 +47,7 @@ export class PromptSelectionService {
       : await this.selectProjectPrompt(languageModelProvider, projectPrompts, transcriptText);
 
     // Confirm the suggestion with the user unless YOLO mode or per-shave auto-approve skips
-    // confirmation. Without a suggestion the user always chooses.
+    // confirmation. Without a suggestion, or with an unsure one, the user is always asked.
     const selectedProject = await this.confirmSelectionWithUser(
       suggestedProject,
       projectPrompts,
@@ -98,6 +99,7 @@ export class PromptSelectionService {
             description: selectedProject.description,
             reason: selectedProject.reason,
             source: selectedProject.source,
+            confident: selectedProject.confident,
           },
           allProjects: allProjects.map((p) => ({
             id: p.id,
@@ -128,6 +130,7 @@ export class PromptSelectionService {
             description: newProject.description,
             reason: "User manually selected this project.",
             source: newProject.source,
+            confident: true,
           };
           console.log("User changed project to:", updatedProject);
           return updatedProject;
@@ -161,10 +164,20 @@ export class PromptSelectionService {
 Your task is to analyze the user's video transcription and match it to one of the most relevant projects based on the project name and description.
 If no project is a good match, try your best to provide a reason why.
 
+The transcription comes from speech recognition, so product and project names are often misheard.
+Also say whether you are confident. A wrong project puts the work item in the wrong place, while asking the user costs one click, so when in doubt you are not confident.
+You are confident only if the user says the project's full name in the exact words (ignoring case, spaces, punctuation and a company prefix), or if what they describe can only belong to that one project.
+You are not confident in any of these cases, even if your guess is probably right:
+- The name in the transcription only sounds like or resembles the project's name, or has other words in it.
+- The user only says part of the name, and that part also occurs in the name of another project.
+- The match relies on words like "test" or "bug" that describe the request, not the project.
+- Another project could also fit, or the user names a project that is not in the list.
+
 format example:
 {
   "id": "the id of the selected project, or '0000-0000-0000-0000' if no project is relevant",
-  "reason": "a brief explanation of why this project was selected or why no project was selected"
+  "reason": "a brief explanation of why this project was selected or why no project was selected",
+  "confident": true or false
 }
 
 Available Projects:
@@ -178,6 +191,9 @@ ${projectsList}`;
       const selectedProjectPromptSchema = z.object({
         id: z.string(),
         reason: z.string().describe("The reason why this project was selected"),
+        confident: z
+          .boolean()
+          .describe("Whether this is certainly the right project, rather than a guess"),
       });
 
       const result = await languageModelProvider.generateObject(
@@ -194,7 +210,7 @@ ${projectsList}`;
   }
 
   private mapLlmResultToProject(
-    result: { id?: string; reason?: string } | undefined,
+    result: { id?: string; reason?: string; confident?: boolean } | undefined,
     promptSummaries: PromptSummary[],
   ): PromptSelectionResult | undefined {
     if (result?.id) {
@@ -206,6 +222,7 @@ ${projectsList}`;
           description: matchedProject.description,
           reason: result.reason || "Project selected by AI",
           source: matchedProject.source,
+          confident: result.confident ?? false,
         };
       }
     }

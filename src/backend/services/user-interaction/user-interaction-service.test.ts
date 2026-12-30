@@ -48,11 +48,34 @@ describe("UserInteractionService.requestProjectSelection", () => {
     expect(await pending).toEqual({ kind: "select", projectId: "proj-2" });
   });
 
-  it("still accepts the suggestion without asking in yolo mode", async () => {
+  it.each([
+    "yolo",
+    "wait",
+    "ask",
+  ])("waits for the user in %s mode when the AI is unsure about its suggestion", async (mode) => {
+    settings.toolApprovalMode = mode;
+    service.setShaveAutoApprove("unsure-shave");
+
+    const pending = service.requestProjectSelection(
+      {
+        selectedProject: { id: "proj-1", name: "One", reason: "Sounds similar", confident: false },
+        allProjects,
+      },
+      { shaveId: "unsure-shave" },
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    const request = send.mock.calls[0][1] as InteractionRequest;
+
+    expect(request.autoApproveAt).toBeUndefined();
+    service.resolveInteraction(request.requestId, { kind: "select", projectId: "proj-2" });
+    expect(await pending).toEqual({ kind: "select", projectId: "proj-2" });
+  });
+
+  it("still accepts a confident suggestion without asking in yolo mode", async () => {
     settings.toolApprovalMode = "yolo";
 
     const response = await service.requestProjectSelection({
-      selectedProject: { id: "proj-1", name: "One", reason: "Best match" },
+      selectedProject: { id: "proj-1", name: "One", reason: "Best match", confident: true },
       allProjects,
     });
 
