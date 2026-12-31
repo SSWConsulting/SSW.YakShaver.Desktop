@@ -4,7 +4,7 @@ import { FileService, type IFileService } from "../file/file-service";
 import { defaultProcessSpawner, type IProcessSpawner } from "../process/process-spawner";
 import type { ConversionProgress } from "./types";
 
-function getDefaultFfmpegPath(): string {
+export function getDefaultFfmpegPath(): string {
   let ffmpegPath = ffmpeg.path;
   if (ffmpegPath.includes("app.asar")) {
     ffmpegPath = ffmpegPath.replace("app.asar", "app.asar.unpacked");

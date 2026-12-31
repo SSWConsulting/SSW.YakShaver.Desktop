@@ -13,6 +13,8 @@ vi.mock("electron", () => ({
 const installer = vi.hoisted(() => ({ findInstalledYtDlp: vi.fn(), installYtDlp: vi.fn() }));
 vi.mock("./yt-dlp-installer", () => installer);
 
+vi.mock("../ffmpeg/ffmpeg-service", () => ({ getDefaultFfmpegPath: () => "/app/ffmpeg" }));
+
 vi.mock("tmp", () => ({
   default: {
     tmpNameSync: vi.fn(() => "/tmp/mock-output.mp4"),
@@ -104,7 +106,11 @@ describe("YouTubeDownloadService — #931 paths containing spaces", () => {
         "--output",
         "/tmp/out with space.mp4",
         "--format",
+        "bv[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/bv*",
+        "--merge-output-format",
         "mp4",
+        "--ffmpeg-location",
+        "/app/ffmpeg",
         "--restrict-filenames",
         "--no-warnings",
         "--quiet",

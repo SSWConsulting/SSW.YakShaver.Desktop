@@ -4,8 +4,15 @@ import tmp from "tmp";
 import { AppError } from "../../../shared/utils/app-error";
 import { formatErrorMessage } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
+import { getDefaultFfmpegPath } from "../ffmpeg/ffmpeg-service";
 import { defaultProcessSpawner, type IProcessSpawner } from "../process/process-spawner";
 import { findInstalledYtDlp, installYtDlp } from "./yt-dlp-installer";
+
+/**
+ * YouTube often offers picture and sound only as separate files, so both are downloaded and merged.
+ * H.264 with AAC comes first, because it fits in an mp4 and plays everywhere.
+ */
+const DOWNLOAD_FORMAT = "bv[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/bv*";
 
 const YT_DLP_EXECUTABLE = process.platform === "win32" ? "yt-dlp.exe" : "yt-dlp";
 
@@ -176,7 +183,11 @@ export class YouTubeDownloadService {
       "--output",
       outputPath,
       "--format",
+      DOWNLOAD_FORMAT,
+      "--merge-output-format",
       "mp4",
+      "--ffmpeg-location",
+      getDefaultFfmpegPath(),
       "--restrict-filenames",
       "--no-warnings",
       "--quiet",
