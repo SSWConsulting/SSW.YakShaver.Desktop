@@ -499,8 +499,13 @@ minutes.
 `MCPServerManager` keeps one client per server; health checks and runs share it through
 `getOrCreateClientAsync()`. A connection outlives its access token: `createOAuthFetch()`
 (`src/backend/services/mcp/mcp-token-refresh.ts`) reads the token for each request, and after a 401 it
-refreshes the token and sends the request again. Refresh only through `getValidTokensAsync()`, which
+refreshes the token and sends the request again. A request whose connection could not be opened is
+also sent once more (`src/backend/utils/connect-retry.ts`); other failures are not, because the server
+may have processed the request. Refresh only through `getValidTokensAsync()`, which
 runs one refresh per server at a time, because a refresh token may work only once.
+
+The sidebar does not poll while a server is connected. `status-dashboard.ts` checks again when a stage
+fails or the network changes, and then repeats the check for a while until the connection is back.
 
 #### Database Service Pattern (Functions, Not Classes)
 

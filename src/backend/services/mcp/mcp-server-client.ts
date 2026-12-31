@@ -2,6 +2,7 @@ import { experimental_createMCPClient, type experimental_MCPClient } from "@ai-s
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { retryOnce } from "../../utils/async-utils";
+import { fetchWithConnectRetry, isConnectError } from "../../utils/connect-retry";
 import { formatAndReportError } from "../../utils/error-utils";
 import { authorizeWithBackend, inferMcpOAuthProvider, resolveMcpOAuthTimeoutMs } from "./mcp-oauth";
 import { createOAuthFetch, getValidTokensAsync } from "./mcp-token-refresh";
@@ -124,11 +125,12 @@ export class MCPServerClient {
               type: "http",
               url: serverUrl,
               headers: { ...mcpConfig.headers },
-              ...(useOAuth ? { fetch: createOAuthFetch(oauthServer) } : {}),
+              fetch: useOAuth ? createOAuthFetch(oauthServer) : fetchWithConnectRetry,
             },
           }),
         CONNECT_RETRY_DELAY_MS,
-        (error) => !MCPServerClient.isAuthError(error),
+        // The fetch has already tried twice to open the connection.
+        (error) => !MCPServerClient.isAuthError(error) && !isConnectError(error),
       );
       return new MCPServerClient(mcpConfig.id, mcpConfig.name, client, false);
     }

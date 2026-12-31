@@ -173,4 +173,46 @@ describe("createOAuthFetch", () => {
     expect(response.status).toBe(401);
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  it("sends the request once more when the connection was never opened", async () => {
+    vi.useFakeTimers();
+    const timeout = Object.assign(new Error("Connect Timeout Error"), {
+      code: "UND_ERR_CONNECT_TIMEOUT",
+    });
+    send.mockRejectedValueOnce(new TypeError("fetch failed", { cause: timeout }));
+    send.mockResolvedValueOnce(new Response("ok"));
+
+    const sending = createOAuthFetch(SERVER)(SERVER.url, { method: "POST", body: "{}" });
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+
+    expect((await sending).status).toBe(200);
+    expect(send.mock.calls[1][1]).toMatchObject({ method: "POST", body: "{}" });
+  });
+
+  it("names the server when it cannot be reached a second time either", async () => {
+    vi.useFakeTimers();
+    const refused = Object.assign(new Error("connect ECONNREFUSED"), { syscall: "connect" });
+    send.mockRejectedValue(new TypeError("fetch failed", { cause: refused }));
+
+    const sending = expect(createOAuthFetch(SERVER)(SERVER.url)).rejects.toThrow(
+      "Could not connect to mcp.example",
+    );
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+
+    await sending;
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat a request that the server may have processed", async () => {
+    const reset = Object.assign(new Error("read ECONNRESET"), {
+      code: "ECONNRESET",
+      syscall: "read",
+    });
+    send.mockRejectedValue(new TypeError("fetch failed", { cause: reset }));
+
+    await expect(createOAuthFetch(SERVER)(SERVER.url)).rejects.toThrow("fetch failed");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

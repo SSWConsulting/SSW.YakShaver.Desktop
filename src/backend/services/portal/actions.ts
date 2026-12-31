@@ -4,28 +4,13 @@ import { basename } from "node:path";
 import FormData from "form-data";
 import { z } from "zod";
 import { config } from "../../config/env";
-import { retryOnce } from "../../utils/async-utils";
+import { retryOnConnectError } from "../../utils/connect-retry";
 import { formatAndReportError } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
-
-const CONNECT_RETRY_DELAY_MS = 1000;
 
 interface PortalRequestOptions {
   body?: string | Buffer;
   headers?: Record<string, string>;
-}
-
-/** The connection was never opened, so the portal cannot have received the request. */
-function isConnectError(error: unknown): boolean {
-  // Node tries every address of a host, and has one error for each when none of them answers.
-  if (error instanceof AggregateError) {
-    return error.errors.length > 0 && error.errors.every(isConnectError);
-  }
-  return (
-    error instanceof Error &&
-    "syscall" in error &&
-    (error.syscall === "connect" || error.syscall === "getaddrinfo")
-  );
 }
 
 /**
@@ -37,11 +22,7 @@ async function makePortalRequest(
   options: PortalRequestOptions,
   accessToken: string,
 ): Promise<string> {
-  return await retryOnce(
-    () => sendPortalRequest(endpoint, options, accessToken),
-    CONNECT_RETRY_DELAY_MS,
-    isConnectError,
-  );
+  return await retryOnConnectError(() => sendPortalRequest(endpoint, options, accessToken));
 }
 
 /**

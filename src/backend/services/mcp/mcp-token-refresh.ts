@@ -1,3 +1,4 @@
+import { fetchWithConnectRetry } from "../../utils/connect-retry";
 import { formatAndReportError } from "../../utils/error-utils";
 import { McpOAuthTokenStorage, type StoredOAuthTokens } from "../storage/mcp-oauth-token-storage";
 import {
@@ -107,7 +108,7 @@ export function createOAuthFetch(server: OAuthServer): typeof fetch {
     const send = (accessToken: string | undefined) => {
       const headers = new Headers(init?.headers);
       if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-      return fetch(input, { ...init, headers });
+      return fetchWithConnectRetry(input, { ...init, headers });
     };
 
     const accessToken = (await getValidTokensAsync(server))?.access_token;

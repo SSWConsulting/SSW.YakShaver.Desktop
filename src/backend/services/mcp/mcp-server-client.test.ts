@@ -213,6 +213,7 @@ describe("MCPServerClient.createClientAsync — recoverable OAuth (#771)", () =>
         type: "http",
         url: headerAuthenticatedServer.url,
         headers: headerAuthenticatedServer.headers,
+        fetch: expect.any(Function),
       },
     });
   });
@@ -237,6 +238,7 @@ describe("MCPServerClient.createClientAsync — recoverable OAuth (#771)", () =>
         type: "http",
         url: headerAuthenticatedServer.url,
         headers: headerAuthenticatedServer.headers,
+        fetch: expect.any(Function),
       },
     });
   });
@@ -258,6 +260,7 @@ describe("MCPServerClient.createClientAsync — recoverable OAuth (#771)", () =>
         type: "http",
         url: publicServer.url,
         headers: {},
+        fetch: expect.any(Function),
       },
     });
   });
