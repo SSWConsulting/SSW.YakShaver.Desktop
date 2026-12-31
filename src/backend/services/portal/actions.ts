@@ -4,7 +4,7 @@ import { basename } from "node:path";
 import FormData from "form-data";
 import { z } from "zod";
 import { config } from "../../config/env";
-import { delay } from "../../utils/async-utils";
+import { retryOnce } from "../../utils/async-utils";
 import { formatAndReportError } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
 
@@ -17,6 +17,10 @@ interface PortalRequestOptions {
 
 /** The connection was never opened, so the portal cannot have received the request. */
 function isConnectError(error: unknown): boolean {
+  // Node tries every address of a host, and has one error for each when none of them answers.
+  if (error instanceof AggregateError) {
+    return error.errors.length > 0 && error.errors.every(isConnectError);
+  }
   return (
     error instanceof Error &&
     "syscall" in error &&
@@ -33,14 +37,11 @@ async function makePortalRequest(
   options: PortalRequestOptions,
   accessToken: string,
 ): Promise<string> {
-  try {
-    return await sendPortalRequest(endpoint, options, accessToken);
-  } catch (error) {
-    if (!isConnectError(error)) throw error;
-    console.warn(`[Portal] Could not connect for ${endpoint}, trying once more:`, error);
-    await delay(CONNECT_RETRY_DELAY_MS);
-    return await sendPortalRequest(endpoint, options, accessToken);
-  }
+  return await retryOnce(
+    () => sendPortalRequest(endpoint, options, accessToken),
+    CONNECT_RETRY_DELAY_MS,
+    isConnectError,
+  );
 }
 
 /**

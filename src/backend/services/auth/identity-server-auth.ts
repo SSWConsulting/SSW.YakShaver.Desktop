@@ -266,6 +266,11 @@ export class IdentityServerAuthService extends EventEmitter {
     return (await this.getAccessToken()) !== null;
   }
 
+  /** Whether the user has signed in. Unlike `isAuthenticated`, also when the token has expired. */
+  hasSession(): boolean {
+    return this.currentTokens !== null;
+  }
+
   async getAccessToken(): Promise<string | null> {
     if (!this.currentTokens) {
       return null;

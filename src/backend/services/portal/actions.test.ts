@@ -26,7 +26,6 @@ vi.mock("node:https", () => ({
 vi.mock("../auth/identity-server-auth", () => ({
   IdentityServerAuthService: { getInstance: () => ({ getAccessToken: async () => "test" }) },
 }));
-vi.mock("../../utils/async-utils", () => ({ delay: async () => undefined }));
 vi.mock("../../utils/error-utils", () => ({ formatAndReportError: String }));
 
 import { SendWorkItemDetailsToPortal, type WorkItemDto, WorkItemDtoSchema } from "./actions";
@@ -76,30 +75,46 @@ describe("a portal that cannot be reached", () => {
   const connectError = () =>
     Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT", syscall: "connect" });
 
+  /** Skips the pause before the second try. */
+  const send = async () => {
+    const sending = SendWorkItemDetailsToPortal(WORK_ITEM);
+    await vi.runAllTimersAsync();
+    return sending;
+  };
+
   beforeEach(() => {
+    vi.useFakeTimers();
     portal.response = JSON.stringify({ workItemId: SEQUENTIAL_GUID });
     portal.requests = 0;
     portal.errors = [];
+    return () => vi.useRealTimers();
   });
 
   it("tries once more when the connection could not be opened", async () => {
     portal.errors = [connectError()];
 
-    expect(await SendWorkItemDetailsToPortal(WORK_ITEM)).toMatchObject({ success: true });
+    expect(await send()).toMatchObject({ success: true });
+    expect(portal.requests).toBe(2);
+  });
+
+  it("tries once more when none of the portal's addresses could be reached", async () => {
+    portal.errors = [new AggregateError([connectError(), connectError()])];
+
+    expect(await send()).toMatchObject({ success: true });
     expect(portal.requests).toBe(2);
   });
 
   it("reports the error when the second try fails too", async () => {
     portal.errors = [connectError(), connectError()];
 
-    expect(await SendWorkItemDetailsToPortal(WORK_ITEM)).toMatchObject({ success: false });
+    expect(await send()).toMatchObject({ success: false });
     expect(portal.requests).toBe(2);
   });
 
   it("does not send a request again that the portal may have received", async () => {
     portal.errors = [Object.assign(new Error("read ECONNRESET"), { syscall: "read" })];
 
-    expect(await SendWorkItemDetailsToPortal(WORK_ITEM)).toMatchObject({ success: false });
+    expect(await send()).toMatchObject({ success: false });
     expect(portal.requests).toBe(1);
   });
 });

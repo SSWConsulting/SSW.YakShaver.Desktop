@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   fetchProjectSummaries: vi.fn(),
   getLocal: vi.fn(),
-  isAuthenticated: vi.fn(),
+  hasSession: vi.fn(),
+  getAccessToken: vi.fn(),
 }));
 
 vi.mock("../portal/portal-projects", () => ({
@@ -15,8 +16,8 @@ vi.mock("../storage/custom-prompt-storage", () => ({
 vi.mock("../auth/identity-server-auth", () => ({
   IdentityServerAuthService: {
     getInstance: () => ({
-      isAuthenticated: mocks.isAuthenticated,
-      getAccessToken: async () => "test",
+      hasSession: mocks.hasSession,
+      getAccessToken: mocks.getAccessToken,
     }),
   },
 }));
@@ -32,7 +33,8 @@ describe("PromptManager.getAllPrompts", () => {
   beforeEach(() => {
     mocks.fetchProjectSummaries.mockReset().mockResolvedValue([{ id: "p1", title: "Acme" }]);
     mocks.getLocal.mockReset().mockResolvedValue([]);
-    mocks.isAuthenticated.mockReset().mockResolvedValue(true);
+    mocks.hasSession.mockReset().mockReturnValue(true);
+    mocks.getAccessToken.mockReset().mockResolvedValue("test");
   });
 
   it("tries once more when the portal cannot be reached", async () => {
@@ -65,12 +67,31 @@ describe("PromptManager.getAllPrompts", () => {
   });
 
   it("does not ask the portal when the user is signed out", async () => {
-    mocks.isAuthenticated.mockResolvedValue(false);
+    mocks.hasSession.mockReturnValue(false);
+    mocks.getAccessToken.mockResolvedValue(null);
 
     expect(await PromptManager.getInstance().getAllPrompts()).toEqual({
       prompts: [],
       portalUnavailable: false,
     });
     expect(mocks.fetchProjectSummaries).not.toHaveBeenCalled();
+  });
+
+  it("reports the portal as unavailable when the sign-in cannot be renewed", async () => {
+    mocks.getAccessToken.mockResolvedValue(null);
+    mocks.getLocal.mockResolvedValue([{ id: "l1", name: "Local" }]);
+
+    expect(await PromptManager.getInstance().getAllPrompts()).toMatchObject({
+      prompts: [{ id: "l1" }],
+      portalUnavailable: true,
+    });
+  });
+
+  it("fails without local prompts when the sign-in cannot be renewed", async () => {
+    mocks.getAccessToken.mockResolvedValue(null);
+
+    await expect(PromptManager.getInstance().getAllPrompts()).rejects.toMatchObject({
+      code: "workflow.projectsUnavailable",
+    });
   });
 });

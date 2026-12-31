@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withTimeout } from "./async-utils";
+import { retryOnce, withTimeout } from "./async-utils";
 
 describe("withTimeout", () => {
   beforeEach(() => {
@@ -69,5 +69,21 @@ describe("withTimeout", () => {
     const objectPromise = Promise.resolve({ id: 1, name: "test" });
     const objResult = await withTimeout(objectPromise, 1000);
     expect(objResult).toEqual({ id: 1, name: "test" });
+  });
+});
+
+describe("retryOnce", () => {
+  it("tries a second time, but not a third", async () => {
+    const attempt = vi.fn().mockRejectedValue(new Error("down"));
+
+    await expect(retryOnce(attempt, 0)).rejects.toThrow("down");
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat an error that shouldRetry refuses", async () => {
+    const attempt = vi.fn().mockRejectedValue(new Error("refused"));
+
+    await expect(retryOnce(attempt, 0, () => false)).rejects.toThrow("refused");
+    expect(attempt).toHaveBeenCalledTimes(1);
   });
 });
