@@ -100,6 +100,12 @@ export function validateCheckpointData(
   return { valid: missing.length === 0, missing };
 }
 
+/** What a failed upload runs again once the work item exists. */
+const UPLOAD_ONLY_STAGES = [
+  WorkflowProgressStage.UPLOADING_VIDEO,
+  WorkflowProgressStage.UPDATING_METADATA,
+] as const;
+
 export class WorkflowRetryService {
   constructor(private deps: WorkflowRetryDeps) {}
 
@@ -119,9 +125,10 @@ export class WorkflowRetryService {
       stage === WorkflowProgressStage.UPLOADING_VIDEO &&
       workflowManager.getStepState(WorkflowProgressStage.EXECUTING_TASK).status === "completed";
 
-    const canProceed = uploadOnly
-      ? workflowManager.prepareUploadOnlyRetry()
-      : workflowManager.prepareStageForRetry(stage);
+    const canProceed = workflowManager.prepareStageForRetry(
+      stage,
+      uploadOnly ? UPLOAD_ONLY_STAGES : undefined,
+    );
     if (!canProceed) {
       return {
         success: false,

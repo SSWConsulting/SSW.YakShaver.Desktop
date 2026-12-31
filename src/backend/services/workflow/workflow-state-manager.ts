@@ -71,40 +71,19 @@ export class WorkflowStateManager {
   }
 
   /**
-   * Prepare a failed upload for a retry that keeps the work item: only the video stages run again.
+   * Prepare a failed stage for retry by resetting `stagesToReset`: by default the stage itself and
+   * every later one that was not skipped.
    */
-  public prepareUploadOnlyRetry(): boolean {
-    if (this.state[ProgressStage.UPLOADING_VIDEO].status !== "failed") return false;
+  public prepareStageForRetry(
+    stageKey: keyof WorkflowState,
+    stagesToReset: readonly (keyof WorkflowState)[] = WORKFLOW_STAGE_ORDER.slice(
+      WORKFLOW_STAGE_ORDER.indexOf(stageKey),
+    ).filter((stage) => this.state[stage].status !== "skipped"),
+  ): boolean {
+    if (this.state[stageKey]?.status !== "failed") return false;
 
-    for (const stage of [ProgressStage.UPLOADING_VIDEO, ProgressStage.UPDATING_METADATA]) {
-      this.state[stage] = { stage, status: "not_started" };
-    }
-    this.broadcast();
-    return true;
-  }
-
-  /**
-   * Prepare a stage for retry by resetting it and all subsequent stages.
-   */
-  public prepareStageForRetry(stageKey: keyof WorkflowState): boolean {
-    if (this.state[stageKey].status !== "failed") return false;
-
-    const stageIndex = WORKFLOW_STAGE_ORDER.indexOf(stageKey);
-    if (stageIndex === -1) {
-      return false;
-    }
-
-    // Reset current and all subsequent stages to "not_started"
-    for (let i = stageIndex; i < WORKFLOW_STAGE_ORDER.length; i++) {
-      const key = WORKFLOW_STAGE_ORDER[i];
-      // Keep prior stages as completed, reset current and later ones
-      if (this.state[key].status !== "skipped") {
-        this.state[key] = {
-          ...this.state[key],
-          status: "not_started",
-          payload: undefined,
-        };
-      }
+    for (const stage of stagesToReset) {
+      this.state[stage] = { ...this.state[stage], status: "not_started", payload: undefined };
     }
 
     this.telemetryService.trackEvent({

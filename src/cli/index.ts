@@ -66,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // `mcp-serve` is special: it RUNS the stdio MCP front-door (proxying to the bridge) rather than
-  // issuing a single bridge request. The Claude orchestrator spawns this as its one MCP server.
+  // issuing a single bridge request.
   if (parsed.positionals[0] === "mcp-serve") {
     await runMcpServe({ dev: parsed.options.dev === true });
     return typeof process.exitCode === "number" ? process.exitCode : 0;

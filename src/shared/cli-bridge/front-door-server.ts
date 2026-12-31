@@ -42,7 +42,7 @@ export function toMcpTools(summaries: BridgeToolSummary[]) {
 }
 
 /** The part of an MCP tool result the front-door returns. */
-export type McpToolResult = Pick<CallToolResult, "content" | "isError">;
+type McpToolResult = Pick<CallToolResult, "content" | "isError">;
 
 /**
  * Turn a bridge result into an MCP one. Every failure becomes an `isError` result (never a thrown

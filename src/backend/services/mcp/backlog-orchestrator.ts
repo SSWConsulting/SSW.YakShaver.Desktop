@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { MCPStep } from "../../../shared/types/mcp";
+import type { ToolApprovalDecision } from "../../../shared/types/user-interaction";
+import { codedMessage } from "../../../shared/utils/app-error";
 import type { VideoUploadResult } from "../auth/types";
 
 export type MCPTerminationReason =
@@ -184,4 +186,17 @@ export async function judgeBacklogOutcome(
     );
     return { achieved: false, artifacts: [] };
   }
+}
+
+/** The step text for a tool call that the user did not approve. */
+export function describeToolDenial(decision: Exclude<ToolApprovalDecision, { kind: "approve" }>) {
+  const feedback = decision.feedback?.trim();
+  if (decision.kind === "deny_stop") {
+    return feedback
+      ? codedMessage("step.toolCancelledWithFeedback", { feedback })
+      : codedMessage("step.toolCancelled");
+  }
+  return feedback
+    ? codedMessage("step.feedback", { feedback })
+    : codedMessage("step.changesRequested");
 }

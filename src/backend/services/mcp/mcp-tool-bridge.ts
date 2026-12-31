@@ -43,9 +43,9 @@ export type ToolApprovalGate = (
  *  1. Flatten the AI-SDK `ToolSet` (server-prefixed keys → `description` +
  *     JSON-Schema `inputSchema`) into wire-friendly summaries.
  *  2. Apply the app's tool-approval policy SERVER-SIDE on every call so a
- *     headless run never hangs on an interactive prompt: `yolo` runs everything;
- *     `ask`/`wait` run only whitelisted tools, otherwise return a STRUCTURED
- *     "not approved" result. A caller inside the app can pass an `approvalGate`
+ *     headless run never hangs on an interactive prompt: `yolo` and
+ *     `wait` run everything; `ask` runs only whitelisted tools, otherwise it returns
+ *     a STRUCTURED "not approved" result. A caller inside the app can pass an `approvalGate`
  *     instead, which asks the user in the app's own approval dialog.
  */
 export class McpToolBridge {
@@ -75,8 +75,7 @@ export class McpToolBridge {
    * Enforces the approval policy first, NEVER hanging. Only `ask` gates on the
    * whitelist (a non-whitelisted tool returns `{ok:false, notApproved:true}`
    * rather than waiting on a prompt the headless caller can't answer). `yolo` and
-   * `wait` both run everything — matching the orchestrator's `buildArgv`, which
-   * maps `wait` to `bypassPermissions` because the OpenAI backend's `wait` is
+   * `wait` both run everything, because the OpenAI backend's `wait` is
    * "auto-approve after a delay", not a hard deny. Treating `wait` like `ask` here
    * would hard-deny every non-whitelisted tool and break wait-mode runs.
    *

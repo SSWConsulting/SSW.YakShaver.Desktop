@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+import { toMcpToolResult, toMcpTools } from "../shared/cli-bridge/front-door-server";
 import type { BridgeToolSummary, ToolCallResult } from "../shared/cli-bridge/protocol";
 import { BridgeUnavailableError } from "./bridge-client";
 import { callToolViaBridge, listToolsViaBridge } from "./mcp-serve";
+
+/** What the MCP client sees: the proxy's answer, mapped the way the front-door server maps it. */
+const listTools = async (...args: Parameters<typeof listToolsViaBridge>) => ({
+  tools: toMcpTools(await listToolsViaBridge(...args)),
+});
+const callTool = async (...args: Parameters<typeof callToolViaBridge>) =>
+  toMcpToolResult(await callToolViaBridge(...args));
 
 /** Read the `text` off the first content item (MCP content is a typed union). */
 function firstText(content: Array<{ type: string }>): string | undefined {
@@ -25,7 +33,7 @@ describe("mcp-serve front-door — tools/list proxy", () => {
     ];
     const get = vi.fn().mockResolvedValue(summaries);
 
-    const result = await listToolsViaBridge({ get });
+    const result = await listTools({ get });
 
     expect(get).toHaveBeenCalledWith("/tools");
     expect(result.tools.map((t) => t.name)).toEqual([
@@ -42,7 +50,7 @@ describe("mcp-serve front-door — tools/list proxy", () => {
         inputSchema: { type: "string" } as unknown as Record<string, unknown>,
       },
     ]);
-    const result = await listToolsViaBridge({ get });
+    const result = await listTools({ get });
     expect(result.tools[0].inputSchema).toEqual({ type: "object", properties: {} });
   });
 
@@ -51,7 +59,7 @@ describe("mcp-serve front-door — tools/list proxy", () => {
     // BridgeUnavailableError. Discovery must not abort the session — it degrades
     // to [] like the bridge router's own never-throw-on-empty contract.
     const get = vi.fn().mockRejectedValue(new BridgeUnavailableError("app not running"));
-    const result = await listToolsViaBridge({ get });
+    const result = await listTools({ get });
     expect(result.tools).toEqual([]);
   });
 
@@ -59,7 +67,7 @@ describe("mcp-serve front-door — tools/list proxy", () => {
     // A stale-token 401 or malformed response is a persistent misconfiguration, not
     // a transient dropout — silently returning [] would hide it, so it must surface.
     const get = vi.fn().mockRejectedValue(new Error("unauthorized"));
-    await expect(listToolsViaBridge({ get })).rejects.toThrow(/unauthorized/i);
+    await expect(listTools({ get })).rejects.toThrow(/unauthorized/i);
   });
 });
 
@@ -67,7 +75,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
   it("forwards name + arguments to POST /tools/call and returns the result as text content", async () => {
     const post = vi.fn().mockResolvedValue({ ok: true, result: "Created #5" } as ToolCallResult);
 
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", { title: "Bug" });
+    const result = await callTool({ post }, "GitHub__create_issue", { title: "Bug" });
 
     expect(post).toHaveBeenCalledWith("/tools/call", {
       name: "GitHub__create_issue",
@@ -79,7 +87,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
 
   it("stringifies a non-string tool result", async () => {
     const post = vi.fn().mockResolvedValue({ ok: true, result: { id: 5 } } as ToolCallResult);
-    const result = await callToolViaBridge({ post }, "X__y", {});
+    const result = await callTool({ post }, "X__y", {});
     expect(firstText(result.content)).toBe(JSON.stringify({ id: 5 }));
   });
 
@@ -88,7 +96,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
       ok: true,
       result: { content: [{ type: "text", text: "Created #5" }] },
     } as ToolCallResult);
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", {});
+    const result = await callTool({ post }, "GitHub__create_issue", {});
     expect(result.isError).toBe(false);
     expect(result.content).toEqual([{ type: "text", text: "Created #5" }]);
   });
@@ -104,14 +112,14 @@ describe("mcp-serve front-door — tools/call proxy", () => {
         content: [{ type: "text", text: "401 Unauthorized: token expired" }],
       },
     } as ToolCallResult);
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", {});
+    const result = await callTool({ post }, "GitHub__create_issue", {});
     expect(result.isError).toBe(true);
     expect(result.content).toEqual([{ type: "text", text: "401 Unauthorized: token expired" }]);
   });
 
   it("defaults missing arguments to {}", async () => {
     const post = vi.fn().mockResolvedValue({ ok: true, result: "ok" } as ToolCallResult);
-    await callToolViaBridge({ post }, "X__y", undefined);
+    await callTool({ post }, "X__y", undefined);
     expect(post).toHaveBeenCalledWith("/tools/call", { name: "X__y", arguments: {} });
   });
 
@@ -120,7 +128,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
       .fn()
       .mockResolvedValue({ ok: false, notApproved: true, error: "not approved" } as ToolCallResult);
 
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", {});
+    const result = await callTool({ post }, "GitHub__create_issue", {});
 
     expect(result.isError).toBe(true);
     expect(firstText(result.content)).toMatch(/Tool not approved: not approved/);
@@ -128,7 +136,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
 
   it("surfaces an execution failure as an MCP isError tool result", async () => {
     const post = vi.fn().mockResolvedValue({ ok: false, error: "boom" } as ToolCallResult);
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", {});
+    const result = await callTool({ post }, "GitHub__create_issue", {});
     expect(result.isError).toBe(true);
     expect(firstText(result.content)).toMatch(/Tool failed: boom/);
   });
@@ -140,7 +148,7 @@ describe("mcp-serve front-door — tools/call proxy", () => {
     const post = vi
       .fn()
       .mockRejectedValue(new Error("YakShaver Desktop doesn't appear to be running"));
-    const result = await callToolViaBridge({ post }, "GitHub__create_issue", {});
+    const result = await callTool({ post }, "GitHub__create_issue", {});
     expect(result.isError).toBe(true);
     expect(firstText(result.content)).toMatch(
       /Tool failed: YakShaver Desktop doesn't appear to be running/,

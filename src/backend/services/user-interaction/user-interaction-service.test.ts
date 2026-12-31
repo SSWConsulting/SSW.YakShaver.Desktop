@@ -125,4 +125,29 @@ describe("UserInteractionService with several questions", () => {
     expect(await answer).toEqual({ kind: "deny_stop" });
     expect(lastSent()).toBeNull();
   });
+
+  it("waits for the answer inside waitForUser, but not when nothing is asked", async () => {
+    let waits = 0;
+    let waiting = false;
+    const waitForUser = async <T>(ask: () => Promise<T>): Promise<T> => {
+      waits += 1;
+      waiting = true;
+      try {
+        return await ask();
+      } finally {
+        waiting = false;
+      }
+    };
+    settings.toolApprovalMode = "yolo";
+    await service.requestToolApproval("tool", {}, { waitForUser });
+    expect(waits).toBe(0);
+
+    settings.toolApprovalMode = "ask";
+    const answer = service.requestToolApproval("tool", {}, { waitForUser });
+    await vi.waitFor(() => expect(waiting).toBe(true));
+    service.resolveInteraction(lastSent()?.requestId ?? "", { kind: "approve" });
+
+    expect(await answer).toEqual({ kind: "approve" });
+    expect(waiting).toBe(false);
+  });
 });

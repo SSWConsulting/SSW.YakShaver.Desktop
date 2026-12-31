@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ToolSet } from "ai";
 import type { FrontDoorTools } from "../../../shared/cli-bridge/front-door-server";
 import { CLI_BRIDGE_HOST } from "../../../shared/cli-bridge/protocol";
 import type { ToolApprovalMode } from "../../../shared/types/user-settings";
@@ -15,6 +16,7 @@ import type { IProcessSpawner } from "../process/process-spawner";
 import { UserSettingsStorage } from "../storage/user-settings-storage";
 import { UserInteractionService } from "../user-interaction/user-interaction-service";
 import {
+  describeToolDenial,
   type IBacklogOrchestrator,
   judgeBacklogOutcome,
   type ManualLoopOptions,
@@ -30,17 +32,6 @@ import { orchestratorSystemPrompt } from "./prompts";
 
 /** Default safety cap on tool iterations when the caller doesn't supply one (mirrors the OpenAI loop). */
 const DEFAULT_MAX_TOOL_ITERATIONS = 20;
-
-/**
- * Wall-clock cap on a single headless `claude -p` run. `--max-turns` bounds the number of agent
- * TURNS, but a tool stalled on I/O (a hung MCP server, a network stall) never advances a turn, so
- * that cap never trips and the awaited Promise would hang EXECUTING_TASK forever. This timeout
- * kills the child and rejects with a clear message so a stuck run surfaces instead of hanging.
- * It only applies when the caller passes no `signal`: a caller that does enforces its own limit,
- * and knows how long the run was merely waiting for the user.
- * Overridable via `LOCAL_CLAUDE_RUN_TIMEOUT_MS` for slow environments / long-running tools.
- */
-const DEFAULT_RUN_TIMEOUT_MS = Number(process.env.LOCAL_CLAUDE_RUN_TIMEOUT_MS ?? 10 * 60 * 1000);
 
 /**
  * How long Claude lets one tool call stay silent. A call that needs approval waits for the user, and
@@ -152,7 +143,6 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     private readonly openFrontDoor: FrontDoorOpener = openBridgeFrontDoor,
     private readonly settingsStorage: Pick<UserSettingsStorage, "getSettingsAsync"> | null = null,
     private readonly judgeProvider: OutcomeJudgeProvider | null = null,
-    private readonly runTimeoutMs: number = DEFAULT_RUN_TIMEOUT_MS,
   ) {}
 
   private getSettingsStorage(): Pick<UserSettingsStorage, "getSettingsAsync"> {
@@ -211,7 +201,7 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     // Covers the caller's time limit as well.
     const endSignal = options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal;
     const toolBridge = new McpToolBridge(
-      manager,
+      this.withToolsListedOnce(manager),
       settingsStorage,
       this.createApprovalGate(options, stop, endSignal),
     );
@@ -256,6 +246,24 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     }
   }
 
+  /**
+   * Keeps the tools for one run, like the OpenAI loop does. Listing them asks every server again,
+   * which would add a round-trip to each tool call.
+   */
+  private withToolsListedOnce(manager: OrchestratorServerManager): OrchestratorServerManager {
+    let tools: Promise<ToolSet> | undefined;
+    return {
+      collectToolsForSelectedServersAsync: (serverFilter) => {
+        tools ??= manager.collectToolsForSelectedServersAsync(serverFilter).catch((error) => {
+          tools = undefined; // the next call tries again
+          throw error;
+        });
+        return tools;
+      },
+      getWhitelistWithServerPrefixAsync: () => manager.getWhitelistWithServerPrefixAsync(),
+    };
+  }
+
   /** Asks the user about each tool that is not whitelisted, like the OpenAI loop does. */
   private createApprovalGate(
     options: ManualLoopOptions,
@@ -268,48 +276,38 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     const askUser: ToolApprovalGate = async (toolName, args) => {
       if (hasEnded()) return refuse("The run has ended.");
 
-      const askForApproval = () =>
-        UserInteractionService.getInstance().requestToolApproval(toolName, args, {
+      const decision = await UserInteractionService.getInstance().requestToolApproval(
+        toolName,
+        args,
+        {
           message: `Approval required to run ${toolName}`,
           shaveId: options.shaveId,
           signal: endSignal,
-        });
-      const decision = await (options.waitForUser?.(askForApproval) ?? askForApproval());
+          waitForUser: options.waitForUser,
+        },
+      );
       if (hasEnded()) return refuse("The run has ended.");
 
+      if (decision.kind === "approve") return undefined;
+
+      options.onStep?.({
+        type: "tool_denied",
+        toolName,
+        args,
+        ...describeToolDenial(decision),
+      });
       if (decision.kind === "deny_stop") {
-        const feedback = decision.feedback?.trim();
-        options.onStep?.({
-          type: "tool_denied",
-          toolName,
-          args,
-          ...(feedback
-            ? codedMessage("step.toolCancelledWithFeedback", { feedback })
-            : codedMessage("step.toolCancelled")),
-        });
         stop.abort();
         return refuse("The user stopped the run.");
       }
-
-      if (decision.kind === "request_changes") {
-        const feedback = decision.feedback.trim();
-        options.onStep?.({
-          type: "tool_denied",
-          toolName,
-          args,
-          ...(feedback
-            ? codedMessage("step.feedback", { feedback })
-            : codedMessage("step.changesRequested")),
-        });
-        return refuse(
-          `The user asked for changes before this runs. ${feedback ? `Their feedback: ${feedback}. ` : ""}Revise the call or choose a different tool.`,
-        );
-      }
-
-      return undefined;
+      const feedback = decision.feedback.trim();
+      return refuse(
+        `The user asked for changes before this runs. ${feedback ? `Their feedback: ${feedback}. ` : ""}Revise the call or choose a different tool.`,
+      );
     };
 
-    // Claude can call several tools at once, but the UI shows one dialog, so ask one at a time.
+    // Claude can call several tools at once. Ask one at a time, because `options.waitForUser` cannot
+    // handle waits that overlap, and Stop on one question must not show the next.
     let previous: Promise<unknown> = Promise.resolve();
     return (toolName, args) => {
       const answer = previous.then(() => askUser(toolName, args));
@@ -466,7 +464,7 @@ ${videoEmbeddingRules}`;
       let terminationReason: MCPTerminationReason = "unknown";
       let settled = false;
 
-      // Kill the spawned child on any terminal path (timeout, abort, error, non-zero exit) so a
+      // Kill the spawned child on any path that ends the run early (abort, Stop, error) so a
       // stalled `claude -p` never lingers as an orphan after we stop awaiting it.
       const killChild = () => {
         try {
@@ -476,41 +474,30 @@ ${videoEmbeddingRules}`;
         }
       };
 
-      // A wall-clock guard: `--max-turns` bounds turns, not time, so a tool hung on I/O would hang
-      // forever. On timeout, kill the child and reject with an actionable message.
-      const timeoutMs = this.runTimeoutMs;
-      const timeoutId = options.signal
-        ? undefined
-        : setTimeout(() => {
-            if (settled) return;
-            settled = true;
-            cleanup();
-            killChild();
-            reject(new AppError("claude.timedOut", { seconds: Math.round(timeoutMs / 1000) }));
-          }, timeoutMs);
-
-      // Cancellation: when the caller's signal fires, kill the child and reject so an in-flight
-      // local run can be aborted the way the OpenAI backend can.
-      const onAbort = () => {
+      const end = (finish: () => void) => {
         if (settled) return;
         settled = true;
         cleanup();
         killChild();
-        reject(new Error("Claude Code run was cancelled."));
+        finish();
       };
+
+      // Cancellation: when the caller's signal fires, an in-flight local run is aborted the way the
+      // OpenAI backend can be. The caller's time limit arrives here too: `--max-turns` bounds turns,
+      // not time, so a tool hung on I/O would otherwise hang forever.
+      const onAbort = () => end(() => reject(new Error("Claude Code run was cancelled.")));
 
       // The user pressed Stop. That is an outcome, not an error, and an item may already exist, so
       // the run still goes through the outcome judge below.
-      const onStop = () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        killChild();
-        resolve({ finalText: "Tool execution cancelled by user", terminationReason: "cancelled" });
-      };
+      const onStop = () =>
+        end(() =>
+          resolve({
+            finalText: "Tool execution cancelled by user",
+            terminationReason: "cancelled",
+          }),
+        );
 
       const cleanup = () => {
-        clearTimeout(timeoutId);
         stopSignal.removeEventListener("abort", onStop);
         options.signal?.removeEventListener("abort", onAbort);
       };
@@ -544,13 +531,9 @@ ${videoEmbeddingRules}`;
         stderr += data.toString();
       });
 
-      child.on("error", (error: Error) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        killChild();
-        reject(new AppError("claude.startFailed", { detail: error.message }));
-      });
+      child.on("error", (error: Error) =>
+        end(() => reject(new AppError("claude.startFailed", { detail: error.message }))),
+      );
 
       child.on("close", (code: number | null) => {
         if (settled) return;

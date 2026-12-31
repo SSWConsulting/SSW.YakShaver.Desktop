@@ -433,15 +433,17 @@ The EXECUTING_TASK stage drives backlog creation through the `IBacklogOrchestrat
   verifier still runs on the configured OpenAI/Azure model, so `local-claude` is "no API key for
   orchestration" but still needs a language model configured to confirm success.
 
-Both run inside `runManualLoopWithTimeout`. A backend must stop on `options.signal`, and must wrap
-every wait for the user in `options.waitForUser` so that the wait does not count as run time.
+Both run inside `runManualLoopWithTimeout`. A backend must stop on `options.signal`, and must pass
+`options.waitForUser` to `UserInteractionService`, so that waiting for the user does not count as
+run time.
 `UserInteractionService` queues the questions of all runs and shows one at a time. Pass it the run's
 `signal`, so that a question closes when its run ends.
 It asks for the project even with auto-approve on when the AI is not confident about its suggestion.
 
 `ProcessVideoIPCHandlers.trackRun` keeps the shave status in step with a run and lets
-`workflow:stop` end it, after the stage in progress. A new stage calls `throwIfStopped()` right after
-`startStage()`. At app start, shaves that were still running are marked as failed.
+`workflow:stop` end it, after the stage in progress. Start new stages through the local
+`startStage()`, which checks for a stop. At app start, shaves that were still running are marked as
+failed.
 
 The backend is selected per run by `getBacklogOrchestrator()` from the `orchestrationBackend`
 field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced in Settings via
@@ -450,7 +452,7 @@ field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced i
 
 A failed video upload or metadata update does not end a run early. The recording and checkpoints are
 then kept, and once the work item exists, retrying the upload runs only the video stages
-(`prepareUploadOnlyRetry`), so that no second work item is filed.
+(`UPLOAD_ONLY_STAGES`), so that no second work item is filed.
 
 #### Work Item Title Reconciliation (who owns the title)
 

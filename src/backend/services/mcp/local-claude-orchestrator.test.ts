@@ -176,10 +176,12 @@ describe("LocalClaudeOrchestrator", () => {
       useTools: () => Promise<void>,
       {
         whitelist = [],
+        manager = makeManager(whitelist),
         mode = "ask",
         options = {},
       }: {
         whitelist?: string[];
+        manager?: OrchestratorServerManager;
         mode?: ToolApprovalMode;
         options?: ManualLoopOptions;
       } = {},
@@ -195,7 +197,7 @@ describe("LocalClaudeOrchestrator", () => {
       const orch = new LocalClaudeOrchestrator(
         "claude",
         { spawn },
-        makeManager(whitelist),
+        manager,
         frontDoor,
         makeSettings(mode),
         { generateObject: vi.fn() },
@@ -217,7 +219,7 @@ describe("LocalClaudeOrchestrator", () => {
 
     it("asks the user about any other tool, outside the time limit, and runs it once approved", async () => {
       requestToolApproval.mockResolvedValue({ kind: "approve" });
-      const waitForUser = vi.fn((ask) => ask());
+      const waitForUser = vi.fn();
       let result: ToolCallResult | undefined;
 
       await runWithTools(
@@ -230,10 +232,31 @@ describe("LocalClaudeOrchestrator", () => {
       expect(requestToolApproval).toHaveBeenCalledWith(
         CREATE,
         { title: "Bug" },
-        expect.objectContaining({ shaveId: "shave-1" }),
+        expect.objectContaining({ shaveId: "shave-1", waitForUser }),
       );
-      expect(waitForUser).toHaveBeenCalledOnce();
       expect(result).toEqual({ ok: true, result: "created" });
+    });
+
+    it("lists the tools of the servers once per run, because every listing asks them again", async () => {
+      const manager = makeManager([CREATE]);
+      const collect = vi.mocked(manager.collectToolsForSelectedServersAsync);
+      collect.mockRejectedValueOnce(new Error("offline"));
+      collect.mockResolvedValue({ [CREATE]: { execute: runTool } } as unknown as ToolSet);
+      let results: ToolCallResult[] = [];
+
+      await runWithTools(
+        async () => {
+          results = [
+            await frontDoorTools.callTool(CREATE, {}),
+            await frontDoorTools.callTool(CREATE, {}),
+            await frontDoorTools.callTool(CREATE, {}),
+          ];
+        },
+        { manager },
+      );
+
+      expect(results.map(({ ok }) => ok)).toEqual([false, true, true]);
+      expect(collect).toHaveBeenCalledTimes(2);
     });
 
     it("passes the user's feedback back to Claude instead of running the tool", async () => {

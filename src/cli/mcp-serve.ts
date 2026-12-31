@@ -1,11 +1,6 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import {
-  type McpToolResult,
-  toMcpToolResult,
-  toMcpTools,
-} from "../shared/cli-bridge/front-door-server";
+import { createFrontDoorServer } from "../shared/cli-bridge/front-door-server";
 import {
   type BridgeToolSummary,
   CLI_BRIDGE_PORT_ENV,
@@ -28,40 +23,22 @@ import { BridgeClient, BridgeUnavailableError } from "./bridge-client";
 
 export interface McpServeOptions {
   dev?: boolean;
-  /** Injectable for testing. Defaults to a real {@link BridgeClient}. */
-  client?: Pick<BridgeClient, "get" | "post">;
-  /**
-   * Server ids/names to restrict the toolset to. Injectable for testing; otherwise it is read
-   * from {@link CLI_BRIDGE_SERVER_FILTER_ENV}. Undefined/empty means every enabled server.
-   */
-  serverFilter?: string[];
 }
 
-/**
- * Build the MCP `Server` instance, registering the list/call handlers that proxy
- * to the bridge. Exposed (separately from the transport) so tests can drive the
- * handlers directly without a real stdio pipe.
- */
-export function createMcpServer(options: McpServeOptions = {}): Server {
-  const client = options.client ?? buildClient(options.dev);
+/** Build the MCP `Server`, whose list/call handlers proxy to the bridge. */
+function createMcpServer(options: McpServeOptions): Server {
+  const client = buildClient(options.dev);
   // Forwarded with every request, so the app restricts both the toolset and the tool execution.
-  const serverFilter = options.serverFilter ?? readServerFilterFromEnv();
+  const serverFilter = readServerFilterFromEnv();
 
-  const server = new Server(
-    { name: "yakshaver", version: "1.0.0" },
-    { capabilities: { tools: {} } },
-  );
-
-  server.setRequestHandler(ListToolsRequestSchema, () => listToolsViaBridge(client, serverFilter));
-  server.setRequestHandler(CallToolRequestSchema, (request) =>
-    callToolViaBridge(client, request.params.name, request.params.arguments, serverFilter),
-  );
-
-  return server;
+  return createFrontDoorServer({
+    listTools: () => listToolsViaBridge(client, serverFilter),
+    callTool: (name, args) => callToolViaBridge(client, name, args, serverFilter),
+  });
 }
 
 /**
- * Proxy `tools/list` to `GET /tools`, mapping summaries to MCP tool descriptors.
+ * Proxy `tools/list` to `GET /tools`, the tool list of the running app.
  *
  * If the app/bridge becomes UNREACHABLE after the front-door is up (the user
  * quits/restarts the app, a socket drops mid-shave — surfaced as a
@@ -78,50 +55,37 @@ export function createMcpServer(options: McpServeOptions = {}): Server {
 export async function listToolsViaBridge(
   client: Pick<BridgeClient, "get">,
   serverFilter?: string[],
-): Promise<{ tools: Array<{ name: string; description?: string; inputSchema: object }> }> {
-  let tools: BridgeToolSummary[];
+): Promise<BridgeToolSummary[]> {
   try {
-    tools = await client.get<BridgeToolSummary[]>(`/tools${serverFilterQuery(serverFilter)}`);
+    return await client.get<BridgeToolSummary[]>(`/tools${serverFilterQuery(serverFilter)}`);
   } catch (err) {
     if (err instanceof BridgeUnavailableError) {
-      return { tools: [] };
+      return [];
     }
     throw err;
   }
-  return { tools: toMcpTools(tools) };
 }
 
 /**
- * Proxy `tools/call` to `POST /tools/call`. Every failure path becomes an MCP
- * `isError` result (never a thrown JSON-RPC error, which would abort the run) so
- * the model sees it and can self-correct:
- *  - a non-`ok` bridge result (incl. a structured "not approved"),
- *  - a transport failure (app quit/restart, socket drop, non-JSON body),
- *  - a tool-level `isError` on an `ok:true` result — passed through verbatim so a
- *    tool FAILURE is never masked as success (matches the in-process orchestrator).
+ * Proxy `tools/call` to `POST /tools/call`. A transport failure (app quit/restart, socket drop,
+ * non-JSON body) becomes a failed result, never a thrown JSON-RPC error, which would abort the run.
+ * `toMcpToolResult` then shows every failure to the model, so it can self-correct.
  */
 export async function callToolViaBridge(
   client: Pick<BridgeClient, "post">,
   name: string,
   args: Record<string, unknown> | undefined,
   serverFilter?: string[],
-): Promise<McpToolResult> {
-  let result: ToolCallResult;
+): Promise<ToolCallResult> {
   try {
-    result = await client.post<ToolCallResult>("/tools/call", {
+    return await client.post<ToolCallResult>("/tools/call", {
       name,
       arguments: args ?? {},
       ...(serverFilter && serverFilter.length > 0 ? { serverFilter } : {}),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return {
-      isError: true,
-      content: [{ type: "text", text: `Tool failed: ${message}` }],
-    };
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
-
-  return toMcpToolResult(result);
 }
 
 /** Start the front-door over stdio. Resolves when the transport closes. */

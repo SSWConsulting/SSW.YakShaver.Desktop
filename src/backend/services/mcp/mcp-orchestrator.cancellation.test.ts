@@ -119,25 +119,19 @@ describe("MCPOrchestrator cancellation", () => {
     );
   });
 
-  it("asks for approval inside waitForUser, so the wait can be left out of the timeout", async () => {
+  it("hands waitForUser to the approval, so the wait can be left out of the timeout", async () => {
     const { orchestrator, generateTextWithTools } = makeOrchestrator(vi.fn(), []);
     generateTextWithTools.mockResolvedValue(toolTurn("1"));
-    let waiting = false;
-    requestToolApproval.mockImplementation(async () => {
-      expect(waiting).toBe(true);
-      return { kind: "deny_stop" };
-    });
+    requestToolApproval.mockResolvedValue({ kind: "deny_stop" });
+    const waitForUser = vi.fn();
 
-    const result = await orchestrator.manualLoopAsync("t", undefined, {
-      waitForUser: async (ask) => {
-        waiting = true;
-        const answer = await ask();
-        waiting = false;
-        return answer;
-      },
-    });
+    const result = await orchestrator.manualLoopAsync("t", undefined, { waitForUser });
 
-    expect(requestToolApproval).toHaveBeenCalledOnce();
+    expect(requestToolApproval).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ waitForUser }),
+    );
     expect(result.terminationReason).toBe("cancelled");
   });
 });

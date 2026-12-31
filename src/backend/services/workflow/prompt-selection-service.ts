@@ -93,14 +93,7 @@ export class PromptSelectionService {
       // The UserInteractionService handles logic for yolo/wait/ask modes internally
       const userResponse = await UserInteractionService.getInstance().requestProjectSelection(
         {
-          selectedProject: selectedProject && {
-            id: selectedProject.id,
-            name: selectedProject.name,
-            description: selectedProject.description,
-            reason: selectedProject.reason,
-            source: selectedProject.source,
-            confident: selectedProject.confident,
-          },
+          selectedProject,
           allProjects: allProjects.map((p) => ({
             id: p.id,
             name: p.name,

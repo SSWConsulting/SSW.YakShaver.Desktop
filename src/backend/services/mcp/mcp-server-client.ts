@@ -1,7 +1,7 @@
 import { experimental_createMCPClient, type experimental_MCPClient } from "@ai-sdk/mcp";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { delay } from "../../utils/async-utils";
+import { retryOnce } from "../../utils/async-utils";
 import { formatAndReportError } from "../../utils/error-utils";
 import { authorizeWithBackend, inferMcpOAuthProvider, resolveMcpOAuthTimeoutMs } from "./mcp-oauth";
 import { createOAuthFetch, getValidTokensAsync } from "./mcp-token-refresh";
@@ -21,17 +21,6 @@ function hasConfiguredAuthorizationHeader(headers: Record<string, string> | unde
   return Object.entries(headers ?? {}).some(
     ([name, value]) => name.toLowerCase() === "authorization" && value.trim().length > 0,
   );
-}
-
-/** Opens an HTTP connection, with a second attempt so that one network blip does not fail it. */
-async function connectWithRetryAsync<T>(connect: () => Promise<T>): Promise<T> {
-  try {
-    return await connect();
-  } catch (error) {
-    if (MCPServerClient.isAuthError(error)) throw error;
-    await delay(CONNECT_RETRY_DELAY_MS);
-    return await connect();
-  }
 }
 
 export class MCPServerClient {
@@ -127,15 +116,19 @@ export class MCPServerClient {
         `[MCPServerClient] Using ${useOAuth ? "Bearer token" : "default headers"} for ${mcpConfig.name}`,
       );
 
-      const client = await connectWithRetryAsync(() =>
-        experimental_createMCPClient({
-          transport: {
-            type: "http",
-            url: serverUrl,
-            headers: { ...mcpConfig.headers },
-            ...(useOAuth ? { fetch: createOAuthFetch(oauthServer) } : {}),
-          },
-        }),
+      // A second attempt, so that one network blip does not fail the connection.
+      const client = await retryOnce(
+        () =>
+          experimental_createMCPClient({
+            transport: {
+              type: "http",
+              url: serverUrl,
+              headers: { ...mcpConfig.headers },
+              ...(useOAuth ? { fetch: createOAuthFetch(oauthServer) } : {}),
+            },
+          }),
+        CONNECT_RETRY_DELAY_MS,
+        (error) => !MCPServerClient.isAuthError(error),
       );
       return new MCPServerClient(mcpConfig.id, mcpConfig.name, client, false);
     }

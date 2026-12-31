@@ -31,8 +31,6 @@
   },
   "workflow": {
     "alreadyRunning": "这个 Shave 已有工作流正在运行。",
-    "stillRunning": "工作流仍在运行，请等待它完成。",
-    "retryInProgress": "这个工作流正在重试。",
     "cannotRetryStage": "无法重试阶段 {{stage}}，它可能并未失败。",
     "checkpointMissing": "找不到之前阶段保存的数据，无法重试。",
     "cannotResume": "无法从 {{stage}} 继续：缺少之前阶段的数据（{{missing}}）。",
@@ -90,7 +88,6 @@
     "notSignedIn": "Claude Code 已安装，但尚未登录。请在终端运行 `claude` 并完成登录，然后重新检查；也可以将编排器切换为 OpenAI。",
     "launchFailed": "无法启动 Claude Code CLI（{{detail}}）。请确认 `claude` CLI 已安装并位于 PATH 中，或在设置中将编排器切换为 OpenAI。",
     "versionCheckFailed": "找到了 Claude Code CLI，但运行 `claude --version` 时出错。请重新安装 CLI，或在设置中将编排器切换为 OpenAI。",
-    "timedOut": "Claude Code 运行了 {{seconds}} 秒仍没有结果，已超时。Claude CLI 或某个 MCP 工具可能卡住了，请重试，或在设置中将编排器切换为 OpenAI。",
     "startFailed": "无法启动 Claude Code：{{detail}}",
     "bridgeNotRunning": "应用的本地连接没有运行，Claude Code 无法使用 YakShaver 的工具。请在不设置 YAKSHAVER_DISABLE_CLI_BRIDGE 环境变量的情况下重启 YakShaver，或在设置中将编排器切换为 OpenAI。",
     "exited": "Claude Code 进程已退出，退出代码为 {{exitCode}}。Claude Code 可能尚未登录，请在终端运行 `claude` 登录，或在设置中将编排器切换为 OpenAI。",

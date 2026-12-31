@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ModelMessage, ToolExecutionOptions, ToolModelMessage, UserModelMessage } from "ai";
 import type { ZodType } from "zod";
-import { codedMessage } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import { formatAndReportError } from "../../utils/error-utils";
@@ -14,6 +13,7 @@ import { TelemetryService } from "../telemetry/telemetry-service";
 import { UserInteractionService } from "../user-interaction/user-interaction-service";
 import {
   type BacklogArtifact,
+  describeToolDenial,
   type IBacklogOrchestrator,
   judgeBacklogOutcome,
   type ManualLoopOptions,
@@ -318,25 +318,19 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
           if (!isWhitelisted) {
             const requestId = randomUUID();
 
-            const askForApproval = () =>
-              UserInteractionService.getInstance().requestToolApproval(
-                toolCall.toolName,
-                toolCall.input,
-                {
-                  message: `Approval required to run ${toolCall.toolName}`,
-                  shaveId: options.shaveId,
-                  signal: options.signal,
-                },
-              );
-            const decision = await (options.waitForUser?.(askForApproval) ?? askForApproval());
+            const decision = await UserInteractionService.getInstance().requestToolApproval(
+              toolCall.toolName,
+              toolCall.input,
+              {
+                message: `Approval required to run ${toolCall.toolName}`,
+                shaveId: options.shaveId,
+                signal: options.signal,
+                waitForUser: options.waitForUser,
+              },
+            );
             options.signal?.throwIfAborted();
 
             if (decision.kind === "deny_stop") {
-              const feedback = decision.feedback?.trim();
-              const denialMessage = feedback
-                ? codedMessage("step.toolCancelledWithFeedback", { feedback })
-                : codedMessage("step.toolCancelled");
-
               // Track tool denial
               telemetryService.trackEvent({
                 name: "MCPToolCall",
@@ -353,7 +347,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                ...denialMessage,
+                ...describeToolDenial(decision),
               });
               options.onStep?.({
                 type: "final_result",
@@ -380,9 +374,6 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
               });
 
               const formattedFeedback = decision.feedback.trim();
-              const userVisibleMessage = formattedFeedback
-                ? codedMessage("step.feedback", { feedback: formattedFeedback })
-                : codedMessage("step.changesRequested");
               const correctionMessage = this.formatToolCorrectionMessage(
                 toolCall.toolName,
                 toolCall.input,
@@ -393,7 +384,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                ...userVisibleMessage,
+                ...describeToolDenial(decision),
               });
 
               // construct tool result message and append to messages history

@@ -31,8 +31,6 @@
   },
   "workflow": {
     "alreadyRunning": "A workflow is already in progress for this shave.",
-    "stillRunning": "The workflow is still running. Please wait for it to finish.",
-    "retryInProgress": "A retry is already in progress for this workflow.",
     "cannotRetryStage": "Cannot retry stage {{stage}}. It may not be in a failed state.",
     "checkpointMissing": "Previous stage checkpoint data not found. Cannot retry.",
     "cannotResume": "Cannot resume from \"{{stage}}\": missing data from prior stages ({{missing}}).",
@@ -90,7 +88,6 @@
     "notSignedIn": "Claude Code is installed but not signed in. Run `claude` in a terminal and complete the login, then re-check — or switch the Orchestrator to OpenAI.",
     "launchFailed": "Claude Code CLI could not be launched ({{detail}}). Make sure the `claude` CLI is installed and on PATH, or switch Orchestrator to OpenAI in Settings.",
     "versionCheckFailed": "Claude Code CLI was found but `claude --version` exited with an error. Reinstall the CLI, or switch Orchestrator to OpenAI in Settings.",
-    "timedOut": "Claude Code run timed out after {{seconds}}s with no result. The Claude CLI or an MCP tool may be stalled — try again, or switch Orchestrator to OpenAI in Settings.",
     "startFailed": "Failed to start Claude Code: {{detail}}",
     "bridgeNotRunning": "Claude Code can't reach YakShaver's tools because the app's local connection is not running. Restart YakShaver without the YAKSHAVER_DISABLE_CLI_BRIDGE environment variable, or switch the Orchestrator to OpenAI in Settings.",
     "exited": "Claude Code process exited with code {{exitCode}}. Claude Code may not be signed in — run `claude` in a terminal to log in, or switch the Orchestrator to OpenAI in Settings.",

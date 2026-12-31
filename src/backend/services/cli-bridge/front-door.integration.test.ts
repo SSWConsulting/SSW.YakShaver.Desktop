@@ -5,8 +5,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { BridgeClient } from "../../../cli/bridge-client";
 import { callToolViaBridge, listToolsViaBridge } from "../../../cli/mcp-serve";
+import { toMcpToolResult, toMcpTools } from "../../../shared/cli-bridge/front-door-server";
 import { McpToolBridge, type ToolBridgeManager } from "../mcp/mcp-tool-bridge";
 import { type BridgeServices, routeRequest } from "./bridge-router";
+
+/** What the MCP client sees: the proxy's answer, mapped the way the front-door server maps it. */
+const listTools = async (...args: Parameters<typeof listToolsViaBridge>) => ({
+  tools: toMcpTools(await listToolsViaBridge(...args)),
+});
+const callTool = async (...args: Parameters<typeof callToolViaBridge>) =>
+  toMcpToolResult(await callToolViaBridge(...args));
 
 /**
  * CONNECTED-PATH integration test for the single `yakshaver` MCP front-door (#915).
@@ -158,7 +166,7 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
 
   it("lists the full aggregated toolset INCLUDING the internal in-memory tool", async () => {
     const client = await boot("yolo");
-    const { tools } = await listToolsViaBridge(client);
+    const { tools } = await listTools(client);
 
     const names = tools.map((t) => t.name).sort();
     expect(names).toContain("GitHub__create_issue");
@@ -174,14 +182,14 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
 
   it("calls a provider tool end-to-end and returns its content (yolo)", async () => {
     const client = await boot("yolo");
-    const result = await callToolViaBridge(client, "GitHub__create_issue", { title: "Bug" });
+    const result = await callTool(client, "GitHub__create_issue", { title: "Bug" });
     expect(result.isError).toBe(false);
     expect(result.content).toEqual([{ type: "text", text: "Created issue: Bug" }]);
   });
 
   it("calls the INTERNAL in-memory tool end-to-end (#915)", async () => {
     const client = await boot("yolo");
-    const result = await callToolViaBridge(client, "Internal__fill_template", { name: "Ada" });
+    const result = await callTool(client, "Internal__fill_template", { name: "Ada" });
     // A plain-string tool result is wrapped as text content with no error flag.
     expect(result.isError).toBeUndefined();
     expect(result.content).toEqual([{ type: "text", text: "Hello Ada" }]);
@@ -189,7 +197,7 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
 
   it("surfaces an MCP-level isError (auth-denied) as a FAILURE, not a successful call", async () => {
     const client = await boot("yolo");
-    const result = await callToolViaBridge(client, "GitHub__delete_repo", { repo: "x" });
+    const result = await callTool(client, "GitHub__delete_repo", { repo: "x" });
     // The execute() resolved (no throw) with isError:true — it must reach Claude as an error.
     expect(result.isError).toBe(true);
     expect(result.content).toEqual([{ type: "text", text: "403 Forbidden: insufficient scopes" }]);
@@ -197,7 +205,7 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
 
   it("refuses a non-whitelisted tool under 'ask' with a structured MCP isError (no hang)", async () => {
     const client = await boot("ask", /* whitelist */ []);
-    const result = await callToolViaBridge(client, "GitHub__create_issue", { title: "Bug" });
+    const result = await callTool(client, "GitHub__create_issue", { title: "Bug" });
     expect(result.isError).toBe(true);
     expect(result.content[0]).toMatchObject({ type: "text" });
     expect((result.content[0] as { text?: string }).text).toMatch(/not approved/i);
@@ -205,7 +213,7 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
 
   it("runs a WHITELISTED tool under 'ask'", async () => {
     const client = await boot("ask", ["GitHub__create_issue"]);
-    const result = await callToolViaBridge(client, "GitHub__create_issue", { title: "OK" });
+    const result = await callTool(client, "GitHub__create_issue", { title: "OK" });
     expect(result.isError).toBe(false);
     expect(result.content).toEqual([{ type: "text", text: "Created issue: OK" }]);
   });
@@ -219,7 +227,7 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
         startedAt: new Date().toISOString(),
       }),
     });
-    await expect(listToolsViaBridge(badClient)).rejects.toThrow(/unauthorized/i);
+    await expect(listTools(badClient)).rejects.toThrow(/unauthorized/i);
   });
 
   it("forwards the front-door's serverFilter end-to-end to the manager (#915 project gate)", async () => {
@@ -240,8 +248,8 @@ describe("front-door integration — mcp-serve → BridgeClient → router → M
     ({ server, port } = await startBridge(services));
     const client = makeClient(port);
 
-    await listToolsViaBridge(client, ["proj-a", "proj-b"]);
-    await callToolViaBridge(client, "GitHub__create_issue", { title: "x" }, ["proj-a", "proj-b"]);
+    await listTools(client, ["proj-a", "proj-b"]);
+    await callTool(client, "GitHub__create_issue", { title: "x" }, ["proj-a", "proj-b"]);
 
     expect(seen.list).toEqual(["proj-a", "proj-b"]);
     expect(seen.call).toEqual(["proj-a", "proj-b"]);

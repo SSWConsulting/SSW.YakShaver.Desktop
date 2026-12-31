@@ -62,13 +62,8 @@ export const InteractionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         data,
       });
 
-      if (success) {
-        // The backend may already have sent the next question
-        setCurrentRequest((shown) =>
-          shown?.requestId === currentRequest.requestId ? null : shown,
-        );
-        setSubmitError(null);
-      } else {
+      // On success the backend sends the next question, or null, which closes this one
+      if (!success) {
         console.error("Interaction request no longer valid or already handled");
         setSubmitError(i18n.t("workflow:interactionExpired"));
       }

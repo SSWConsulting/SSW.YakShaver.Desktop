@@ -160,6 +160,7 @@ describe("EXECUTING_TASK without a work item", () => {
     expect(failStage).toHaveBeenCalledExactlyOnceWith(
       ProgressStage.EXECUTING_TASK,
       expect.objectContaining({ message: "Claude Code is not running" }),
+      { cancelled: false },
     );
     failStage.mockRestore();
   });

@@ -7,6 +7,7 @@ import type {
   ToolApprovalDecision,
   ToolApprovalPayload,
 } from "../../../shared/types/user-interaction";
+import type { ManualLoopOptions } from "../mcp/backlog-orchestrator";
 import { UserSettingsStorage } from "../storage/user-settings-storage";
 
 const WAIT_MODE_AUTO_APPROVE_DELAY_MS = 15_000;
@@ -23,6 +24,8 @@ interface InteractionOptions {
   shaveId?: string;
   /** Aborted when the run that asks has ended, which closes the question. */
   signal?: AbortSignal;
+  /** Wraps the wait for the answer, so that it does not count towards the run's time limit. */
+  waitForUser?: ManualLoopOptions["waitForUser"];
 }
 
 export class UserInteractionService {
@@ -125,7 +128,7 @@ export class UserInteractionService {
     payload: unknown,
     options?: InteractionOptions & { autoApproveDelayMs?: number },
   ): Promise<TResponse> {
-    const { signal, message, autoApproveDelayMs } = options ?? {};
+    const { signal, message, autoApproveDelayMs, waitForUser } = options ?? {};
     const requestId = randomUUID();
     const close = () =>
       this.resolveInteraction(requestId, { kind: "deny_stop" } satisfies ToolApprovalDecision);
@@ -142,7 +145,7 @@ export class UserInteractionService {
     if (signal?.aborted) close();
     signal?.addEventListener("abort", close);
     try {
-      return await answer;
+      return await (waitForUser ? waitForUser(() => answer) : answer);
     } finally {
       signal?.removeEventListener("abort", close);
     }
