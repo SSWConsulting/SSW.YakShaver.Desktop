@@ -23,12 +23,11 @@ import type { MCPStep } from "../../../shared/types/mcp";
 import type { ToolApprovalMode } from "../../../shared/types/user-settings";
 // vi.mock calls above are hoisted, so this static import sees the stubbed modules.
 import type { ManualLoopOptions } from "./backlog-orchestrator";
+import { killProcessTree, withLocalhostUnproxied } from "./claude-process";
 import {
-  killProcessTree,
   LocalClaudeOrchestrator,
   type OrchestratorServerManager,
   stripFrontDoorPrefix,
-  withLocalhostUnproxied,
   YAKSHAVER_MCP_SERVER_KEY,
 } from "./local-claude-orchestrator";
 
@@ -439,6 +438,18 @@ describe("LocalClaudeOrchestrator", () => {
           "--verbose",
         ]),
       );
+    });
+
+    it.each([
+      "yolo",
+      "ask",
+      "wait",
+    ] as const)("%s -> gives Claude no built-in tool except the one that finds MCP tools", (mode) => {
+      const argv = new LocalClaudeOrchestrator().buildArgv("/tmp/cfg", "/tmp/prompt", mode);
+      const toolsIndex = argv.indexOf("--tools");
+      expect(argv[toolsIndex + 1]).toBe("ToolSearch");
+      // `--tools` takes a list, so the next argument must be another option.
+      expect(argv[toolsIndex + 2]).toMatch(/^--/);
     });
 
     it("yolo -> --permission-mode bypassPermissions (no --allowedTools)", () => {

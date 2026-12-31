@@ -103,50 +103,38 @@ describe("WorkflowStepCard status rendering (#645)", () => {
     expect(document.querySelector(".text-green-400")).not.toBeNull();
   });
 
-  /**
-   * #523: the panel was reported to "open the currently active item, then close it and
-   * open another" as a workflow progressed. executing_task streams a live payload whose
-   * `steps` array can transiently flip effectiveStatus between "completed" and "failed"
-   * (hasExecutingTaskErrors) as later chunks arrive. Previously the error block for a
-   * failed card rendered unconditionally (not gated by isExpanded), so every such flip
-   * forced the card open or shut regardless of what the user had done. Now detail
-   * content is gated purely on the local isExpanded state, so re-rendering with a
-   * different payload must not change what's shown — only a user click can.
-   */
-  it("does not force detail open/closed as executing_task's live payload toggles effective status (#523)", () => {
-    const erroredStep: WorkflowStep = {
+  it("ticks green when the run recovered from a tool error, and shows the error once expanded", async () => {
+    const user = userEvent.setup();
+    const step = makeStep("completed", ProgressStage.EXECUTING_TASK);
+    step.payload = JSON.stringify({ steps: [{ type: "tool_result", error: "boom" }] });
+
+    render(<WorkflowStepCard step={step} label="Executing Task" shaveId="shave-1" />);
+
+    expect(document.querySelector(".text-green-400")).not.toBeNull();
+    expect(document.querySelector(".text-red-400")).toBeNull();
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByText("Executing Task"));
+
+    expect(screen.getByText(/boom/)).toBeInTheDocument();
+  });
+
+  /** #523: only a click may open a row, not the steps that arrive while the task runs. */
+  it("stays collapsed while the live payload of executing_task changes (#523)", () => {
+    const makeLiveStep = (error?: string): WorkflowStep => ({
       stage: ProgressStage.EXECUTING_TASK,
-      status: "completed",
-      payload: JSON.stringify({
-        steps: [{ type: "tool_result", error: "boom" }],
-      }),
-    };
-    const recoveredStep: WorkflowStep = {
-      stage: ProgressStage.EXECUTING_TASK,
-      status: "completed",
-      payload: JSON.stringify({
-        steps: [{ type: "tool_result" }],
-      }),
-    };
+      status: "in_progress",
+      payload: JSON.stringify({ steps: [{ type: "tool_result", error }] }),
+    });
 
     const { rerender } = render(
-      <WorkflowStepCard step={erroredStep} label="Executing Task" shaveId="shave-1" />,
+      <WorkflowStepCard step={makeLiveStep()} label="Executing Task" shaveId="shave-1" />,
+    );
+    rerender(
+      <WorkflowStepCard step={makeLiveStep("boom")} label="Executing Task" shaveId="shave-1" />,
     );
 
-    // Collapsed by default — no detail content mounted despite the effective failure.
-    expect(document.querySelector(".text-red-400")).not.toBeNull();
-    expect(screen.queryByText("boom")).not.toBeInTheDocument();
-
-    // A later chunk "recovers" the step (no more error entries) — still collapsed,
-    // no forced open/close flicker from the payload change alone.
-    rerender(<WorkflowStepCard step={recoveredStep} label="Executing Task" shaveId="shave-1" />);
-    expect(document.querySelector(".text-green-400")).not.toBeNull();
-    expect(screen.queryByText("boom")).not.toBeInTheDocument();
-
-    // And flipping back to errored again still doesn't auto-open it.
-    rerender(<WorkflowStepCard step={erroredStep} label="Executing Task" shaveId="shave-1" />);
-    expect(document.querySelector(".text-red-400")).not.toBeNull();
-    expect(screen.queryByText("boom")).not.toBeInTheDocument();
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
   /**

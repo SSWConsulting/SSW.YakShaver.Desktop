@@ -1,10 +1,11 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { OrchestratorReadiness } from "../../../shared/types/llm";
 import { codedMessage } from "../../../shared/utils/app-error";
 import type { IProcessSpawner } from "../process/process-spawner";
+import { defaultClaudeSpawner, killProcessTree } from "./claude-process";
 
 export type { OrchestratorReadiness } from "../../../shared/types/llm";
 
@@ -35,7 +36,7 @@ const AUTH_ENV_VARS = [
 ] as const;
 
 export const defaultClaudeReadinessDeps: Omit<ClaudeReadinessDeps, "claudeCommand"> = {
-  spawner: { spawn: (command, args) => spawn(command, args) },
+  spawner: defaultClaudeSpawner,
   env: process.env,
   fileExists: (path) => existsSync(path),
   homeDir: () => homedir(),
@@ -90,7 +91,7 @@ function detectClaudeInstalled(deps: ClaudeReadinessDeps): Promise<boolean> {
       if (settled) return;
       settled = true;
       try {
-        child.kill?.();
+        killProcessTree(child);
       } catch {
         // best-effort — resolving false is what matters
       }

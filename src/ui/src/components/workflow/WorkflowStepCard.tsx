@@ -14,10 +14,9 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { formatErrorMessage, isErrorStep } from "@/utils";
+import { formatErrorMessage } from "@/utils";
 import { describeError, resultError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
-import type { MCPStep } from "../../types";
 import { LoadingState } from "../common/LoadingState";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -127,16 +126,6 @@ function StatusIcon({
   return <Icon className={cn("size-5", config.iconClass, className)} />;
 }
 
-function hasExecutingTaskErrors(stage: string, parsed: unknown): boolean {
-  return (
-    stage === "executing_task" &&
-    typeof parsed === "object" &&
-    parsed !== null &&
-    Array.isArray((parsed as Record<string, unknown>).steps) &&
-    ((parsed as Record<string, unknown>).steps as MCPStep[]).some(isErrorStep)
-  );
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -168,12 +157,11 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
   const [showPromptInput, setShowPromptInput] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
 
-  const { hasPayload, parsedPayload, hasStepErrors, hasStructuredSteps } = useMemo(() => {
+  const { hasPayload, parsedPayload, hasStructuredSteps } = useMemo(() => {
     if (!step.payload)
       return {
         hasPayload: false,
         parsedPayload: null,
-        hasStepErrors: false,
         hasStructuredSteps: false,
       };
 
@@ -192,14 +180,12 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
       return {
         hasPayload: isValid,
         parsedPayload: parsed,
-        hasStepErrors: isValid && hasExecutingTaskErrors(step.stage, parsed),
         hasStructuredSteps: structuredSteps,
       };
     } catch {
       return {
         hasPayload: !!step.payload,
         parsedPayload: step.payload,
-        hasStepErrors: false,
         hasStructuredSteps: false,
       };
     }
@@ -207,10 +193,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
 
   const orchestratorBackend = getOrchestratorBackend(step.stage, parsedPayload);
 
-  const effectiveStatus: WorkflowStep["status"] =
-    hasStepErrors && step.status === "completed" ? "failed" : step.status;
-
-  const isFailed = effectiveStatus === "failed";
+  const isFailed = step.status === "failed";
 
   if (step.status === "skipped") return null;
 
@@ -233,7 +216,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
 
   const config = wasStopped
     ? STOPPED_CONFIG
-    : STATUS_CONFIG[effectiveStatus as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
+    : STATUS_CONFIG[step.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
 
   const toggleExpand = () => {
     if (isExpandable) setIsExpanded(!isExpanded);
@@ -282,7 +265,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
           aria-expanded={isExpandable ? isExpanded : undefined}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <StatusIcon status={effectiveStatus} stopped={wasStopped} />
+            <StatusIcon status={step.status} stopped={wasStopped} />
             <span className="flex shrink-0 items-center gap-1">
               <span className={cn("font-medium", config.textClass)}>{label}</span>
               {/* Keep the visual affordance out of the accessible label. */}
@@ -384,11 +367,8 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
 
       {/* #523: error/detail content only renders once the row is expanded — a failed
           row is no longer forced open, so its error stays subtle (see the inline hint
-          above) until the user opts in. This also removes the flicker previously caused
-          by the always-on block snapping open/closed as executing_task's live payload
-          toggled effectiveStatus between "failed" and "completed". Both branches below
-          share the hasErrorDetail condition with the collapsed hint above so the two
-          can't drift apart. */}
+          above) until the user opts in. Both branches below share the hasErrorDetail
+          condition with the collapsed hint above so the two can't drift apart. */}
       {isExpanded && hasErrorDetail && hasStructuredSteps && (
         <CardContent className="p-0 pt-2">
           <div className="overflow-x-auto rounded bg-black/20 p-2 text-white/80">

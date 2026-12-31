@@ -1,11 +1,10 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ToolSet } from "ai";
 import type { FrontDoorTools } from "../../../shared/cli-bridge/front-door-server";
-import { CLI_BRIDGE_HOST } from "../../../shared/cli-bridge/protocol";
 import type { ToolApprovalMode } from "../../../shared/types/user-settings";
 import { AppError, codedMessage } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
@@ -25,6 +24,7 @@ import {
   type OutcomeJudgeProvider,
   type ToolActivity,
 } from "./backlog-orchestrator";
+import { defaultClaudeSpawner, killProcessTree } from "./claude-process";
 import { LanguageModelProvider } from "./language-model-provider";
 import { MCPServerManager } from "./mcp-server-manager";
 import { McpToolBridge, type ToolApprovalGate, type ToolBridgeManager } from "./mcp-tool-bridge";
@@ -38,46 +38,6 @@ const DEFAULT_MAX_TOOL_ITERATIONS = 20;
  * Claude's default gives up after 5 minutes. The app's own time limit still ends a stuck run.
  */
 const TOOL_CALL_TIMEOUT_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Default spawner for the `claude` CLI. On Windows, an npm-global install of `@anthropic-ai/claude-code`
- * places a `claude.cmd`/`claude.ps1` shim on PATH (no `.exe`), and Node's `child_process.spawn` cannot
- * launch a `.cmd`/`.ps1` shim without `shell: true` — it throws ENOENT, which would make a user who
- * genuinely has Claude Code installed see a false "not found". So spawn through the shell on win32.
- * (ffmpeg-service can use the plain spawner because it launches an absolute bundled binary, never a
- * bare PATH name.)
- */
-const defaultClaudeSpawner: IProcessSpawner = {
-  spawn: (command, args) =>
-    spawn(command, args, {
-      shell: process.platform === "win32",
-      env: withLocalhostUnproxied(process.env),
-    }),
-};
-
-/**
- * Ends the process and everything it started. On Windows `child.kill()` would only end the shell that
- * `defaultClaudeSpawner` needs there, and leave Claude itself running.
- */
-export function killProcessTree(child: ChildProcess): void {
-  if (process.platform !== "win32" || child.pid === undefined) {
-    child.kill();
-    return;
-  }
-  // Once the process is gone, Windows can give its id to another program.
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
-    "error",
-    () => child.kill(),
-  );
-}
-
-/** Claude Code sends plain HTTP through the user's proxy too, which cannot reach this machine. */
-export function withLocalhostUnproxied(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const existing = env.NO_PROXY ?? env.no_proxy;
-  const noProxy = existing ? `${existing},${CLI_BRIDGE_HOST}` : CLI_BRIDGE_HOST;
-  return { ...env, NO_PROXY: noProxy, no_proxy: noProxy };
-}
 
 /** Claude Code's `--mcp-config` JSON entry for one HTTP server. */
 interface ClaudeHttpServer {
@@ -376,8 +336,12 @@ ${videoEmbeddingRules}`;
    *
    * - `yolo` → `--permission-mode bypassPermissions` (run every tool immediately).
    * - `ask`/`wait` → `--permission-mode dontAsk` with all front-door tools allowed. The app itself
-   *   approves those (see `createApprovalGate`). `dontAsk` denies everything else, such as Claude's
-   *   own shell and file tools, because a headless run cannot prompt for them.
+   *   approves those (see `createApprovalGate`). `dontAsk` denies everything else, because a headless
+   *   run cannot prompt for it.
+   *
+   * `--tools` removes Claude's own shell and file tools in every mode, so that a run cannot work
+   * around a missing MCP tool with, for example, a CLI the user is signed in to. ToolSearch stays,
+   * because Claude Code loads MCP tools through it.
    *
    * `--strict-mcp-config` ensures Claude only uses the servers we serialized into `--mcp-config`,
    * ignoring any ambient project `.mcp.json` / `~/.claude` MCP config so the embedded run is
@@ -394,6 +358,8 @@ ${videoEmbeddingRules}`;
       "--mcp-config",
       mcpConfigPath,
       "--strict-mcp-config",
+      "--tools",
+      "ToolSearch",
       "--system-prompt-file",
       systemPromptPath,
       "--output-format",

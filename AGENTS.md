@@ -430,7 +430,8 @@ The EXECUTING_TASK stage drives backlog creation through the `IBacklogOrchestrat
 - **`local-claude`**: `LocalClaudeOrchestrator`, which spawns a headless `claude -p` subprocess,
   points it at the run's MCP front-door (see "The MCP Front-Door") through a temp `--mcp-config`
   (written `0600` because it carries the run's token), and reuses the shared `judgeBacklogOutcome`
-  verifier. Tools that are not whitelisted are approved in the same dialog as with `openai`. The
+  verifier. Claude's own shell and file tools are turned off, so it can only use the app's tools.
+  Tools that are not whitelisted are approved in the same dialog as with `openai`. The
   verifier still runs on the configured OpenAI/Azure model, so `local-claude` is "no API key for
   orchestration" but still needs a language model configured to confirm success.
 

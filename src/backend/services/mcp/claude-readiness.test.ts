@@ -1,10 +1,13 @@
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { join } from "node:path";
+import { promises as fs } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   type ClaudeReadinessDeps,
   checkClaudeReadiness,
+  defaultClaudeReadinessDeps,
   detectClaudeAuth,
   resolveCredentialsPath,
 } from "./claude-readiness";
@@ -143,6 +146,37 @@ describe("checkClaudeReadiness", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("defaultClaudeReadinessDeps", () => {
+  it("finds a CLI that npm installed, which on Windows is only a .cmd file", async () => {
+    const directory = await fs.mkdtemp(join(tmpdir(), "claude-readiness-"));
+    const isWindows = process.platform === "win32";
+    await fs.writeFile(
+      join(directory, isWindows ? "fake-claude.cmd" : "fake-claude"),
+      isWindows ? "@echo 1.0.0\r\n" : "#!/bin/sh\necho 1.0.0\n",
+      { mode: 0o755 },
+    );
+    vi.stubEnv("PATH", `${directory}${delimiter}${process.env.PATH}`);
+    try {
+      const readiness = await checkClaudeReadiness({
+        ...defaultClaudeReadinessDeps,
+        claudeCommand: "fake-claude",
+      });
+      expect(readiness.installed).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reports a CLI that does not exist as not installed", async () => {
+    const readiness = await checkClaudeReadiness({
+      ...defaultClaudeReadinessDeps,
+      claudeCommand: "no-such-claude",
+    });
+    expect(readiness.state).toBe("not-installed");
   });
 });
 
