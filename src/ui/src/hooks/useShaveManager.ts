@@ -21,7 +21,7 @@ import {
 
 interface ParsedShaveOutput {
   status: ShaveStatus;
-  workItemUrl: string;
+  workItemUrl?: string;
 }
 
 /**
@@ -41,7 +41,7 @@ function parseShaveOutput(finalOutput: string): ParsedShaveOutput | null {
     return {
       status:
         llmOutput.Status?.toLowerCase() === "fail" ? ShaveStatus.Failed : ShaveStatus.Completed,
-      workItemUrl: llmOutput.URL || "",
+      workItemUrl: llmOutput.URL,
     };
   } catch (e) {
     console.error("[Shave] Failed to parse finalOutput as JSON:", e);
@@ -80,7 +80,8 @@ function getSourceOrigin(
 export function useShaveManager() {
   const processingShavesRef = useRef<Set<string>>(new Set());
   const uploadCompletedKeysRef = useRef<Set<string>>(new Set());
-  const finalUpdatedKeysRef = useRef<Set<string>>(new Set());
+  /** The outcome that was last saved for each shave. */
+  const finalUpdatedKeysRef = useRef<Map<string, string>>(new Map());
 
   /**
    * Check if a video URL already has a shave in the database.
@@ -136,6 +137,10 @@ export function useShaveManager() {
   );
 
   const handleWorkflowProgressNeo = useCallback(async (shaveId: string, state: WorkflowState) => {
+    // The run is going (again), so save its outcome even if it is the same as last time. This comes
+    // before the first `await`, so that the next update cannot overtake it.
+    if (!isWorkflowReadyForFinalOutput(state)) finalUpdatedKeysRef.current.delete(shaveId);
+
     const hasProcessingStarted =
       state.uploading_video.status === "in_progress" ||
       state.downloading_video.status === "in_progress";
@@ -194,8 +199,9 @@ export function useShaveManager() {
 
         // Save the video title to local DB as soon as it's available so that
         // if the workflow fails before the final output step, we already have
-        // a meaningful title rather than the "Untitled" placeholder.
-        if (uploadResult.data.title) {
+        // a meaningful title rather than the "Untitled" placeholder. Once the work item exists
+        // (the upload was retried), the shave has the work item's title.
+        if (uploadResult.data.title && state.executing_task.status !== "completed") {
           try {
             await ipcClient.shave.update(shaveId, {
               title: uploadResult.data.title,
@@ -222,11 +228,11 @@ export function useShaveManager() {
     // reuses the identical finalOutput) is NOT skipped — it must re-run to upgrade the persisted
     // status from Failed to the AI's reported success once all required stages complete.
     const postCreationFailure = requiredPostCreationStageFailure(state);
-    const finalUpdatedKey = `${shaveId}:${finalOutput}:${postCreationFailure?.stage ?? "none"}`;
-    if (finalUpdatedKeysRef.current.has(finalUpdatedKey)) {
+    const finalUpdatedKey = `${finalOutput}:${postCreationFailure?.stage ?? "none"}`;
+    if (finalUpdatedKeysRef.current.get(shaveId) === finalUpdatedKey) {
       return;
     }
-    finalUpdatedKeysRef.current.add(finalUpdatedKey);
+    finalUpdatedKeysRef.current.set(shaveId, finalUpdatedKey);
 
     try {
       const parsedOutput = parseShaveOutput(finalOutput);
@@ -243,6 +249,7 @@ export function useShaveManager() {
 
         await ipcClient.shave.update(shaveId, {
           shaveStatus,
+          // Undefined keeps the link the backend may have saved from the portal's record.
           workItemUrl: parsedOutput.workItemUrl,
         });
       }

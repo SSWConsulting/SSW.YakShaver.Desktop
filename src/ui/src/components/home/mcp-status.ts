@@ -74,9 +74,14 @@ let inFlightHealthFetch: Promise<{
  * unguarded `checkServerHealthAsync` call (address review #949 follow-up). */
 export const HEALTH_CHECK_TIMEOUT_MS = 8000;
 
+/** Servers whose late answer has already asked for a new check, so that a server which is always
+ * slower than the timeout is not checked without end. */
+const lateServerIds = new Set<string>();
+
 /** Probe a single MCP server's health, bounded by `HEALTH_CHECK_TIMEOUT_MS` so a wedged
  * (hung, not crashed) server resolves to a confirmed-unhealthy result instead of leaving the
- * caller's `Promise.all` — and whatever UI state it feeds — permanently pending. */
+ * caller's `Promise.all` — and whatever UI state it feeds — permanently pending. When the server
+ * turns out to be healthy after that, MCP_HEALTH_REFRESH_EVENT makes the UI check again. */
 export function checkServerHealthWithTimeout(serverId: string): Promise<HealthStatusInfo> {
   return new Promise((resolve) => {
     let settled = false;
@@ -89,9 +94,16 @@ export function checkServerHealthWithTimeout(serverId: string): Promise<HealthSt
     ipcClient.mcp
       .checkServerHealthAsync(serverId)
       .then((result) => {
-        if (settled) return;
+        if (settled) {
+          if (result.isHealthy && !lateServerIds.has(serverId)) {
+            lateServerIds.add(serverId);
+            window.dispatchEvent(new CustomEvent(MCP_HEALTH_REFRESH_EVENT));
+          }
+          return;
+        }
         settled = true;
         clearTimeout(timer);
+        lateServerIds.delete(serverId);
         resolve(result);
       })
       .catch(() => {

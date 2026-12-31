@@ -160,6 +160,15 @@ describe("IdentityServerAuthService", () => {
     expect(mocks.mockOpenIdClient.refreshTokenGrant).not.toHaveBeenCalled();
   });
 
+  it("has a session while it holds tokens, even expired ones", () => {
+    expect(service.hasSession()).toBe(false);
+
+    // @ts-expect-error - Configure private state for focused unit tests
+    service.currentTokens = createTokenData({ expiresAt: Date.now() - 1000 });
+
+    expect(service.hasSession()).toBe(true);
+  });
+
   it("refreshes and returns a new access token when the current token is within the expiry buffer", async () => {
     const tokenData = createTokenData({ expiresAt: Date.now() + 30 * 1000 });
     mocks.mockOpenIdClient.refreshTokenGrant.mockResolvedValue(

@@ -30,9 +30,9 @@ MCP
   remove/enable/update also accept --name <name> instead of a positional <id>
   (resolved against the server list; errors if the name is missing or ambiguous).
 
-MCP FRONT-DOOR (internal — used by the Claude Code orchestrator)
+MCP FRONT-DOOR (for other MCP clients)
   yakshaver mcp-serve                       # run the stdio MCP server that proxies
-                                            # the app's aggregated toolset to Claude
+                                            # the app's aggregated toolset
 
 CONFIG
   yakshaver config get [llm|orchestrator|settings]   # defaults to settings
@@ -66,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // `mcp-serve` is special: it RUNS the stdio MCP front-door (proxying to the bridge) rather than
-  // issuing a single bridge request. The Claude orchestrator spawns this as its one MCP server.
+  // issuing a single bridge request.
   if (parsed.positionals[0] === "mcp-serve") {
     await runMcpServe({ dev: parsed.options.dev === true });
     return typeof process.exitCode === "number" ? process.exitCode : 0;

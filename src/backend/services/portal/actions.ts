@@ -4,16 +4,34 @@ import { basename } from "node:path";
 import FormData from "form-data";
 import { z } from "zod";
 import { config } from "../../config/env";
+import { retryOnConnectError } from "../../utils/connect-retry";
 import { formatAndReportError } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
+
+interface PortalRequestOptions {
+  body?: string | Buffer;
+  headers?: Record<string, string>;
+}
+
+/**
+ * Makes a request to the portal API. Tries once more when the connection could not be opened; any
+ * other failure is not repeated, because the portal may have processed the request.
+ */
+async function makePortalRequest(
+  endpoint: string,
+  options: PortalRequestOptions,
+  accessToken: string,
+): Promise<string> {
+  return await retryOnConnectError(() => sendPortalRequest(endpoint, options, accessToken));
+}
 
 /**
  * Makes an HTTP request to the portal API using Node.js https module
  * This provides better SSL certificate handling for localhost development
  */
-async function makePortalRequest(
+async function sendPortalRequest(
   endpoint: string,
-  options: { body?: string | Buffer; headers?: Record<string, string> },
+  options: PortalRequestOptions,
   accessToken: string,
 ): Promise<string> {
   const apiUrl = config.portalApiUrl();
@@ -68,9 +86,11 @@ async function makePortalRequest(
   });
 }
 
+// The portal's ids are sequential GUIDs. `z.uuid()` rejects those, because their version and variant
+// digits can be anything.
 export const WorkItemDtoSchema = z.object({
   projectName: z.string(),
-  projectId: z.uuid(),
+  projectId: z.guid(),
   title: z.string(),
   description: z.string(),
   workItemUrl: z.string().nullable(),
@@ -83,7 +103,7 @@ export const WorkItemDtoSchema = z.object({
 export type WorkItemDto = z.infer<typeof WorkItemDtoSchema>;
 
 const PostTaskRecordResponseSchema = z.object({
-  workItemId: z.uuid(),
+  workItemId: z.guid(),
 });
 
 /**

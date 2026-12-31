@@ -1,5 +1,7 @@
 import https from "node:https";
+import { AppError } from "../../../shared/utils/app-error";
 import { config } from "../../config/env";
+import { retryOnce } from "../../utils/async-utils";
 import { formatErrorMessage } from "../../utils/error-utils";
 import { IdentityServerAuthService } from "../auth/identity-server-auth";
 import { fetchProjectSummaries, type ProjectSummaryDto } from "../portal/portal-projects";
@@ -11,6 +13,12 @@ export interface PromptSummary {
   name: string;
   description?: string;
   source: "local" | "remote";
+}
+
+export interface PromptList {
+  prompts: PromptSummary[];
+  /** The portal's projects could not be loaded, so `prompts` only holds the local ones. */
+  portalUnavailable: boolean;
 }
 
 // Define the ProjectDto interface based on the C# class
@@ -49,16 +57,21 @@ export class PromptManager {
 
   /**
    * Fetches all prompts from local storage and remote API.
-   * Returns a unified list of prompts.
+   * Returns a unified list of prompts. Throws when the portal is unavailable and there are no local
+   * prompts to offer instead.
    */
-  async getAllPrompts(): Promise<PromptSummary[]> {
-    const [localPrompts, remotePrompts] = await Promise.all([
+  async getAllPrompts(): Promise<PromptList> {
+    const [localPrompts, remotePrompts] = await Promise.allSettled([
       this.getLocalPrompts(),
       this.getRemotePrompts(),
     ]);
+    const prompts = localPrompts.status === "fulfilled" ? localPrompts.value : [];
 
-    // Combine local and remote prompts
-    return [...localPrompts, ...remotePrompts];
+    if (remotePrompts.status === "rejected") {
+      if (!prompts.length) throw remotePrompts.reason;
+      return { prompts, portalUnavailable: true };
+    }
+    return { prompts: [...prompts, ...remotePrompts.value], portalUnavailable: false };
   }
 
   /**
@@ -84,23 +97,25 @@ export class PromptManager {
   /**
    * Retrieves prompts from the remote API.
    * Endpoint: api.yakshaver.ai/api/projects/summaries
-   * If user is not authenticated, returns an empty array.
+   * If the user is signed out, returns an empty array.
+   * Throws when the projects cannot be loaded. A run without them would file the work item in
+   * whichever repository the AI guesses.
    */
   async getRemotePrompts(): Promise<PromptSummary[]> {
-    try {
-      if (!(await this.identityServerAuthService.isAuthenticated())) {
-        return [];
-      }
+    // Asked before the token, because a failed renewal must not look like a signed-out user.
+    if (!this.identityServerAuthService.hasSession()) {
+      return [];
+    }
 
+    try {
       const accessToken = await this.identityServerAuthService.getAccessToken();
 
       if (!accessToken) {
-        console.warn("No access token available for remote prompts.");
-        return [];
+        throw new Error("the sign-in could not be renewed");
       }
 
       // Shared portal-projects fetch — single owner of the /projects/summaries contract.
-      const parsed = await fetchProjectSummaries(accessToken);
+      const parsed = await retryOnce(() => fetchProjectSummaries(accessToken), 0);
       // This consumer treats an unexpected body as "no remote prompts" rather than an error.
       const data: ProjectSummaryDto[] = Array.isArray(parsed)
         ? (parsed as ProjectSummaryDto[])
@@ -115,7 +130,7 @@ export class PromptManager {
       }));
     } catch (error) {
       console.error("Failed to fetch remote prompts:", error);
-      return []; // Return empty array on failure
+      throw new AppError("workflow.projectsUnavailable", { detail: formatErrorMessage(error) });
     }
   }
 

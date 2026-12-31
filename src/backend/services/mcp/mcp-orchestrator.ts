@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ModelMessage, ToolExecutionOptions, ToolModelMessage, UserModelMessage } from "ai";
 import type { ZodType } from "zod";
-import { codedMessage } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import { formatAndReportError } from "../../utils/error-utils";
@@ -14,6 +13,7 @@ import { TelemetryService } from "../telemetry/telemetry-service";
 import { UserInteractionService } from "../user-interaction/user-interaction-service";
 import {
   type BacklogArtifact,
+  describeToolDenial,
   type IBacklogOrchestrator,
   judgeBacklogOutcome,
   type ManualLoopOptions,
@@ -262,8 +262,9 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
 
     // the orchestrator loop
     for (let i = 0; i < (options.maxToolIterations || 20); i++) {
+      options.signal?.throwIfAborted();
       const llmResponse = await MCPOrchestrator.languageModelProvider
-        .generateTextWithTools(messages, tools)
+        .generateTextWithTools(messages, tools, options.signal)
         .catch((error) => {
           console.error("[MCPOrchestrator] Error generating response from LLM:", error);
           throw error;
@@ -292,6 +293,25 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
           (await MCPOrchestrator.mcpServerManager?.getWhitelistWithServerPrefixAsync()) ?? [],
         );
         for (const toolCall of llmResponse.toolCalls) {
+          // The model can only continue once every call it made has a result.
+          const reportToolError = (error: string, advice: string) => {
+            toolActivity.push({ toolName: toolCall.toolName, ok: false, resultText: error });
+            options.onStep?.({ type: "tool_result", toolName: toolCall.toolName, error });
+            messages.push({
+              role: "tool",
+              content: [
+                {
+                  type: "tool-result",
+                  toolName: toolCall.toolName,
+                  toolCallId: toolCall.toolCallId,
+                  output: { type: "error-text", value: `${error}\n\n${advice}` },
+                },
+              ],
+            });
+          };
+
+          // An aborted run was already reported as failed, so it must not go on to file an item.
+          options.signal?.throwIfAborted();
           const isWhitelisted = toolWhiteList.has(toolCall.toolName);
           const toolStartTime = Date.now();
 
@@ -304,15 +324,13 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
               {
                 message: `Approval required to run ${toolCall.toolName}`,
                 shaveId: options.shaveId,
+                signal: options.signal,
+                waitForUser: options.waitForUser,
               },
             );
+            options.signal?.throwIfAborted();
 
             if (decision.kind === "deny_stop") {
-              const feedback = decision.feedback?.trim();
-              const denialMessage = feedback
-                ? codedMessage("step.toolCancelledWithFeedback", { feedback })
-                : codedMessage("step.toolCancelled");
-
               // Track tool denial
               telemetryService.trackEvent({
                 name: "MCPToolCall",
@@ -329,7 +347,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                ...denialMessage,
+                ...describeToolDenial(decision),
               });
               options.onStep?.({
                 type: "final_result",
@@ -356,9 +374,6 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
               });
 
               const formattedFeedback = decision.feedback.trim();
-              const userVisibleMessage = formattedFeedback
-                ? codedMessage("step.feedback", { feedback: formattedFeedback })
-                : codedMessage("step.changesRequested");
               const correctionMessage = this.formatToolCorrectionMessage(
                 toolCall.toolName,
                 toolCall.input,
@@ -369,7 +384,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 toolName: toolCall.toolName,
                 args: toolCall.input,
                 requestId,
-                ...userVisibleMessage,
+                ...describeToolDenial(decision),
               });
 
               // construct tool result message and append to messages history
@@ -429,6 +444,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
 
               const toolOutput = await toolToCall.execute(resolvedInput, {
                 toolCallId: toolCall.toolCallId,
+                abortSignal: options.signal,
               } as ToolExecutionOptions);
 
               const rawOutputText =
@@ -492,7 +508,7 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                     toolCallId: toolCall.toolCallId,
                     type: "tool-result",
                     output: {
-                      type: toolOutput.content[0].type,
+                      type: toolOutput.content[0]?.type ?? "text",
                       value: toolResultValue,
                     },
                   },
@@ -528,11 +544,19 @@ export class MCPOrchestrator implements IBacklogOrchestrator {
                 },
               });
 
-              throw toolError;
+              if (options.signal?.aborted) throw toolError;
+              reportToolError(
+                errorMessage,
+                "The call may still have taken effect. If it creates or changes something, check for that before you try again.",
+              );
             }
           } else {
             console.warn(
               `[MCPOrchestrator] Tool '${toolCall.toolName}' not found or has no execute method`,
+            );
+            reportToolError(
+              `Tool ${toolCall.toolName} is not available.`,
+              "Use one of the tools you were given.",
             );
           }
         }

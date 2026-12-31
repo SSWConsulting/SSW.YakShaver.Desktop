@@ -12,6 +12,21 @@
   "saveToShavesFailedDescription": "Video processing will continue, but we couldn't save this shave to My Shaves.",
   "autoApproveUnavailable": "Auto-approve is unavailable — shave record could not be created. You will be prompted for confirmations.",
   "processingFailed": "Processing failed: {{error}}",
+  "requirements": {
+    "title": "YakShaver isn't ready yet",
+    "description": "Without the following, no work item can be created. Set it up, then check again.",
+    "items": {
+      "videoHost": "No video platform is connected.",
+      "languageModel": "No language model is set up, or its API key is missing.",
+      "transcriptionModel": "No transcription model is set up, or its API key is missing.",
+      "claudeCode": "Claude Code is selected, but its CLI was not found on this computer.",
+      "mcpMissing": "No MCP server, such as GitHub, is connected.",
+      "mcpUnreachable": "The MCP server cannot be reached. Check your network connection or connect it again."
+    },
+    "openSettings": "Open settings",
+    "checkAgain": "Check again",
+    "checking": "Checking…"
+  },
   "youtubeUrl": {
     "process": "Process YouTube URL",
     "unavailableRecording": "Process YouTube URL (unavailable while recording)",

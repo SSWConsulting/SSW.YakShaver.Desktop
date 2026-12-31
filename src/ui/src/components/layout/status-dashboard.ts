@@ -1,12 +1,18 @@
 import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
+import { WORKFLOW_STAGE_ORDER } from "@shared/types/workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchBacklogProviderHealth, isBacklogProvider } from "@/components/home/mcp-status";
-import { fetchOrchestratorReadiness } from "@/components/settings/settings-health";
+import {
+  fetchBacklogProviderHealth,
+  isBacklogProvider,
+  MCP_HEALTH_REFRESH_EVENT,
+} from "@/components/home/mcp-status";
+import { fetchOrchestratorReadiness, hasApiKey } from "@/components/settings/settings-health";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { AuthStatus, type HealthStatusInfo } from "@/types";
+import { parseWorkflowProgressNeoPayload } from "@/utils";
 
 /**
  * #948 — a sidebar status dashboard (between "Projects" and "Settings") that
@@ -28,6 +34,10 @@ import { AuthStatus, type HealthStatusInfo } from "@/types";
 /** Window event the dashboard listens for to re-check status (dispatched when the
  * Settings dialog closes, mirroring MCP_HEALTH_REFRESH_EVENT / SETTINGS_HEALTH_REFRESH_EVENT). */
 export const STATUS_DASHBOARD_REFRESH_EVENT = "yakshaver:status-dashboard-refresh";
+
+/** How often, and for how long, a lost MCP connection is checked again. */
+const RECOVERY_CHECK_INTERVAL_MS = 30_000;
+const MAX_RECOVERY_CHECKS = 10;
 
 export type StatusLevel = "green" | "yellow" | "red";
 
@@ -72,7 +82,9 @@ export interface StatusDashboardInputs {
   /** Health by server id; only an explicit `isHealthy === true` counts as connected
    * (an undefined/still-loading entry is NOT treated as connected, avoiding a false
    * green flash while checks are in flight). */
-  mcpHealthById: Readonly<Record<string, Pick<HealthStatusInfo, "isHealthy"> | undefined>>;
+  mcpHealthById: Readonly<
+    Record<string, Pick<HealthStatusInfo, "isHealthy" | "authFailed"> | undefined>
+  >;
   /** The persisted LLM config (`ipcClient.llm.getConfig()`), or null if unset. */
   llmConfig: Pick<LLMConfigV2, "languageModel" | "orchestrationBackend"> | null;
   /**
@@ -157,7 +169,6 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
         };
 
   const languageModel = inputs.llmConfig?.languageModel;
-  const hasApiKey = Boolean(languageModel && languageModel.apiKey.trim() !== "");
   // The local-claude orchestration backend drives the backlog-creation step
   // separately from the transcription/analysis `languageModel` above — a
   // configured apiKey doesn't mean that backend is actually ready (CLI missing
@@ -169,7 +180,7 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
   const orchestratorNotReady = usesLocalClaude && !!readiness && !readiness.ready;
 
   const languageModelItem: StatusItem =
-    hasApiKey && !orchestratorNotReady
+    hasApiKey(languageModel) && !orchestratorNotReady
       ? {
           level: "green",
           message: i18n.t("home:status.connected", {
@@ -205,10 +216,64 @@ const DEFAULT_INPUTS: StatusDashboardInputs = {
   orchestratorReadiness: null,
 };
 
+/** Checks the MCP servers again when a stage fails or the network changes, so that a failed run
+ * does not leave them shown as connected. */
+function useMcpRefreshOnTrouble(): void {
+  useEffect(() => {
+    const refresh = () => window.dispatchEvent(new CustomEvent(MCP_HEALTH_REFRESH_EVENT));
+
+    // Every stage change sends the whole state, so remember which failures were already handled.
+    let handledFailures = "";
+    const unsubscribe = ipcClient.workflow.onProgressNeo((data: unknown) => {
+      const { shaveId, state } = parseWorkflowProgressNeoPayload(data);
+      if (!state) return;
+      const failedStages = WORKFLOW_STAGE_ORDER.filter((key) => state[key].status === "failed");
+      const failures = failedStages.length > 0 ? `${shaveId}:${failedStages.join()}` : "";
+      if (failures && failures !== handledFailures) refresh();
+      handledFailures = failures;
+    });
+
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", refresh);
+    };
+  }, []);
+}
+
+/**
+ * Checks a lost MCP connection again until it is back, so that the row does not stay red after a
+ * short network failure. Not while the user has to sign in: a check may then open the browser. The
+ * number of checks is limited for the same reason.
+ */
+function useMcpRecoveryChecks({ mcpServers, mcpHealthById }: StatusDashboardInputs): void {
+  const checksLeftRef = useRef(0);
+
+  useEffect(() => {
+    const health = mcpServers.filter(isBacklogProvider).map((server) => mcpHealthById[server.id]);
+    if (health.some((status) => status?.isHealthy)) {
+      checksLeftRef.current = MAX_RECOVERY_CHECKS;
+      return;
+    }
+    const needsSignIn = health.some((status) => status?.authFailed);
+    if (health.length === 0 || needsSignIn || checksLeftRef.current === 0) return;
+
+    const timer = setTimeout(() => {
+      checksLeftRef.current--;
+      window.dispatchEvent(new CustomEvent(MCP_HEALTH_REFRESH_EVENT));
+    }, RECOVERY_CHECK_INTERVAL_MS);
+    return () => clearTimeout(timer);
+  }, [mcpServers, mcpHealthById]);
+}
+
 /**
  * Reads the live auth/MCP/LLM state and returns the dashboard status. Re-checks on
  * mount, when the window regains focus, and on STATUS_DASHBOARD_REFRESH_EVENT, so
- * the sidebar stays in sync with changes made in Settings or via sign-in/out.
+ * the sidebar stays in sync with changes made in Settings or via sign-in/out. The MCP
+ * row is also re-checked when a run fails or the network changes, and until a lost
+ * connection is back.
  *
  * `videoHostStatus` is passed in (from `YouTubeAuthContext`) rather than fetched here on
  * purpose: `ipcClient.youtube.getAuthStatus()` calls the YouTube API to resolve the channel,
@@ -277,12 +342,17 @@ export function useStatusDashboard(
     const onRefresh = () => void check();
     window.addEventListener("focus", onRefresh);
     window.addEventListener(STATUS_DASHBOARD_REFRESH_EVENT, onRefresh);
+    window.addEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     return () => {
       requestIdRef.current++; // invalidate any in-flight check() so it can't setState post-unmount
       window.removeEventListener("focus", onRefresh);
       window.removeEventListener(STATUS_DASHBOARD_REFRESH_EVENT, onRefresh);
+      window.removeEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     };
   }, [check]);
+
+  useMcpRefreshOnTrouble();
+  useMcpRecoveryChecks(inputs);
 
   return deriveStatusDashboard({ ...inputs, videoHostStatus, isVideoHostLoading });
 }

@@ -69,6 +69,9 @@ export const IPC_CHANNELS = {
   WORKFLOW_GET_STATE: "workflow:get-state",
   WORKFLOW_GET_RETRY_STATUS: "workflow:get-retry-status",
   WORKFLOW_CANCEL_RETRY: "workflow:cancel-retry",
+  WORKFLOW_STOP: "workflow:stop",
+  // Retry from the shave list: resumes the failed stage, or starts over when its data is gone.
+  WORKFLOW_RETRY_SHAVE: "workflow:retry-shave",
 
   // Video upload with recorded file
   UPLOAD_RECORDED_VIDEO: "upload-recorded-video",
@@ -127,6 +130,7 @@ export const IPC_CHANNELS = {
   // User Interaction (Generic)
   USER_INTERACTION_REQUEST: "user-interaction:request",
   USER_INTERACTION_RESPONSE: "user-interaction:response",
+  USER_INTERACTION_GET_CURRENT: "user-interaction:get-current",
 
   // Telemetry
   TELEMETRY_GET_SETTINGS: "telemetry:get-settings",

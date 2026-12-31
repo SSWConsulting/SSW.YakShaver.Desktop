@@ -7,6 +7,7 @@ import { AppError, toErrorInfo } from "../../../shared/utils/app-error";
 import { getMainWindow } from "../../index";
 import { formatAndReportError } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
+import { hideEmptyTrackFragments } from "./empty-track-fragments";
 import type { ScreenSource, StartRecordingResult, StopRecordingResult } from "./types";
 
 // The picker shows small cards, and each thumbnail crosses IPC as a PNG data URL.
@@ -74,6 +75,7 @@ export class RecordingService extends EventEmitter {
         return { success: false, ...toErrorInfo(new AppError("recording.noVideoData")) };
       }
 
+      hideEmptyTrackFragments(videoData);
       const tempFile = tmp.fileSync({ postfix: ".mp4", keep: true });
       await writeFile(tempFile.name, videoData);
       this.tempFiles.set(tempFile.name, tempFile);

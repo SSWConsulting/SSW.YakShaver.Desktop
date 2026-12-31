@@ -31,19 +31,14 @@ export const CLI_BRIDGE_DEFAULT_PORT = 8765;
 /** Env var that, when truthy, disables the bridge entirely. */
 export const CLI_BRIDGE_DISABLE_ENV = "YAKSHAVER_DISABLE_CLI_BRIDGE";
 
-/**
- * Env vars the desktop orchestrator injects into the spawned `yakshaver mcp-serve` front-door so it
- * connects to the live bridge deterministically (without racing the token file). The orchestrator
- * (producer) WRITES these and the front-door's `buildClient` (consumer) READS them — they are a
- * cross-module contract, so they live here as the single source of truth.
- */
+/** Env vars that point `yakshaver mcp-serve` at a bridge directly instead of via the token file. */
 export const CLI_BRIDGE_PORT_ENV = "YAKSHAVER_BRIDGE_PORT";
 export const CLI_BRIDGE_TOKEN_ENV = "YAKSHAVER_BRIDGE_TOKEN";
 
 /**
  * Comma-separated server ids/names the front-door must restrict its toolset to (the project's
- * `selectedMcpServerIds`). When unset/empty the front-door exposes every enabled server. The
- * orchestrator injects it; `mcp-serve` reads it and forwards it on `GET /tools` + `POST /tools/call`
+ * `selectedMcpServerIds`). When unset/empty the front-door exposes every enabled server.
+ * `mcp-serve` reads it and forwards it on `GET /tools` + `POST /tools/call`
  * so the server-side filter is applied where tools actually run.
  */
 export const CLI_BRIDGE_SERVER_FILTER_ENV = "YAKSHAVER_BRIDGE_SERVER_FILTER";

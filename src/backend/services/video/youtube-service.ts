@@ -2,8 +2,17 @@ import path from "node:path";
 import { app } from "electron";
 import tmp from "tmp";
 import { AppError } from "../../../shared/utils/app-error";
+import { formatErrorMessage } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
+import { getDefaultFfmpegPath } from "../ffmpeg/ffmpeg-service";
 import { defaultProcessSpawner, type IProcessSpawner } from "../process/process-spawner";
+import { ensureYtDlp } from "./yt-dlp-installer";
+
+/**
+ * YouTube often offers picture and sound only as separate files, so both are downloaded and merged.
+ * H.264 with AAC comes first, because it fits in an mp4 and plays everywhere.
+ */
+const DOWNLOAD_FORMAT = "bv[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/bv*";
 
 const YT_DLP_EXECUTABLE = process.platform === "win32" ? "yt-dlp.exe" : "yt-dlp";
 
@@ -23,28 +32,14 @@ function getYtDlpPath(): string {
   return path.join(process.cwd(), "node_modules", "youtube-dl-exec", "bin", YT_DLP_EXECUTABLE);
 }
 
-function isMissingBinary(message: string): boolean {
-  return message.includes("ENOENT") || message.includes("no such file or directory");
-}
-
-function formatYtDlpError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-
-  if (isMissingBinary(message)) {
-    if (app.isPackaged) {
-      return `${message}. The bundled yt-dlp binary appears to be missing. Please reinstall or repair the app, and contact support if the problem persists.`;
-    }
-
-    return `${message}. Run pnpm run install:yt-dlp to install the standalone yt-dlp binary.`;
-  }
-
-  return message;
+function isMissingBinary(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /**
  * Renders a yt-dlp invocation as a human-readable string for logging purposes only — it is
  * never used to actually run the command. The real invocation always spawns with an argument
- * *array* (see `runYtDlp`), so this string can never reintroduce the quoting/escaping bug it
+ * *array* (see `spawnYtDlp`), so this string can never reintroduce the quoting/escaping bug it
  * is describing; it only wraps values containing whitespace in quotes so the logged line reads
  * the way a shell command would.
  */
@@ -73,6 +68,23 @@ export class YouTubeDownloadService {
     return YouTubeDownloadService.instance;
   }
 
+  /** Runs the app's own yt-dlp. When that is missing, runs a downloaded copy instead. */
+  private async runYtDlp(args: string[]): Promise<YtDlpRunResult> {
+    try {
+      return await this.spawnYtDlp(this.binaryPath, args);
+    } catch (error) {
+      if (!isMissingBinary(error)) throw error;
+    }
+
+    let installedPath: string;
+    try {
+      installedPath = await ensureYtDlp();
+    } catch (error) {
+      throw new AppError("video.downloaderMissing", { detail: formatErrorMessage(error) });
+    }
+    return await this.spawnYtDlp(installedPath, args);
+  }
+
   /**
    * Spawns yt-dlp with an explicit argument *array* — never a concatenated command-line string
    * — so that paths containing spaces (e.g. Windows profile paths like
@@ -83,20 +95,20 @@ export class YouTubeDownloadService {
    * like the one inside the `tinyspawn` dependency `youtube-dl-exec` used to pull in — could
    * re-split on whitespace and corrupt.
    */
-  private runYtDlp(args: string[]): Promise<YtDlpRunResult> {
+  private spawnYtDlp(binaryPath: string, args: string[]): Promise<YtDlpRunResult> {
     // Log the resolved binary path and the exact arguments before spawning (acceptance
     // criterion: visibility into the resolved download path + command). Neither the binary
     // path nor these yt-dlp flags/URLs/paths carry secrets on this code path (no auth tokens or
     // cookies are ever passed to yt-dlp here), so nothing needs to be redacted.
     console.log(
-      `[YouTubeDownloadService] Resolved yt-dlp binary: ${this.binaryPath}`,
-      `\n[YouTubeDownloadService] Running: ${describeInvocationForLogging(this.binaryPath, args)}`,
+      `[YouTubeDownloadService] Resolved yt-dlp binary: ${binaryPath}`,
+      `\n[YouTubeDownloadService] Running: ${describeInvocationForLogging(binaryPath, args)}`,
     );
 
     return new Promise((resolve, reject) => {
       let child: ReturnType<IProcessSpawner["spawn"]>;
       try {
-        child = this.processSpawner.spawn(this.binaryPath, args);
+        child = this.processSpawner.spawn(binaryPath, args);
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
@@ -154,7 +166,7 @@ export class YouTubeDownloadService {
     } catch (error) {
       return {
         success: false,
-        error: `Failed to fetch video metadata: ${formatYtDlpError(error)}`,
+        error: `Failed to fetch video metadata: ${formatErrorMessage(error)}`,
       };
     }
   }
@@ -171,7 +183,11 @@ export class YouTubeDownloadService {
       "--output",
       outputPath,
       "--format",
+      DOWNLOAD_FORMAT,
+      "--merge-output-format",
       "mp4",
+      "--ffmpeg-location",
+      getDefaultFfmpegPath(),
       "--restrict-filenames",
       "--no-warnings",
       "--quiet",
@@ -182,10 +198,8 @@ export class YouTubeDownloadService {
       await this.runYtDlp(args);
       return outputPath;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw app.isPackaged && isMissingBinary(detail)
-        ? new AppError("video.downloaderMissing", { detail })
-        : new AppError("video.downloadFailed", { detail: formatYtDlpError(error) });
+      if (error instanceof AppError) throw error;
+      throw new AppError("video.downloadFailed", { detail: formatErrorMessage(error) });
     }
   }
 }

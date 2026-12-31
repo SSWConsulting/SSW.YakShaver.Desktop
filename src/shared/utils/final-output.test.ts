@@ -45,6 +45,23 @@ describe("parseFinalOutput", () => {
     expect(parsed.Status).toBe("Success");
   });
 
+  it.each([
+    "Issue URL",
+    "WorkItemUrl",
+    "GitHub Issue Link",
+    "url",
+  ])("reads the work item link from a field named %s", (key) => {
+    const output = JSON.stringify({ "Video URL": "https://video/1", [key]: "https://x/1" });
+
+    expect(parseFinalOutput(output).URL).toBe("https://x/1");
+  });
+
+  it("does not take another link for the work item", () => {
+    const output = '{"Video URL":"https://video/1","Issue URL":"not a link"}';
+
+    expect(parseFinalOutput(output).URL).toBeUndefined();
+  });
+
   it("throws when the payload is not an object, which the renderer reports to the user", () => {
     expect(() => parseFinalOutput('"just a sentence"')).toThrow();
     expect(() => parseFinalOutput("not json at all")).toThrow();

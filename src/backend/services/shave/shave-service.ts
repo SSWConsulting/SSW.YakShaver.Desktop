@@ -151,6 +151,27 @@ export class ShaveService {
     }
   }
 
+  /** Shaves left running by the previous session can only have been cut off. Call it at app start. */
+  public failUnfinishedShaves(): void {
+    try {
+      dbShaveService.failUnfinishedShaves();
+    } catch (err) {
+      throw new Error(formatAndReportError(err, "shave_service"));
+    }
+  }
+
+  /** The recording of a shave on this computer, unless it was already cleaned up. */
+  public getShaveVideoFilePath(shaveId: string): string | undefined {
+    try {
+      const shave = dbShaveService.getShaveById(shaveId);
+      if (!shave?.videoSourceId) return undefined;
+      const [videoFile] = dbVideoFileService.getVideoFilesByVideoSourceId(shave.videoSourceId);
+      return videoFile?.localPath ?? undefined;
+    } catch (err) {
+      throw new Error(formatAndReportError(err, "shave_service"));
+    }
+  }
+
   /**
    * Mark video file associated with a shave as deleted (soft delete)
    * @param shaveId The shave ID

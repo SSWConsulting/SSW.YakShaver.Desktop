@@ -60,6 +60,7 @@ import {
   resolveMetadataStage,
   shouldFailStageOnUnexpectedError,
 } from "../services/workflow/youtube-stage-decisions";
+import { ShaveStatus } from "../types";
 import { formatAndReportError } from "../utils/error-utils";
 import { IPC_CHANNELS } from "./channels";
 import { runCloud360Path, shouldUseCloud360 } from "./process-video-cloud360";
@@ -86,8 +87,8 @@ export class ProcessVideoIPCHandlers {
   private tempFilesToCleanup: Map<string, string[]> = new Map();
   private workflowManagers: Map<string, WorkflowStateManager> = new Map();
   private readonly retryService: WorkflowRetryService;
-  private activeRetries: Set<string> = new Set();
-  private activeWorkflows: Set<string> = new Set();
+  /** One entry per run that Stop can end, keyed by shave ID. */
+  private runs: Map<string, AbortController> = new Map();
 
   constructor() {
     this.metadataBuilder = new VideoMetadataBuilder();
@@ -117,9 +118,13 @@ export class ProcessVideoIPCHandlers {
           throw new Error("video-process-handler: Video file path is required");
         }
         if (await shouldUseCloud360()) {
-          return await runCloud360Path(filePath, shaveId, projectId, durationSeconds);
+          return await this.withShaveStatus(shaveId, () =>
+            runCloud360Path(filePath, shaveId, projectId, durationSeconds),
+          );
         }
-        return await this.processFileVideo(filePath, shaveId, shaveAutoApprove);
+        return await this.trackRun(shaveId, () =>
+          this.processFileVideo(filePath, shaveId, shaveAutoApprove),
+        );
       },
     );
 
@@ -130,7 +135,7 @@ export class ProcessVideoIPCHandlers {
           throw new Error("video-process-handler: Video URL is required");
         }
 
-        return await this.processUrlVideo(url, shaveId);
+        return await this.trackRun(shaveId, () => this.processUrlVideo(url, shaveId));
       },
     );
 
@@ -144,37 +149,25 @@ export class ProcessVideoIPCHandlers {
         videoUploadResult: VideoUploadResult,
         shaveId?: string,
       ) => {
+        const workflowManager = new WorkflowStateManager(shaveId);
+        let currentStage: keyof WorkflowState = WorkflowProgressStage.SELECTING_PROMPT;
         try {
-          const workflowManager = new WorkflowStateManager(shaveId);
           workflowManager.startStage(WorkflowProgressStage.SELECTING_PROMPT);
 
           const languageModelProvider = await LanguageModelProvider.getInstance();
 
-          let projectDetails: Awaited<
-            ReturnType<PromptSelectionService["getConfirmedProjectDetails"]>
-          >;
-          try {
-            projectDetails = await PromptSelectionService.getInstance().getConfirmedProjectDetails(
+          const projectDetails =
+            await PromptSelectionService.getInstance().getConfirmedProjectDetails(
               languageModelProvider,
               intermediateOutput,
               shaveId,
             );
-          } catch (error) {
-            // The user hit Stop in the prompt-confirmation dialog. End the re-run here with the
-            // stage marked failed (so it doesn't spin forever) and no telemetry error report.
-            if (error instanceof WorkflowCancelledError) {
-              workflowManager.failStage(WorkflowProgressStage.SELECTING_PROMPT, error, {
-                cancelled: true,
-              });
-              return { success: false, ...toErrorInfo(error) } satisfies RetryResult;
-            }
-            throw error;
-          }
 
           const { desktopAgentProjectPrompt, projectMetaData } =
             this.formatProjectDetails(projectDetails);
 
           workflowManager.completeStage(WorkflowProgressStage.SELECTING_PROMPT, projectDetails);
+          currentStage = WorkflowProgressStage.EXECUTING_TASK;
           workflowManager.startStage(WorkflowProgressStage.EXECUTING_TASK);
 
           const serverFilter = projectDetails?.selectedMcpServerIds;
@@ -205,7 +198,6 @@ export class ProcessVideoIPCHandlers {
               onStep: mcpAdapter.onStep,
             },
             executingTaskTimeoutMs,
-            () => mcpAdapter.discard(),
           );
 
           const mcpResult = loopResult.text;
@@ -238,7 +230,12 @@ export class ProcessVideoIPCHandlers {
             mcpResult,
           } satisfies RetryResult;
         } catch (error) {
-          formatAndReportError(error, "rerun_task");
+          // Stop in the prompt-confirmation dialog is the user's choice, not an error to report.
+          const cancelled = error instanceof WorkflowCancelledError;
+          if (!cancelled) formatAndReportError(error, "rerun_task");
+          if (shouldFailStageOnUnexpectedError(workflowManager.getStepState(currentStage).status)) {
+            workflowManager.failStage(currentStage, error, { cancelled });
+          }
           return { success: false, ...toErrorInfo(error) } satisfies RetryResult;
         }
       },
@@ -257,34 +254,24 @@ export class ProcessVideoIPCHandlers {
         if (!WORKFLOW_STAGE_ORDER.includes(stage)) {
           return { success: false, error: `Invalid stage: ${stage}` };
         }
-        if (shaveId && this.activeWorkflows.has(shaveId)) {
-          return {
-            success: false,
-            ...toErrorInfo(new AppError("workflow.stillRunning")),
-          };
-        }
-        if (shaveId && this.activeRetries.has(shaveId)) {
-          return {
-            success: false,
-            ...toErrorInfo(new AppError("workflow.retryInProgress")),
-          };
-        }
-
-        if (shaveId) this.activeRetries.add(shaveId);
-        try {
-          return await this.retryService.retryFromStage(
-            stage,
-            shaveId,
-            customPrompt?.trim() || undefined,
-          );
-        } catch (error) {
-          formatAndReportError(error, "retry_from_stage");
-          return { success: false, ...toErrorInfo(error) };
-        } finally {
-          if (shaveId) this.activeRetries.delete(shaveId);
-        }
+        return await this.retry(shaveId, () =>
+          this.retryService.retryFromStage(stage, shaveId, customPrompt?.trim() || undefined),
+        );
       },
     );
+
+    ipcMain.handle(IPC_CHANNELS.WORKFLOW_RETRY_SHAVE, (_event, shaveId: string) =>
+      this.retry(shaveId, () => this.retryShave(shaveId)),
+    );
+
+    ipcMain.handle(IPC_CHANNELS.WORKFLOW_STOP, (_event, shaveId: string) => {
+      const run = this.runs.get(shaveId);
+      if (!run) {
+        return { success: false, ...toErrorInfo(new AppError("workflow.cannotStop")) };
+      }
+      run.abort();
+      return { success: true };
+    });
 
     ipcMain.handle(
       IPC_CHANNELS.WORKFLOW_GET_STATE,
@@ -342,6 +329,70 @@ export class ProcessVideoIPCHandlers {
     });
   }
 
+  /** Keeps the shave's status in step with a run, also when the run ends without a final result. */
+  private async withShaveStatus<T extends { success: boolean }>(
+    shaveId: string | undefined,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    this.persistShaveStatus(shaveId, ShaveStatus.Processing);
+    try {
+      const result = await run();
+      if (!result.success) this.persistShaveStatus(shaveId, ShaveStatus.Failed);
+      return result;
+    } catch (error) {
+      this.persistShaveStatus(shaveId, ShaveStatus.Failed);
+      throw error;
+    }
+  }
+
+  /** Runs a shave so that `WORKFLOW_STOP` can end it. */
+  private async trackRun(
+    shaveId: string | undefined,
+    run: () => Promise<RetryResult>,
+  ): Promise<RetryResult> {
+    if (!shaveId) return run();
+    if (this.runs.has(shaveId)) {
+      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
+    }
+
+    this.runs.set(shaveId, new AbortController());
+    try {
+      return await this.withShaveStatus(shaveId, run);
+    } finally {
+      this.runs.delete(shaveId);
+    }
+  }
+
+  private async retry(
+    shaveId: string | undefined,
+    run: () => Promise<RetryResult>,
+  ): Promise<RetryResult> {
+    try {
+      return await this.trackRun(shaveId, run);
+    } catch (error) {
+      formatAndReportError(error, "retry_from_stage");
+      return { success: false, ...toErrorInfo(error) };
+    }
+  }
+
+  /** Resumes the failed stage. After a restart its data is gone, so the shave starts over. */
+  private async retryShave(shaveId: string): Promise<RetryResult> {
+    const [failed] = this.workflowManagers.get(shaveId)?.getRetryableFailedStages() ?? [];
+    if (failed) return this.retryService.retryFromStage(failed.stage, shaveId);
+
+    // YakShaver Anywhere needs the project that was chosen for the recording, which is not stored.
+    if (await shouldUseCloud360()) throw new AppError("workflow.cannotRetryShave");
+
+    this.workflowManagers.get(shaveId)?.reset({ silent: true });
+    const shaveService = ShaveService.getInstance();
+    const filePath = shaveService.getShaveVideoFilePath(shaveId);
+    if (filePath && fs.existsSync(filePath)) return this.processFileVideo(filePath, shaveId);
+
+    const videoUrl = shaveService.getShaveById(shaveId)?.videoEmbedUrl;
+    if (!videoUrl) throw new AppError("workflow.cannotRetryShave");
+    return this.processUrlVideo(videoUrl, shaveId);
+  }
+
   private async processFileVideo(filePath: string, shaveId?: string, shaveAutoApprove?: boolean) {
     // check file exists
     if (!fs.existsSync(filePath)) {
@@ -350,139 +401,121 @@ export class ProcessVideoIPCHandlers {
 
     const effectiveShaveId = shaveId || crypto.randomUUID();
 
-    if (this.activeWorkflows.has(effectiveShaveId)) {
-      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
+    const workflowManager = this.getOrCreateWorkflowManager(effectiveShaveId);
+    this.workflowManagers.set(workflowManager.getWorkflowId(), workflowManager);
+
+    this.lastVideoFilePath = filePath;
+    this.trackTempFile(filePath, effectiveShaveId);
+
+    workflowManager.startStage(WorkflowProgressStage.UPLOADING_VIDEO);
+    workflowManager.skipStage(WorkflowProgressStage.DOWNLOADING_VIDEO);
+
+    // Save checkpoint before upload so retry can find the file path
+    workflowManager.createCheckpoint(WorkflowProgressStage.UPLOADING_VIDEO, {
+      filePath,
+    });
+
+    // Get video source info for duration if shaveId exists
+    let duration: number | undefined;
+    if (shaveId) {
+      const shaveService = ShaveService.getInstance();
+      const videoSource = shaveService.getShaveVideoSourceInfo(shaveId);
+      duration = videoSource?.durationSeconds ?? undefined;
     }
 
-    this.activeWorkflows.add(effectiveShaveId);
     try {
-      const workflowManager = this.getOrCreateWorkflowManager(effectiveShaveId);
-      this.workflowManagers.set(workflowManager.getWorkflowId(), workflowManager);
+      const youtubeResult = await this.youtube.uploadVideo(filePath);
 
-      this.lastVideoFilePath = filePath;
-      this.trackTempFile(filePath, effectiveShaveId);
+      if (youtubeResult.success && youtubeResult.data && duration) {
+        youtubeResult.data.duration = duration;
+      }
 
-      workflowManager.startStage(WorkflowProgressStage.UPLOADING_VIDEO);
-      workflowManager.skipStage(WorkflowProgressStage.DOWNLOADING_VIDEO);
+      // #672: only show a green tick when the upload actually succeeded. uploadVideo returns
+      // { success:false } (without throwing) when e.g. the Google account has no YouTube
+      // channel — previously that still completed the stage, leaving a green tick and no link.
+      // Mark it failed (so the user sees why) but keep going: the work item is still worth creating.
+      applyUploadStageOutcome(youtubeResult, filePath, workflowManager);
 
-      // Save checkpoint before upload so retry can find the file path
+      // Update checkpoint with upload result
       workflowManager.createCheckpoint(WorkflowProgressStage.UPLOADING_VIDEO, {
         filePath,
+        youtubeResult,
       });
 
-      // Get video source info for duration if shaveId exists
-      let duration: number | undefined;
-      if (shaveId) {
-        const shaveService = ShaveService.getInstance();
-        const videoSource = shaveService.getShaveVideoSourceInfo(shaveId);
-        duration = videoSource?.durationSeconds ?? undefined;
-      }
-
-      try {
-        const youtubeResult = await this.youtube.uploadVideo(filePath);
-
-        if (youtubeResult.success && youtubeResult.data && duration) {
-          youtubeResult.data.duration = duration;
-        }
-
-        // #672: only show a green tick when the upload actually succeeded. uploadVideo returns
-        // { success:false } (without throwing) when e.g. the Google account has no YouTube
-        // channel — previously that still completed the stage, leaving a green tick and no link.
-        // Mark it failed (so the user sees why) but keep going: the work item is still worth creating.
-        applyUploadStageOutcome(youtubeResult, filePath, workflowManager);
-
-        // Update checkpoint with upload result
-        workflowManager.createCheckpoint(WorkflowProgressStage.UPLOADING_VIDEO, {
+      return await this.processVideoSource(
+        {
           filePath,
           youtubeResult,
-        });
-
-        return await this.processVideoSource(
-          {
-            filePath,
-            youtubeResult,
-            shaveId: effectiveShaveId,
-            shaveAutoApprove,
-          },
-          workflowManager,
-        );
-      } catch (uploadError) {
-        formatAndReportError(uploadError, "video_upload");
-        workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, uploadError);
-        return {
-          success: false,
-          ...toErrorInfo(uploadError),
-          workflowId: workflowManager.getWorkflowId(),
-        };
-      }
-    } finally {
-      this.activeWorkflows.delete(effectiveShaveId);
+          shaveId: effectiveShaveId,
+          shaveAutoApprove,
+        },
+        workflowManager,
+      );
+    } catch (uploadError) {
+      formatAndReportError(uploadError, "video_upload");
+      workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, uploadError);
+      return {
+        success: false,
+        ...toErrorInfo(uploadError),
+        workflowId: workflowManager.getWorkflowId(),
+      };
     }
   }
 
   private async processUrlVideo(url: string, shaveId?: string) {
     const effectiveShaveId = shaveId || crypto.randomUUID();
 
-    if (this.activeWorkflows.has(effectiveShaveId)) {
-      return { success: false, ...toErrorInfo(new AppError("workflow.alreadyRunning")) };
-    }
+    const workflowManager = this.getOrCreateWorkflowManager(effectiveShaveId);
+    this.workflowManagers.set(workflowManager.getWorkflowId(), workflowManager);
+    // URL workflows may intentionally reuse a Shave ID. Clear the previous run's snapshot and
+    // checkpoints before broadcasting the new run. File workflows only reuse one in `retryShave`,
+    // which does this reset itself.
+    workflowManager.reset({ silent: true });
 
-    this.activeWorkflows.add(effectiveShaveId);
+    workflowManager.skipStage(WorkflowProgressStage.UPLOADING_VIDEO);
+    workflowManager.startStage(WorkflowProgressStage.DOWNLOADING_VIDEO);
+    workflowManager.skipStage(WorkflowProgressStage.UPDATING_METADATA);
+
+    // Save checkpoint before download so retry can find the URL
+    workflowManager.createCheckpoint(WorkflowProgressStage.DOWNLOADING_VIDEO, {
+      downloadUrl: url,
+    });
+
     try {
-      const workflowManager = this.getOrCreateWorkflowManager(effectiveShaveId);
-      this.workflowManagers.set(workflowManager.getWorkflowId(), workflowManager);
-      // URL workflows may intentionally reuse a Shave ID. Clear the previous run's snapshot and
-      // checkpoints before broadcasting the new run. File workflows use a newly created Shave ID,
-      // so processFileVideo does not need the same reset.
-      workflowManager.reset({ silent: true });
+      const youtubeResult = await this.youtubeDownloadService.getVideoMetadata(url);
+      const filePath = await this.youtubeDownloadService.downloadVideoToFile(url);
+      this.trackTempFile(filePath, effectiveShaveId);
+      this.lastVideoFilePath = filePath;
 
-      workflowManager.skipStage(WorkflowProgressStage.UPLOADING_VIDEO);
-      workflowManager.startStage(WorkflowProgressStage.DOWNLOADING_VIDEO);
-      workflowManager.skipStage(WorkflowProgressStage.UPDATING_METADATA);
-
-      // Save checkpoint before download so retry can find the URL
-      workflowManager.createCheckpoint(WorkflowProgressStage.DOWNLOADING_VIDEO, {
+      workflowManager.completeStage(WorkflowProgressStage.DOWNLOADING_VIDEO, {
         downloadUrl: url,
+        filePath,
+        sourceOrigin: "external",
+        uploadResult: youtubeResult,
       });
 
-      try {
-        const youtubeResult = await this.youtubeDownloadService.getVideoMetadata(url);
-        const filePath = await this.youtubeDownloadService.downloadVideoToFile(url);
-        this.trackTempFile(filePath, effectiveShaveId);
-        this.lastVideoFilePath = filePath;
-
-        workflowManager.completeStage(WorkflowProgressStage.DOWNLOADING_VIDEO, {
-          downloadUrl: url,
-          filePath,
-          sourceOrigin: "external",
-          uploadResult: youtubeResult,
-        });
-
-        // Create checkpoint after successful download
-        workflowManager.createCheckpoint(WorkflowProgressStage.DOWNLOADING_VIDEO, {
+      // Create checkpoint after successful download
+      workflowManager.createCheckpoint(WorkflowProgressStage.DOWNLOADING_VIDEO, {
+        filePath,
+        youtubeResult,
+        downloadUrl: url,
+      });
+      return await this.processVideoSource(
+        {
           filePath,
           youtubeResult,
-          downloadUrl: url,
-        });
-        return await this.processVideoSource(
-          {
-            filePath,
-            youtubeResult,
-            shaveId: effectiveShaveId,
-          },
-          workflowManager,
-        );
-      } catch (error) {
-        formatAndReportError(error, "video_download");
-        workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, error);
-        return {
-          success: false,
-          ...toErrorInfo(error),
-          workflowId: workflowManager.getWorkflowId(),
-        };
-      }
-    } finally {
-      this.activeWorkflows.delete(effectiveShaveId);
+          shaveId: effectiveShaveId,
+        },
+        workflowManager,
+      );
+    } catch (error) {
+      formatAndReportError(error, "video_download");
+      workflowManager.failStage(WorkflowProgressStage.DOWNLOADING_VIDEO, error);
+      return {
+        success: false,
+        ...toErrorInfo(error),
+        workflowId: workflowManager.getWorkflowId(),
+      };
     }
   }
 
@@ -509,16 +542,10 @@ export class ProcessVideoIPCHandlers {
     if (startFromStage && startIdx > 0) {
       const { valid, missing } = validateCheckpointData(startFromStage, checkpoint);
       if (!valid) {
-        return {
-          success: false,
-          ...toErrorInfo(
-            new AppError("workflow.cannotResume", {
-              stage: startFromStage,
-              missing: missing.join(", "),
-            }),
-          ),
-          workflowId: workflowManager.getWorkflowId(),
-        };
+        throw new AppError("workflow.cannotResume", {
+          stage: startFromStage,
+          missing: missing.join(", "),
+        });
       }
     }
 
@@ -551,6 +578,14 @@ export class ProcessVideoIPCHandlers {
 
     let currentStage: keyof WorkflowState | null = null;
 
+    const stopSignal = shaveId ? this.runs.get(shaveId)?.signal : undefined;
+    const startStage = (stage: keyof WorkflowState) => {
+      currentStage = stage;
+      workflowManager.startStage(stage);
+      // Checked after the start, so that the stop is shown on this stage and it can be retried.
+      if (stopSignal?.aborted) throw new WorkflowCancelledError();
+    };
+
     try {
       this.lastVideoFilePath = filePath;
 
@@ -565,8 +600,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- CONVERTING_AUDIO --
       if (shouldRunStage(WorkflowProgressStage.CONVERTING_AUDIO)) {
-        currentStage = WorkflowProgressStage.CONVERTING_AUDIO;
-        workflowManager.startStage(WorkflowProgressStage.CONVERTING_AUDIO);
+        startStage(WorkflowProgressStage.CONVERTING_AUDIO);
 
         const hasAudio = await this.ffmpegService.hasAudibleAudio(filePath);
 
@@ -591,8 +625,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- TRANSCRIBING --
       if (shouldRunStage(WorkflowProgressStage.TRANSCRIBING)) {
-        currentStage = WorkflowProgressStage.TRANSCRIBING;
-        workflowManager.startStage(WorkflowProgressStage.TRANSCRIBING);
+        startStage(WorkflowProgressStage.TRANSCRIBING);
 
         const transcriptionModelProvider = await TranscriptionModelProvider.getInstance();
         // mp3FilePath guaranteed by: normal flow sets it in CONVERTING_AUDIO; retry validated at entry
@@ -618,8 +651,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- OPTIMIZING_TRANSCRIPT --
       if (shouldRunStage(WorkflowProgressStage.OPTIMIZING_TRANSCRIPT)) {
-        currentStage = WorkflowProgressStage.OPTIMIZING_TRANSCRIPT;
-        workflowManager.startStage(WorkflowProgressStage.OPTIMIZING_TRANSCRIPT);
+        startStage(WorkflowProgressStage.OPTIMIZING_TRANSCRIPT);
 
         try {
           const languageModelProvider = await LanguageModelProvider.getInstance();
@@ -654,8 +686,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- ANALYZING_TRANSCRIPT --
       if (shouldRunStage(WorkflowProgressStage.ANALYZING_TRANSCRIPT)) {
-        currentStage = WorkflowProgressStage.ANALYZING_TRANSCRIPT;
-        workflowManager.startStage(WorkflowProgressStage.ANALYZING_TRANSCRIPT);
+        startStage(WorkflowProgressStage.ANALYZING_TRANSCRIPT);
 
         const languageModelProvider = await LanguageModelProvider.getInstance();
 
@@ -685,8 +716,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- SELECTING_PROMPT --
       if (shouldRunStage(WorkflowProgressStage.SELECTING_PROMPT)) {
-        currentStage = WorkflowProgressStage.SELECTING_PROMPT;
-        workflowManager.startStage(WorkflowProgressStage.SELECTING_PROMPT);
+        startStage(WorkflowProgressStage.SELECTING_PROMPT);
 
         const languageModelProvider = await LanguageModelProvider.getInstance();
 
@@ -699,6 +729,7 @@ export class ProcessVideoIPCHandlers {
             "SELECTING_PROMPT",
           ),
           shaveId,
+          stopSignal,
         );
 
         ({ desktopAgentProjectPrompt, projectMetaData } =
@@ -706,15 +737,7 @@ export class ProcessVideoIPCHandlers {
 
         workflowManager.completeStage(WorkflowProgressStage.SELECTING_PROMPT, projectDetails);
         workflowManager.createCheckpoint(WorkflowProgressStage.SELECTING_PROMPT, {
-          projectDetails: projectDetails
-            ? {
-                name: projectDetails.name,
-                description: projectDetails.description,
-                desktopAgentProjectPrompt: projectDetails.desktopAgentProjectPrompt,
-                selectionReason: projectDetails.selectionReason,
-                selectedMcpServerIds: projectDetails.selectedMcpServerIds,
-              }
-            : undefined,
+          projectDetails: projectDetails ?? undefined,
           projectMetaData,
           desktopAgentProjectPrompt,
         });
@@ -722,8 +745,7 @@ export class ProcessVideoIPCHandlers {
 
       // -- EXECUTING_TASK --
       if (shouldRunStage(WorkflowProgressStage.EXECUTING_TASK)) {
-        currentStage = WorkflowProgressStage.EXECUTING_TASK;
-        workflowManager.startStage(WorkflowProgressStage.EXECUTING_TASK);
+        startStage(WorkflowProgressStage.EXECUTING_TASK);
 
         const serverFilter = projectDetails?.selectedMcpServerIds;
 
@@ -755,10 +777,10 @@ export class ProcessVideoIPCHandlers {
             videoFilePath: filePath,
             serverFilter,
             shaveId,
+            signal: stopSignal,
             onStep: mcpAdapter.onStep,
           },
           executingTaskTimeoutMs,
-          () => mcpAdapter.discard(),
         );
 
         mcpResult = loopResult.text;
@@ -771,7 +793,7 @@ export class ProcessVideoIPCHandlers {
           const failure = createNoWorkItemError(loopResult.terminationReason, {
             verificationUnavailable: loopResult.verificationUnavailable,
           });
-          // "cancelled" here means the user hit Stop in the tool-approval dialog.
+          // "cancelled" here means the user hit Stop, in the tool-approval dialog or the shave list.
           mcpAdapter.fail(mcpResult, finalOutput, failure, {
             cancelled: loopResult.terminationReason === "cancelled",
           });
@@ -930,8 +952,11 @@ export class ProcessVideoIPCHandlers {
         }
       }
 
-      // Clean up temp files and mark DB records on successful completion
-      await this.cleanupTempFiles(shaveId);
+      // Clean up temp files and mark DB records on successful completion. A failed upload or metadata
+      // update does not end the run early, and its retry needs the recording and the checkpoints.
+      if (workflowManager.getRetryableFailedStages().length === 0) {
+        await this.cleanupTempFiles(shaveId);
+      }
 
       const workflowId = workflowManager.getWorkflowId();
       return { success: true, youtubeResult, mcpResult, workflowId };
@@ -1008,6 +1033,16 @@ export class ProcessVideoIPCHandlers {
    */
   private async getBacklogItemResolver(): Promise<BacklogItemResolver> {
     return new McpBacklogItemResolver(await MCPServerManager.getInstanceAsync());
+  }
+
+  /** Best-effort: a status that cannot be saved must never fail the run itself. */
+  private persistShaveStatus(shaveId: string | undefined, status: ShaveStatus): void {
+    if (!shaveId) return;
+    try {
+      ShaveService.getInstance().updateShaveStatus(shaveId, status);
+    } catch (error) {
+      console.warn("[ProcessVideo] Failed to persist the shave status (non-fatal):", error);
+    }
   }
 
   /**

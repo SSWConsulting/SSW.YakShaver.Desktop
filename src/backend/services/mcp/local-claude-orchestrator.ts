@@ -1,21 +1,21 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  CLI_BRIDGE_PORT_ENV,
-  CLI_BRIDGE_SERVER_FILTER_ENV,
-  CLI_BRIDGE_TOKEN_ENV,
-} from "../../../shared/cli-bridge/protocol";
+import type { ToolSet } from "ai";
+import type { FrontDoorTools } from "../../../shared/cli-bridge/front-door-server";
 import type { ToolApprovalMode } from "../../../shared/types/user-settings";
 import { AppError, codedMessage } from "../../../shared/utils/app-error";
 import { VIDEO_LINK_EMBEDDING_RULES } from "../../constants/prompts";
 import { getDurationParts } from "../../utils/duration-utils";
 import type { VideoUploadResult } from "../auth/types";
+import type { FrontDoorConnection } from "../cli-bridge/cli-bridge-server";
 import type { IProcessSpawner } from "../process/process-spawner";
 import { UserSettingsStorage } from "../storage/user-settings-storage";
+import { UserInteractionService } from "../user-interaction/user-interaction-service";
 import {
+  describeToolDenial,
   type IBacklogOrchestrator,
   judgeBacklogOutcome,
   type ManualLoopOptions,
@@ -24,53 +24,31 @@ import {
   type OutcomeJudgeProvider,
   type ToolActivity,
 } from "./backlog-orchestrator";
+import { defaultClaudeSpawner, killProcessTree } from "./claude-process";
 import { LanguageModelProvider } from "./language-model-provider";
 import { MCPServerManager } from "./mcp-server-manager";
+import { McpToolBridge, type ToolApprovalGate, type ToolBridgeManager } from "./mcp-tool-bridge";
 import { orchestratorSystemPrompt } from "./prompts";
 
 /** Default safety cap on tool iterations when the caller doesn't supply one (mirrors the OpenAI loop). */
 const DEFAULT_MAX_TOOL_ITERATIONS = 20;
 
 /**
- * Wall-clock cap on a single headless `claude -p` run. `--max-turns` bounds the number of agent
- * TURNS, but a tool stalled on I/O (a hung MCP server, a network stall) never advances a turn, so
- * that cap never trips and the awaited Promise would hang EXECUTING_TASK forever. This timeout
- * kills the child and rejects with a clear message so a stuck run surfaces instead of hanging.
- * Overridable via `LOCAL_CLAUDE_RUN_TIMEOUT_MS` for slow environments / long-running tools.
+ * How long Claude lets one tool call stay silent. A call that needs approval waits for the user, and
+ * Claude's default gives up after 5 minutes. The app's own time limit still ends a stuck run.
  */
-const DEFAULT_RUN_TIMEOUT_MS = Number(process.env.LOCAL_CLAUDE_RUN_TIMEOUT_MS ?? 10 * 60 * 1000);
-
-/**
- * Default spawner for the `claude` CLI. On Windows, an npm-global install of `@anthropic-ai/claude-code`
- * places a `claude.cmd`/`claude.ps1` shim on PATH (no `.exe`), and Node's `child_process.spawn` cannot
- * launch a `.cmd`/`.ps1` shim without `shell: true` — it throws ENOENT, which would make a user who
- * genuinely has Claude Code installed see a false "not found". So spawn through the shell on win32.
- * (ffmpeg-service can use the plain spawner because it launches an absolute bundled binary, never a
- * bare PATH name.)
- */
-const defaultClaudeSpawner: IProcessSpawner = {
-  spawn: (command, args) => spawn(command, args, { shell: process.platform === "win32" }),
-};
-
-/** Claude Code's `--mcp-config` JSON entry for one stdio server. */
-interface ClaudeStdioServer {
-  type?: "stdio";
-  command: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
+const TOOL_CALL_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /** Claude Code's `--mcp-config` JSON entry for one HTTP server. */
 interface ClaudeHttpServer {
   type: "http";
   url: string;
   headers?: Record<string, string>;
+  timeout: number;
 }
 
-type ClaudeMcpServer = ClaudeStdioServer | ClaudeHttpServer;
-
 export interface ClaudeMcpConfigFile {
-  mcpServers: Record<string, ClaudeMcpServer>;
+  mcpServers: Record<string, ClaudeHttpServer>;
 }
 
 /** Fixed MCP server key for the single front-door. Tools appear as `mcp__yakshaver__<Server__tool>`. */
@@ -91,43 +69,29 @@ export function stripFrontDoorPrefix(toolName: string): string {
     : toolName;
 }
 
-/**
- * How to spawn the single `yakshaver mcp-serve` front-door (#915), and how the spawned process
- * reaches the running app's bridge.
- *
- * Injectable so the argv/config unit tests stay pure (no Electron `app`, no `process.execPath`, no
- * live bridge). The real value is resolved from the Electron app + the running `CliBridgeServer` at
- * call time.
- */
-export interface YakshaverFrontDoorConfig {
-  /** Executable that runs the CLI (Electron-as-node in prod, or `node` in tests). */
-  command: string;
-  /** Path to the built CLI entry (`dist/cli/index.js`). The `mcp-serve` arg is appended. */
-  cliEntryPath: string;
-  /** Extra env to pass to the front-door process (bridge port/token, ELECTRON_RUN_AS_NODE). */
-  env?: Record<string, string>;
-}
+/** The MCPServerManager surface the run needs: its tools and which of them need no approval. */
+export type OrchestratorServerManager = ToolBridgeManager;
 
-/**
- * The MCPServerManager surface the orchestrator now needs: the prefixed whitelist (authoritative
- * client-side gate) plus an optional tool-collection call to warm the internal clients so built-in
- * tools are reflected in the whitelist.
- */
-export type OrchestratorServerManager = Pick<
-  MCPServerManager,
-  "getWhitelistWithServerPrefixAsync"
-> &
-  Partial<Pick<MCPServerManager, "collectToolsWithServerPrefixAsync">>;
+/** Opens the front-door that serves a run's tools to Claude. Injectable for tests. */
+export type FrontDoorOpener = (
+  tools: FrontDoorTools,
+) => FrontDoorConnection | Promise<FrontDoorConnection>;
+
+/** Lazily imports the bridge server, so unit tests never load it. */
+const openBridgeFrontDoor: FrontDoorOpener = async (tools) => {
+  const { CliBridgeServer } = await import("../cli-bridge/cli-bridge-server");
+  return CliBridgeServer.getInstance().openFrontDoor(tools);
+};
 
 /**
  * Drives the backlog-creation step with a local headless `claude -p` process instead of the
  * in-process OpenAI loop.
  *
- * As of #915 it no longer serializes each MCP server (and skips internal ones); instead it writes
- * a SINGLE `--mcp-config` entry — the `yakshaver` MCP front-door — which proxies the app's full
- * aggregated toolset (including internal/in-memory servers) over the localhost bridge. It still
- * maps the tool-approval mode to Claude's permission flags, streams `stream-json` events to
- * `onStep`, and reuses the shared `judgeBacklogOutcome` on the collected tool results.
+ * Claude gets a SINGLE `--mcp-config` entry — the `yakshaver` MCP front-door (#915) — which the
+ * running app serves over HTTP on its localhost bridge, with the app's full aggregated toolset
+ * (including internal/in-memory servers). Because the tools run inside the app, a tool that is not
+ * whitelisted is approved in the same dialog as with the OpenAI loop. It streams `stream-json`
+ * events to `onStep` and reuses the shared `judgeBacklogOutcome` on the collected tool results.
  */
 export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
   // Storage deps are resolved lazily — only when actually needed — so constructing the orchestrator
@@ -136,10 +100,9 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     private readonly claudeCommand: string = "claude",
     private readonly spawner: IProcessSpawner = defaultClaudeSpawner,
     private readonly serverManager: OrchestratorServerManager | null = null,
-    private readonly frontDoor: YakshaverFrontDoorConfig | null = null,
+    private readonly openFrontDoor: FrontDoorOpener = openBridgeFrontDoor,
     private readonly settingsStorage: Pick<UserSettingsStorage, "getSettingsAsync"> | null = null,
     private readonly judgeProvider: OutcomeJudgeProvider | null = null,
-    private readonly runTimeoutMs: number = DEFAULT_RUN_TIMEOUT_MS,
   ) {}
 
   private getSettingsStorage(): Pick<UserSettingsStorage, "getSettingsAsync"> {
@@ -183,8 +146,8 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
     await this.ensureClaudeAvailable();
 
     const manager = this.serverManager ?? (await MCPServerManager.getInstanceAsync());
-    const frontDoor = this.frontDoor ?? (await resolveFrontDoorConfig(options.serverFilter));
-    const approvalMode = (await this.getSettingsStorage().getSettingsAsync()).toolApprovalMode;
+    const settingsStorage = this.getSettingsStorage();
+    const approvalMode = (await settingsStorage.getSettingsAsync()).toolApprovalMode;
 
     const systemPrompt = this.buildSystemPrompt(
       options.projectMetaData,
@@ -193,37 +156,45 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
       options.videoFilePath,
     );
 
-    // #915: one front-door entry proxies the app's aggregated toolset (incl. internal/in-memory
-    // servers). `options.serverFilter` (the project's selected servers) is passed to the front-door
-    // via env so the app restricts both the LISTED and the CALLABLE tools to that project — that
-    // server-side filter is the authoritative gate. `--allowedTools` below is only the ask-mode
-    // auto-approve list; it need not be filtered because an unselected tool isn't reachable anyway.
-    const mcpConfig = this.buildMcpConfig(frontDoor);
-    const allowedTools = await this.buildAllowedTools(manager);
-
-    this.surfaceServerNotices(approvalMode, allowedTools, options.onStep);
+    // Aborted when the user presses Stop in an approval dialog, and when the run has ended.
+    const stop = new AbortController();
+    // Covers the caller's time limit as well.
+    const endSignal = options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal;
+    const toolBridge = new McpToolBridge(
+      this.withToolsListedOnce(manager),
+      settingsStorage,
+      this.createApprovalGate(options, stop, endSignal),
+    );
+    // `serverFilter` (the project's selected servers) restricts both the LISTED and the CALLABLE
+    // tools to that project.
+    const frontDoor = await this.openFrontDoor({
+      listTools: () => toolBridge.listTools(options.serverFilter),
+      callTool: (name, args) => toolBridge.callTool(name, args, options.serverFilter, endSignal),
+    });
 
     const tmpConfigPath = join(tmpdir(), `yakshaver-mcp-${randomUUID()}.json`);
     const tmpPromptPath = join(tmpdir(), `yakshaver-sysprompt-${randomUUID()}.txt`);
-    // The MCP config carries the live OAuth bearer token, so write it owner-read/write only
-    // (0600). Without this, Node defaults to 0644 and `tmpdir()` is a world-readable shared dir
-    // on POSIX, so any local user could read the token for the lifetime of the run.
-    await fs.writeFile(tmpConfigPath, JSON.stringify(mcpConfig, null, 2), {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    await fs.writeFile(tmpPromptPath, systemPrompt, { encoding: "utf8", mode: 0o600 });
-
     try {
+      // The MCP config carries the run's bearer token, so write it owner-read/write only
+      // (0600). Without this, Node defaults to 0644 and `tmpdir()` is a world-readable shared dir
+      // on POSIX, so any local user could read the token for the lifetime of the run.
+      await fs.writeFile(tmpConfigPath, JSON.stringify(this.buildMcpConfig(frontDoor), null, 2), {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+      await fs.writeFile(tmpPromptPath, systemPrompt, { encoding: "utf8", mode: 0o600 });
+
       const argv = this.buildArgv(
         tmpConfigPath,
         tmpPromptPath,
         approvalMode,
-        allowedTools,
         options.maxToolIterations ?? DEFAULT_MAX_TOOL_ITERATIONS,
       );
-      return await this.runClaude(argv, videoTranscription, options);
+      return await this.runClaude(argv, videoTranscription, options, stop.signal);
     } finally {
+      // Closes a dialog that is still open, so that approving it cannot file an item any more.
+      stop.abort();
+      frontDoor.close();
       await Promise.all([
         fs.unlink(tmpConfigPath).catch(() => {
           /* best-effort cleanup */
@@ -236,47 +207,73 @@ export class LocalClaudeOrchestrator implements IBacklogOrchestrator {
   }
 
   /**
-   * Surfaces approval-mode caveats to both the log and the UI (via an onStep notice) so the user
-   * understands why tools may be unavailable under the local backend — rather than seeing a silent
-   * run that quietly does less than the OpenAI path would.
-   *
-   * As of #915 the front-door proxies ALL servers (incl. internal/in-memory ones), so there is no
-   * per-server skip or in-memory-drop notice anymore — only the approval-mode caveats remain.
+   * Keeps the tools for one run, like the OpenAI loop does. Listing them asks every server again,
+   * which would add a round-trip to each tool call.
    */
-  private surfaceServerNotices(
-    approvalMode: ToolApprovalMode,
-    allowedTools: string[],
-    onStep?: ManualLoopOptions["onStep"],
-  ): void {
-    const notices: string[] = [];
+  private withToolsListedOnce(manager: OrchestratorServerManager): OrchestratorServerManager {
+    let tools: Promise<ToolSet> | undefined;
+    return {
+      collectToolsForSelectedServersAsync: (serverFilter) => {
+        tools ??= manager.collectToolsForSelectedServersAsync(serverFilter).catch((error) => {
+          tools = undefined; // the next call tries again
+          throw error;
+        });
+        return tools;
+      },
+      getWhitelistWithServerPrefixAsync: () => manager.getWhitelistWithServerPrefixAsync(),
+    };
+  }
 
-    // Under "ask" only whitelisted tools auto-approve and nothing prompts; an empty whitelist means
-    // no MCP tools can run at all, so warn rather than letting the run silently do nothing.
-    if (approvalMode === "ask" && allowedTools.length === 0) {
-      const msg =
-        'Claude Code (local) only runs whitelisted tools under "ask" approval mode (no runtime ' +
-        "approval prompt), and no tools are currently whitelisted — so no MCP tools will run. " +
-        'Whitelist tools in YakShaver, or switch the approval mode to "yolo".';
-      notices.push(msg);
-      console.warn(`[LocalClaudeOrchestrator] ${msg}`);
-    }
+  /** Asks the user about each tool that is not whitelisted, like the OpenAI loop does. */
+  private createApprovalGate(
+    options: ManualLoopOptions,
+    stop: AbortController,
+    endSignal: AbortSignal,
+  ): ToolApprovalGate {
+    const refuse = (error: string) => ({ ok: false, notApproved: true, error }) as const;
+    const hasEnded = () => endSignal.aborted;
 
-    // Under "wait", the OpenAI path shows a 15s approval dialog the user can still deny within. A
-    // headless `claude -p` can't render that deferred prompt, so "wait" runs EVERY tool immediately
-    // (effectively YOLO) under the local backend. Tell the user so the safe-looking "wait" setting
-    // doesn't silently widen tool execution without any signal.
-    if (approvalMode === "wait") {
-      const msg =
-        'Claude Code (local) cannot show the "wait" approval dialog because it runs headlessly, ' +
-        "so under this backend every tool runs immediately without a chance to deny (the same as " +
-        '"YOLO"). Switch to "ask" to restrict the run to whitelisted tools only.';
-      notices.push(msg);
-      console.warn(`[LocalClaudeOrchestrator] ${msg}`);
-    }
+    const askUser: ToolApprovalGate = async (toolName, args) => {
+      if (hasEnded()) return refuse("The run has ended.");
 
-    for (const text of notices) {
-      onStep?.({ type: "reasoning", reasoning: JSON.stringify({ type: "text", text }) });
-    }
+      const decision = await UserInteractionService.getInstance().requestToolApproval(
+        toolName,
+        args,
+        {
+          message: `Approval required to run ${toolName}`,
+          shaveId: options.shaveId,
+          signal: endSignal,
+          waitForUser: options.waitForUser,
+        },
+      );
+      if (hasEnded()) return refuse("The run has ended.");
+
+      if (decision.kind === "approve") return undefined;
+
+      options.onStep?.({
+        type: "tool_denied",
+        toolName,
+        args,
+        ...describeToolDenial(decision),
+      });
+      if (decision.kind === "deny_stop") {
+        stop.abort();
+        return refuse("The user stopped the run.");
+      }
+      const feedback = decision.feedback.trim();
+      return refuse(
+        `The user asked for changes before this runs. ${feedback ? `Their feedback: ${feedback}. ` : ""}Revise the call or choose a different tool.`,
+      );
+    };
+
+    // Claude can call several tools at once. Ask one at a time, because `options.waitForUser` cannot
+    // handle waits that overlap, and Stop on one question must not show the next.
+    let previous: Promise<unknown> = Promise.resolve();
+    return (toolName, args) => {
+      const answer = previous.then(() => askUser(toolName, args));
+      previous = answer.catch(() => undefined);
+      return answer;
+    };
   }
 
   /**
@@ -325,57 +322,26 @@ ${videoEmbeddingRules}`;
     return systemPrompt;
   }
 
-  /**
-   * Builds the SINGLE-entry `--mcp-config` (#915): one `yakshaver` MCP server that proxies the
-   * app's full aggregated toolset over the localhost bridge. No per-server serialization and no
-   * OAuth-token injection here — the front-door reaches the app, which applies its own auth.
-   *
-   * The resulting tools appear to Claude as `mcp__yakshaver__<Server__tool>`.
-   */
-  public buildMcpConfig(frontDoor: YakshaverFrontDoorConfig): ClaudeMcpConfigFile {
-    const entry: ClaudeStdioServer = {
-      type: "stdio",
-      command: frontDoor.command,
-      args: [frontDoor.cliEntryPath, "mcp-serve"],
+  /** Builds the SINGLE-entry `--mcp-config` (#915), pointing at the front-door of this run. */
+  public buildMcpConfig({ url, headers }: Omit<FrontDoorConnection, "close">): ClaudeMcpConfigFile {
+    return {
+      mcpServers: {
+        [YAKSHAVER_MCP_SERVER_KEY]: { type: "http", url, headers, timeout: TOOL_CALL_TIMEOUT_MS },
+      },
     };
-    if (frontDoor.env && Object.keys(frontDoor.env).length > 0) {
-      entry.env = frontDoor.env;
-    }
-    return { mcpServers: { [YAKSHAVER_MCP_SERVER_KEY]: entry } };
-  }
-
-  /**
-   * Builds the `--allowedTools` list for ask/wait modes: the app's whitelisted, server-prefixed
-   * tool names (`Server__tool`), each re-prefixed for the single front-door so Claude sees them as
-   * `mcp__yakshaver__<Server__tool>`. (Built-in/internal tools are always whitelisted by the
-   * manager, so they flow through here too.) Under yolo this is unused.
-   */
-  public async buildAllowedTools(manager: OrchestratorServerManager): Promise<string[]> {
-    // Warm the MCP clients first (best-effort) so built-in/internal tools — which are only
-    // reflected in the whitelist once their client is connected — are included.
-    if (manager.collectToolsWithServerPrefixAsync) {
-      await manager.collectToolsWithServerPrefixAsync().catch(() => {
-        /* no enabled servers / nothing to warm — the stored whitelist still applies */
-      });
-    }
-    const prefixedWhitelist = await manager.getWhitelistWithServerPrefixAsync();
-    return prefixedWhitelist.map((name) => `mcp__${YAKSHAVER_MCP_SERVER_KEY}__${name}`);
   }
 
   /**
    * Maps the approval mode to Claude Code's permission flags.
    *
    * - `yolo` → `--permission-mode bypassPermissions` (run every tool immediately).
-   * - `wait` → ALSO `--permission-mode bypassPermissions`. In the OpenAI backend `wait` shows the
-   *   approval prompt but AUTO-APPROVES after a delay, so a non-whitelisted tool the user doesn't
-   *   dismiss still RUNS. A headless `claude -p` can't render a deferred prompt, so the faithful
-   *   analogue of "auto-approve after a delay" is to bypass permissions — otherwise `wait` would
-   *   silently HARD-DENY non-whitelisted tools, diverging from the OpenAI behaviour for the same
-   *   setting. (See requestToolApproval's `wait` -> auto-approve path.)
-   * - `ask` → `--allowedTools <whitelist>` + `--permission-mode dontAsk`. `--allowedTools` only
-   *   auto-approves the listed tools; on its own (default permission mode) a non-whitelisted tool
-   *   would trigger an interactive prompt the headless run can't answer and the run can hang/abort.
-   *   `dontAsk` converts any such prompt into an outright denial, so the run never blocks.
+   * - `ask`/`wait` → `--permission-mode dontAsk` with all front-door tools allowed. The app itself
+   *   approves those (see `createApprovalGate`). `dontAsk` denies everything else, because a headless
+   *   run cannot prompt for it.
+   *
+   * `--tools` removes Claude's own shell and file tools in every mode, so that a run cannot work
+   * around a missing MCP tool with, for example, a CLI the user is signed in to. ToolSearch stays,
+   * because Claude Code loads MCP tools through it.
    *
    * `--strict-mcp-config` ensures Claude only uses the servers we serialized into `--mcp-config`,
    * ignoring any ambient project `.mcp.json` / `~/.claude` MCP config so the embedded run is
@@ -385,7 +351,6 @@ ${videoEmbeddingRules}`;
     mcpConfigPath: string,
     systemPromptPath: string,
     approvalMode: ToolApprovalMode,
-    allowedTools: string[],
     maxToolIterations: number = DEFAULT_MAX_TOOL_ITERATIONS,
   ): string[] {
     const argv = [
@@ -393,6 +358,8 @@ ${videoEmbeddingRules}`;
       "--mcp-config",
       mcpConfigPath,
       "--strict-mcp-config",
+      "--tools",
+      "ToolSearch",
       "--system-prompt-file",
       systemPromptPath,
       "--output-format",
@@ -405,16 +372,11 @@ ${videoEmbeddingRules}`;
       String(maxToolIterations),
     ];
 
-    if (approvalMode === "yolo" || approvalMode === "wait") {
+    if (approvalMode === "yolo") {
       argv.push("--permission-mode", "bypassPermissions");
     } else {
-      // ask: only the user-approved (whitelisted) tools auto-approve; `dontAsk` denies anything
-      // else instead of prompting (which a headless run can't answer). An empty whitelist means
-      // no MCP tools run.
       argv.push("--permission-mode", "dontAsk");
-      if (allowedTools.length > 0) {
-        argv.push("--allowedTools", allowedTools.join(","));
-      }
+      argv.push("--allowedTools", `mcp__${YAKSHAVER_MCP_SERVER_KEY}`);
     }
 
     return argv;
@@ -424,6 +386,7 @@ ${videoEmbeddingRules}`;
     argv: string[],
     videoTranscription: string,
     options: ManualLoopOptions,
+    stopSignal: AbortSignal,
   ): Promise<MCPLoopResult> {
     const toolActivity: ToolActivity[] = [];
     // Correlates a tool_use block's opaque id (e.g. `toolu_01ABC...`) back to its real tool name,
@@ -467,42 +430,45 @@ ${videoEmbeddingRules}`;
       let terminationReason: MCPTerminationReason = "unknown";
       let settled = false;
 
-      // Kill the spawned child on any terminal path (timeout, abort, error, non-zero exit) so a
+      // Kill the spawned child on any path that ends the run early (abort, Stop, error) so a
       // stalled `claude -p` never lingers as an orphan after we stop awaiting it.
       const killChild = () => {
         try {
-          child.kill();
+          killProcessTree(child);
         } catch {
           /* the child may already be gone — best effort */
         }
       };
 
-      // A wall-clock guard: `--max-turns` bounds turns, not time, so a tool hung on I/O would hang
-      // forever. On timeout, kill the child and reject with an actionable message.
-      const timeoutMs = this.runTimeoutMs;
-      const timeoutId = setTimeout(() => {
+      const end = (finish: () => void) => {
         if (settled) return;
         settled = true;
         cleanup();
         killChild();
-        reject(new AppError("claude.timedOut", { seconds: Math.round(timeoutMs / 1000) }));
-      }, timeoutMs);
-
-      // Cancellation: when the caller's signal fires, kill the child and reject so an in-flight
-      // local run can be aborted the way the OpenAI backend can.
-      const onAbort = () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        killChild();
-        reject(new Error("Claude Code run was cancelled."));
+        finish();
       };
 
+      // Cancellation: when the caller's signal fires, an in-flight local run is aborted the way the
+      // OpenAI backend can be. The caller's time limit arrives here too: `--max-turns` bounds turns,
+      // not time, so a tool hung on I/O would otherwise hang forever.
+      const onAbort = () => end(() => reject(new Error("Claude Code run was cancelled.")));
+
+      // The user pressed Stop. That is an outcome, not an error, and an item may already exist, so
+      // the run still goes through the outcome judge below.
+      const onStop = () =>
+        end(() =>
+          resolve({
+            finalText: "Tool execution cancelled by user",
+            terminationReason: "cancelled",
+          }),
+        );
+
       const cleanup = () => {
-        clearTimeout(timeoutId);
+        stopSignal.removeEventListener("abort", onStop);
         options.signal?.removeEventListener("abort", onAbort);
       };
       options.signal?.addEventListener("abort", onAbort);
+      stopSignal.addEventListener("abort", onStop);
 
       const handleLine = (line: string) => {
         const trimmed = line.trim();
@@ -531,13 +497,9 @@ ${videoEmbeddingRules}`;
         stderr += data.toString();
       });
 
-      child.on("error", (error: Error) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        killChild();
-        reject(new AppError("claude.startFailed", { detail: error.message }));
-      });
+      child.on("error", (error: Error) =>
+        end(() => reject(new AppError("claude.startFailed", { detail: error.message }))),
+      );
 
       child.on("close", (code: number | null) => {
         if (settled) return;
@@ -684,39 +646,6 @@ ${videoEmbeddingRules}`;
       return null;
     }
   }
-}
-
-/**
- * Resolve how to spawn the `yakshaver mcp-serve` front-door from the live Electron app + bridge.
- *
- * - command: the current binary run as plain Node (`ELECTRON_RUN_AS_NODE=1` + `process.execPath`),
- *   so we don't depend on a separately-installed node.
- * - cliEntryPath: the packaged CLI entry, `<appPath>/dist/cli/index.js`.
- * - env: bridge port + token (so the front-door connects without racing the token file) plus
- *   `ELECTRON_RUN_AS_NODE`.
- *
- * Lazily imports electron + the bridge server so the pure argv/config unit tests (which always
- * inject a `frontDoor`) never touch these singletons.
- */
-async function resolveFrontDoorConfig(serverFilter?: string[]): Promise<YakshaverFrontDoorConfig> {
-  const { app } = await import("electron");
-  const { CliBridgeServer } = await import("../cli-bridge/cli-bridge-server");
-
-  const cliEntryPath = join(app.getAppPath(), "dist", "cli", "index.js");
-  const env: Record<string, string> = { ELECTRON_RUN_AS_NODE: "1" };
-
-  // Hand the front-door the live bridge port+token so it connects deterministically.
-  const bridge = CliBridgeServer.getInstance();
-  const port = bridge.getPort();
-  const token = bridge.getToken();
-  if (port != null) env[CLI_BRIDGE_PORT_ENV] = String(port);
-  if (token) env[CLI_BRIDGE_TOKEN_ENV] = token;
-  // Restrict the front-door to the project's selected servers (empty = all enabled servers).
-  if (serverFilter && serverFilter.length > 0) {
-    env[CLI_BRIDGE_SERVER_FILTER_ENV] = serverFilter.join(",");
-  }
-
-  return { command: process.execPath, cliEntryPath, env };
 }
 
 /** A loose view of the Claude Code stream-json events we care about. */

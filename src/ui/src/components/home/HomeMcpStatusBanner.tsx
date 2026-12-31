@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { openSettingsTab } from "@/lib/settings-navigation";
 import {
   type DisconnectedProvider,
   fetchBacklogProviderHealth,
@@ -42,10 +43,6 @@ function useDisconnectedBacklogProviders(): DisconnectedProvider[] {
   return disconnected;
 }
 
-function openMcpSettings() {
-  window.dispatchEvent(new CustomEvent("open-settings-tab", { detail: { tabId: "mcp" } }));
-}
-
 /**
  * #869 — a prominent Home banner shown when one or more configured backlog provider
  * MCP servers (e.g. GitHub, Azure DevOps) are disconnected, with a CTA to MCP
@@ -76,7 +73,12 @@ export function HomeMcpStatusBanner() {
           />
         </span>
       </div>
-      <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={openMcpSettings}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="shrink-0 self-start"
+        onClick={() => openSettingsTab("mcp")}
+      >
         {t("mcpBanner.openSettings")}
       </Button>
     </div>

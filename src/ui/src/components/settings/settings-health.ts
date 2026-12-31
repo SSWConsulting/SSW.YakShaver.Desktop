@@ -3,7 +3,10 @@ import type { LLMConfigV2, OrchestratorReadiness } from "@shared/types/llm";
 import type { MCPServerConfig } from "@shared/types/mcp";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { checkServerHealthWithTimeout } from "@/components/home/mcp-status";
+import {
+  checkServerHealthWithTimeout,
+  MCP_HEALTH_REFRESH_EVENT,
+} from "@/components/home/mcp-status";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import type { HealthStatusInfo } from "@/types";
@@ -55,6 +58,11 @@ export function fetchOrchestratorReadiness(): Promise<OrchestratorReadiness | nu
   return inFlightReadinessCheck;
 }
 
+/** Whether a model is set up. Without a key it cannot be used. */
+export function hasApiKey(model: LLMConfigV2["languageModel"] | undefined): boolean {
+  return Boolean(model?.apiKey.trim());
+}
+
 export interface SettingsTabHealth {
   tabId: string;
   severity: "critical";
@@ -95,8 +103,7 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
 
   // Model Settings — no usable language model means the core transcribe/analyse
   // pipeline cannot run, so a missing model or empty API key is critical.
-  const languageModel = inputs.llmConfig?.languageModel;
-  if (!languageModel || languageModel.apiKey.trim() === "") {
+  if (!hasApiKey(inputs.llmConfig?.languageModel)) {
     map.llm = {
       tabId: "llm",
       severity: "critical",
@@ -207,9 +214,11 @@ export function useSettingsTabHealth(open: boolean): SettingsHealthMap {
     const onRefresh = () => void check();
     window.addEventListener("focus", onRefresh);
     window.addEventListener(SETTINGS_HEALTH_REFRESH_EVENT, onRefresh);
+    window.addEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     return () => {
       window.removeEventListener("focus", onRefresh);
       window.removeEventListener(SETTINGS_HEALTH_REFRESH_EVENT, onRefresh);
+      window.removeEventListener(MCP_HEALTH_REFRESH_EVENT, onRefresh);
     };
   }, [open, check]);
 

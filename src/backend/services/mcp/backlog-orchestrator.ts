@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { MCPStep } from "../../../shared/types/mcp";
+import type { ToolApprovalDecision } from "../../../shared/types/user-interaction";
+import { codedMessage } from "../../../shared/utils/app-error";
 import type { VideoUploadResult } from "../auth/types";
 
 export type MCPTerminationReason =
@@ -60,11 +62,12 @@ export interface ManualLoopOptions {
   shaveId?: string; // identifies the current shave for per-shave auto-approve
   onStep?: (step: MCPStep) => void;
   /**
-   * Aborts an in-flight run. The OpenAI backend can already be cancelled via its approval flow;
-   * the headless local-Claude backend has no approval prompts, so this signal is its cancellation
-   * path — when it fires the spawned `claude -p` child is killed and the run rejects.
+   * Aborts an in-flight run, which then rejects. The OpenAI backend stops before its next model
+   * turn or tool call; the local-Claude backend kills the spawned `claude -p` child.
    */
   signal?: AbortSignal;
+  /** Wraps every wait for the user (tool approvals), so the wait is left out of the time limit. */
+  waitForUser?: <T>(ask: () => Promise<T>) => Promise<T>;
 }
 
 /**
@@ -183,4 +186,17 @@ export async function judgeBacklogOutcome(
     );
     return { achieved: false, artifacts: [] };
   }
+}
+
+/** The step text for a tool call that the user did not approve. */
+export function describeToolDenial(decision: Exclude<ToolApprovalDecision, { kind: "approve" }>) {
+  const feedback = decision.feedback?.trim();
+  if (decision.kind === "deny_stop") {
+    return feedback
+      ? codedMessage("step.toolCancelledWithFeedback", { feedback })
+      : codedMessage("step.toolCancelled");
+  }
+  return feedback
+    ? codedMessage("step.feedback", { feedback })
+    : codedMessage("step.changesRequested");
 }

@@ -82,7 +82,7 @@ const STAGE_REQUIRED_INPUTS: Partial<Record<keyof WorkflowState, (keyof Checkpoi
   [WorkflowProgressStage.OPTIMIZING_TRANSCRIPT]: ["transcript", "transcriptText"],
   [WorkflowProgressStage.ANALYZING_TRANSCRIPT]: ["transcript", "transcriptText"],
   [WorkflowProgressStage.SELECTING_PROMPT]: ["transcriptText", "intermediateOutput"],
-  [WorkflowProgressStage.EXECUTING_TASK]: ["transcriptText", "projectDetails"],
+  [WorkflowProgressStage.EXECUTING_TASK]: ["transcriptText"],
   [WorkflowProgressStage.UPDATING_METADATA]: ["mcpResult"],
 };
 
@@ -100,6 +100,12 @@ export function validateCheckpointData(
   return { valid: missing.length === 0, missing };
 }
 
+/** What a failed upload runs again once the work item exists. */
+const UPLOAD_ONLY_STAGES = [
+  WorkflowProgressStage.UPLOADING_VIDEO,
+  WorkflowProgressStage.UPDATING_METADATA,
+] as const;
+
 export class WorkflowRetryService {
   constructor(private deps: WorkflowRetryDeps) {}
 
@@ -114,7 +120,15 @@ export class WorkflowRetryService {
 
     const workflowManager = this.deps.getOrCreateWorkflowManager(shaveId);
 
-    const canProceed = workflowManager.prepareStageForRetry(stage);
+    // Running every stage again would file a work item that already exists a second time.
+    const uploadOnly =
+      stage === WorkflowProgressStage.UPLOADING_VIDEO &&
+      workflowManager.getStepState(WorkflowProgressStage.EXECUTING_TASK).status === "completed";
+
+    const canProceed = workflowManager.prepareStageForRetry(
+      stage,
+      uploadOnly ? UPLOAD_ONLY_STAGES : undefined,
+    );
     if (!canProceed) {
       return {
         success: false,
@@ -126,7 +140,7 @@ export class WorkflowRetryService {
 
     switch (stage) {
       case "uploading_video":
-        return this.retryUploadingVideo(workflowManager, checkpoint, shaveId);
+        return this.retryUploadingVideo(workflowManager, checkpoint, shaveId, uploadOnly);
       case "downloading_video":
         return this.retryDownloadingVideo(workflowManager, checkpoint, shaveId);
       default:
@@ -138,6 +152,7 @@ export class WorkflowRetryService {
     workflowManager: WorkflowStateManager,
     checkpoint: CheckpointData,
     shaveId: string,
+    uploadOnly: boolean,
   ): Promise<RetryResult> {
     try {
       workflowManager.startStage(WorkflowProgressStage.UPLOADING_VIDEO);
@@ -174,10 +189,16 @@ export class WorkflowRetryService {
 
       this.deps.trackTempFile(filePath, shaveId);
 
-      return this.deps.processVideoSource({ filePath, youtubeResult, shaveId }, workflowManager);
+      return this.deps.processVideoSource(
+        { filePath, youtubeResult, shaveId },
+        workflowManager,
+        uploadOnly ? WorkflowProgressStage.UPDATING_METADATA : undefined,
+      );
     } catch (error) {
       formatAndReportError(error, "retry_upload");
       workflowManager.failStage(WorkflowProgressStage.UPLOADING_VIDEO, error);
+      // Without a video there is no metadata to update, and the run has its final result.
+      if (uploadOnly) workflowManager.skipStage(WorkflowProgressStage.UPDATING_METADATA);
       return { success: false, ...toErrorInfo(error) };
     }
   }
@@ -231,17 +252,27 @@ export class WorkflowRetryService {
     const filePath = checkpoint.filePath || this.deps.getLastVideoFilePath();
     const youtubeResult = checkpoint.youtubeResult;
 
-    if (!filePath || !youtubeResult) {
-      return {
-        success: false,
-        ...toErrorInfo(new AppError("workflow.checkpointMissing")),
-      };
-    }
+    // A run that found no project most likely failed because of that, so let the user choose now.
+    const startFromStage =
+      stage === WorkflowProgressStage.EXECUTING_TASK && !checkpoint.projectDetails
+        ? WorkflowProgressStage.SELECTING_PROMPT
+        : stage;
 
-    return this.deps.processVideoSource(
-      { filePath, youtubeResult, shaveId, customPrompt },
-      workflowManager,
-      stage,
-    );
+    try {
+      if (!filePath || !youtubeResult) {
+        throw new AppError("workflow.checkpointMissing");
+      }
+
+      return await this.deps.processVideoSource(
+        { filePath, youtubeResult, shaveId, customPrompt },
+        workflowManager,
+        startFromStage,
+      );
+    } catch (error) {
+      // The stage was reset to "not_started" for this retry. Fail it again so it stays retryable.
+      formatAndReportError(error, "retry_middle_stage");
+      workflowManager.failStage(stage, error);
+      return { success: false, ...toErrorInfo(error) };
+    }
   }
 }

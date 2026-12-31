@@ -13,4 +13,5 @@ export function registerUserInteractionHandlers(): void {
       return service.resolveInteraction(requestId, data);
     },
   );
+  ipcMain.handle(IPC_CHANNELS.USER_INTERACTION_GET_CURRENT, () => service.getCurrentRequest());
 }

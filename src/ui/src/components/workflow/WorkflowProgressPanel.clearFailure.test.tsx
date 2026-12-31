@@ -59,9 +59,7 @@ function makeFailedState(): WorkflowState {
   return state;
 }
 
-// A run that the backend marked "completed" because the backlog item was created,
-// yet whose executing_task payload still carries a tool-error step — the case the
-// per-step card renders red but the raw-status failure check used to miss (#733).
+// A run that created the work item after a failed tool call, so its payload still has an error step.
 function makeCompletedWithErrorsState(): WorkflowState {
   const state = makeIdleState();
   state.executing_task = {
@@ -125,7 +123,7 @@ describe("WorkflowProgressPanel — clear on processing failure (#733)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows a Clear action when executing_task completed with error steps in its payload", () => {
+  it("does not call a run failed when it recovered from a tool error", () => {
     stubElectronApi();
 
     render(<WorkflowProgressPanel />);
@@ -135,8 +133,26 @@ describe("WorkflowProgressPanel — clear on processing failure (#733)", () => {
     });
 
     expect(screen.getByText("AI Workflow Progress")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /clear failed workflow/i })).toBeInTheDocument();
-    expect(screen.getByText(/processing failed/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /clear failed workflow/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/processing failed/i)).not.toBeInTheDocument();
+  });
+
+  it("says that only the video failed when the work item exists", () => {
+    stubElectronApi();
+    render(<WorkflowProgressPanel />);
+
+    const state = makeFailedState();
+    state.executing_task = makeStep("completed", ProgressStage.EXECUTING_TASK);
+    state.updating_metadata = makeStep("skipped", ProgressStage.UPDATING_METADATA);
+    act(() => {
+      emitProgress({ shaveId: "shave-1", state });
+    });
+
+    expect(screen.getByText(/the work item was created, but uploading/i)).toBeInTheDocument();
+    expect(screen.queryByText(/processing failed/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^clear$/i })).toBeInTheDocument();
   });
 
   it("re-populates the panel after Clear when a fresh run arrives (Clear is a soft dismiss)", async () => {

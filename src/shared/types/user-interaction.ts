@@ -21,12 +21,15 @@ export interface ToolApprovalPayload {
 }
 
 export interface ProjectSelectionPayload {
-  selectedProject: {
+  /** The AI's suggestion. Missing when no project matched, so the user has to choose one. */
+  selectedProject?: {
     id: string;
     name: string;
     description?: string;
     reason: string;
     source?: "local" | "remote";
+    /** False when the AI is only guessing, so the user has to confirm even with auto-approve on. */
+    confident: boolean;
   };
   allProjects: {
     id: string;
@@ -34,6 +37,8 @@ export interface ProjectSelectionPayload {
     description?: string;
     source?: "local" | "remote";
   }[];
+  /** The portal's projects could not be loaded, so `allProjects` only holds the local prompts. */
+  portalUnavailable?: boolean;
 }
 
 /**

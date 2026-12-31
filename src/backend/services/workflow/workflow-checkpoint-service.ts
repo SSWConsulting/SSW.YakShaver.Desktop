@@ -32,6 +32,8 @@ export interface CheckpointData {
 
   // SELECTING_PROMPT
   projectDetails?: {
+    id?: string;
+    projectSource?: "local" | "remote";
     name?: string;
     description?: string;
     desktopAgentProjectPrompt?: string;

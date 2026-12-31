@@ -347,6 +347,39 @@ describe("WorkflowRetryService", () => {
     );
   });
 
+  describe("when only the upload failed and the work item exists", () => {
+    let manager: WorkflowStateManager;
+
+    beforeEach(() => {
+      manager = setupFailedWorkflow(ProgressStage.UPDATING_METADATA);
+      manager.skipStage(ProgressStage.UPDATING_METADATA);
+      manager.failStage(ProgressStage.UPLOADING_VIDEO, "Upload limit");
+      (deps.getOrCreateWorkflowManager as ReturnType<typeof vi.fn>).mockReturnValue(manager);
+    });
+
+    it("uploads the video without filing the work item again", async () => {
+      await service.retryFromStage(ProgressStage.UPLOADING_VIDEO, SHAVE_ID);
+
+      expect(deps.processVideoSource).toHaveBeenCalledWith(
+        expect.objectContaining({ youtubeResult: createMockYoutubeResult() }),
+        manager,
+        ProgressStage.UPDATING_METADATA,
+      );
+      expect(manager.getStepState(ProgressStage.EXECUTING_TASK).status).toBe("completed");
+      // Not finished yet: the final result is only read again once this stage ends.
+      expect(manager.getStepState(ProgressStage.UPDATING_METADATA).status).toBe("not_started");
+    });
+
+    it("still ends the run when the upload cannot start", async () => {
+      vi.mocked(deps.youtube.uploadVideo).mockRejectedValue(new Error("offline"));
+
+      await service.retryFromStage(ProgressStage.UPLOADING_VIDEO, SHAVE_ID);
+
+      expect(manager.getStepState(ProgressStage.UPLOADING_VIDEO).status).toBe("failed");
+      expect(manager.getStepState(ProgressStage.UPDATING_METADATA).status).toBe("skipped");
+    });
+  });
+
   it("retries downloading_video by re-downloading the URL", async () => {
     const manager = new WorkflowStateManager(SHAVE_ID);
     manager.skipStage(ProgressStage.UPLOADING_VIDEO);
@@ -429,6 +462,35 @@ describe("WorkflowRetryService", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain("checkpoint data not found");
+    // The stage was reset for the retry, so it has to be failed again or it stays grey for good.
+    expect(manager.getStepState(ProgressStage.ANALYZING_TRANSCRIPT).status).toBe("failed");
+  });
+
+  it("fails the stage again when the retry cannot start", async () => {
+    const manager = setupFailedWorkflow(ProgressStage.EXECUTING_TASK);
+    (deps.getOrCreateWorkflowManager as ReturnType<typeof vi.fn>).mockReturnValue(manager);
+    (deps.processVideoSource as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error("video file is gone"),
+    );
+
+    const result = await service.retryFromStage(ProgressStage.EXECUTING_TASK, SHAVE_ID);
+
+    expect(result).toMatchObject({ success: false, error: "video file is gone" });
+    expect(manager.getStepState(ProgressStage.EXECUTING_TASK).status).toBe("failed");
+  });
+
+  it("goes back to choosing a project when the failed run had none", async () => {
+    const manager = setupFailedWorkflow(ProgressStage.EXECUTING_TASK);
+    manager.createCheckpoint(ProgressStage.SELECTING_PROMPT, { projectDetails: undefined });
+    (deps.getOrCreateWorkflowManager as ReturnType<typeof vi.fn>).mockReturnValue(manager);
+
+    await service.retryFromStage(ProgressStage.EXECUTING_TASK, SHAVE_ID, "a hint");
+
+    expect(deps.processVideoSource).toHaveBeenCalledWith(
+      expect.objectContaining({ customPrompt: "a hint" }),
+      manager,
+      ProgressStage.SELECTING_PROMPT,
+    );
   });
 
   it("handles upload failure during retry gracefully", async () => {

@@ -42,12 +42,33 @@ function extractJsonBody(finalOutput: string): string {
 }
 
 /**
+ * Field names, reduced to their letters, that hold the work item link. The prompt asks for `URL`, but
+ * the model sometimes names it after the platform's item, such as "Issue URL". Other links in the
+ * output, such as the video's, must not match.
+ */
+const WORK_ITEM_URL_FIELD =
+  /^(github|azuredevops|ado|jira)?(issue|workitem|backlogitem|ticket|task|pbi)?(url|link)$/;
+
+function findWorkItemUrl(payload: object): string | undefined {
+  for (const [key, value] of Object.entries(payload)) {
+    const field = key.toLowerCase().replace(/[^a-z]/g, "");
+    if (!WORK_ITEM_URL_FIELD.test(field) || typeof value !== "string") continue;
+    const url = value.trim();
+    if (/^https?:\/\//i.test(url)) return url;
+  }
+  return undefined;
+}
+
+/**
  * Throws when the payload is not the expected JSON envelope — callers decide how loud that is.
  * The renderer surfaces it (it blocks persisting the shave record); the backend swallows it
  * (title reconciliation is best-effort and must never fail an already-filed work item).
  */
 export function parseFinalOutput(finalOutput: string): FinalOutput {
-  return FinalOutputSchema.parse(JSON.parse(extractJsonBody(finalOutput)));
+  const payload: unknown = JSON.parse(extractJsonBody(finalOutput));
+  const output = FinalOutputSchema.parse(payload);
+  if (output.URL || typeof payload !== "object" || payload === null) return output;
+  return { ...output, URL: findWorkItemUrl(payload) };
 }
 
 /**

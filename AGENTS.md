@@ -59,8 +59,9 @@ YakShaver is a desktop AI agent with the following capabilities:
 - **Telemetry**: `applicationinsights`
 - **CI/Release tooling**: `js-yaml` for update manifest merge validation
 - **Windows/macOS YouTube downloads**: `scripts/install-yt-dlp.mjs` installs standalone
-  `yt-dlp` binaries into `node_modules/youtube-dl-exec/bin/` during setup so local
-  development does not depend on the operating system's Python.
+  `yt-dlp` binaries into `node_modules/youtube-dl-exec/bin/` during setup, and packaged builds
+  include them. If the binary is missing at runtime, `yt-dlp-installer.ts` downloads a verified copy
+  into userData. Nothing depends on the operating system's Python.
 - **Optional Claude Code CLI runtime**: the `local-claude` orchestration backend spawns a
   headless `claude` (`@anthropic-ai/claude-code`) subprocess from PATH. It is NOT a bundled
   dependency — the user installs it separately, and the feature is only active when the user
@@ -427,16 +428,38 @@ The EXECUTING_TASK stage drives backlog creation through the `IBacklogOrchestrat
 
 - **`openai`** (default): the in-process `MCPOrchestrator` OpenAI tool loop.
 - **`local-claude`**: `LocalClaudeOrchestrator`, which spawns a headless `claude -p` subprocess,
-  serializes the enabled MCP servers to a temp `--mcp-config` (with OAuth bearer headers; the
-  config file is written `0600` because it carries a live token), maps the tool-approval mode to
-  Claude's `--permission-mode`/`--allowedTools`, and reuses the shared `judgeBacklogOutcome`
-  verifier. The verifier still runs on the configured OpenAI/Azure model, so `local-claude` is
-  "no API key for orchestration" but still needs a language model configured to confirm success.
+  points it at the run's MCP front-door (see "The MCP Front-Door") through a temp `--mcp-config`
+  (written `0600` because it carries the run's token), and reuses the shared `judgeBacklogOutcome`
+  verifier. Claude's own shell and file tools are turned off, so it can only use the app's tools.
+  Tools that are not whitelisted are approved in the same dialog as with `openai`. The
+  verifier still runs on the configured OpenAI/Azure model, so `local-claude` is "no API key for
+  orchestration" but still needs a language model configured to confirm success.
+
+Both run inside `runManualLoopWithTimeout`. A backend must stop on `options.signal`, and must pass
+`options.waitForUser` to `UserInteractionService`, so that waiting for the user does not count as
+run time.
+`UserInteractionService` queues the questions of all runs and shows one at a time. Pass it the run's
+`signal`, so that a question closes when its run ends.
+It asks for the project even with auto-approve on when the AI is not confident about its suggestion.
+
+`ProcessVideoIPCHandlers.trackRun` keeps the shave status in step with a run and lets
+`workflow:stop` end it, after the stage in progress. Start new stages through the local
+`startStage()`, which checks for a stop. At app start, shaves that were still running are marked as
+failed.
 
 The backend is selected per run by `getBacklogOrchestrator()` from the `orchestrationBackend`
 field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced in Settings via
 `OrchestratorBackendSetting`. Both backends return the same `MCPLoopResult`, whose
 `backlogActionSucceeded` gates COMPLETE vs FAIL.
+
+A failed video upload or metadata update does not end a run early. The recording and checkpoints are
+then kept, and once the work item exists, retrying the upload runs only the video stages
+(`UPLOAD_ONLY_STAGES`), so that no second work item is filed.
+
+Before a recording or a YouTube link starts, `useShaveRequirements` checks what a shave needs (video
+platform, models, Claude Code CLI, a reachable MCP server) and lists what is missing. Add new
+requirements to `shave-requirements.ts`; report only what is certain. YakShaver Anywhere is not
+checked, because it runs with its own setup.
 
 #### Work Item Title Reconciliation (who owns the title)
 
@@ -477,6 +500,19 @@ retrieval token is distinct from the browser-visible OAuth `state` and only trav
 and Backend. Both completion paths use `McpOAuthTokenStorage.completeOAuthAsync()` so only the first
 result is stored. Polling uses the configured OAuth timeout; backend results expire after five
 minutes.
+
+#### MCP Connections and Token Refresh
+
+`MCPServerManager` keeps one client per server; health checks and runs share it through
+`getOrCreateClientAsync()`. A connection outlives its access token: `createOAuthFetch()`
+(`src/backend/services/mcp/mcp-token-refresh.ts`) reads the token for each request, and after a 401 it
+refreshes the token and sends the request again. A request whose connection could not be opened is
+also sent once more (`src/backend/utils/connect-retry.ts`); other failures are not, because the server
+may have processed the request. Refresh only through `getValidTokensAsync()`, which
+runs one refresh per server at a time, because a refresh token may work only once.
+
+The sidebar does not poll while a server is connected. `status-dashboard.ts` checks again when a stage
+fails or the network changes, and then repeats the check for a while until the connection is back.
 
 #### Database Service Pattern (Functions, Not Classes)
 
@@ -667,21 +703,24 @@ The app exposes its **entire aggregated toolset** — external AND internal/in-m
 servers, server-prefixed — to the Claude Code orchestrator through one proxy MCP
 server instead of re-declaring each upstream server to Claude:
 
-- **CLI subcommand**: `yakshaver mcp-serve` (`src/cli/mcp-serve.ts`) runs a stdio MCP
-  server named `yakshaver`. The orchestrator spawns it via a one-entry `--mcp-config`;
-  to Claude the tools appear as `mcp__yakshaver__<Server__tool>`. It owns no tools of
-  its own — every `tools/list` / `tools/call` is proxied to the running desktop app
-  over the localhost CLI bridge.
+- **For the orchestrator, over HTTP**: `CliBridgeServer.openFrontDoor(tools)` serves the `yakshaver`
+  MCP server on the bridge's `/mcp` path for one run. The run has its own token, which opens nothing
+  else and stops working when the run ends. To Claude the tools appear as
+  `mcp__yakshaver__<Server__tool>`. Do not spawn the app's executable as Node for this: packaged
+  builds turn off the RunAsNode fuse (`afterPack.js`), so it would start a second app instead.
+- **For other MCP clients, over stdio**: `yakshaver mcp-serve` (`src/cli/mcp-serve.ts`) proxies
+  every `tools/list` / `tools/call` to the running desktop app over the localhost CLI bridge.
 - **Bridge endpoints** (`src/backend/services/cli-bridge/bridge-router.ts`):
   - `GET /tools` → the full server-prefixed tool list (names + descriptions + JSON
     Schema). Returns `[]` (never an error) when no enabled servers are healthy.
   - `POST /tools/call` → executes one tool by name through the app's tool-approval
     policy SERVER-SIDE, so a headless run never hangs on an interactive prompt
-    (`yolo` runs everything; `ask`/`wait` run only whitelisted tools, otherwise return
+    (`yolo`/`wait` run everything; `ask` runs only whitelisted tools, otherwise returns
     a structured "not approved" envelope, never a transport error).
 - **Wiring**: `McpToolBridge` (`src/backend/services/mcp/mcp-tool-bridge.ts`) flattens
-  the AI-SDK `ToolSet` into wire summaries and enforces the approval policy; the front
-  door (`mcp-serve.ts`) maps a `{ok:false}` envelope to an MCP `isError` result.
+  the AI-SDK `ToolSet` into wire summaries and enforces the approval policy, asking the
+  user when it is given an `approvalGate`; `src/shared/cli-bridge/front-door-server.ts` maps
+  a `{ok:false}` envelope to an MCP `isError` result.
 
 ### Updating Release Workflows
 

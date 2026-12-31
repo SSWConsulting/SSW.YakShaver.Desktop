@@ -196,26 +196,11 @@ describe("isWorkflowFailed", () => {
     expect(isWorkflowFailed(completed)).toBe(false);
   });
 
-  it("returns true when executing_task completed but its payload has a tool-error step", () => {
+  // The backend completes executing_task only once the work item exists.
+  it("returns false when the run recovered from a tool error", () => {
     const state = makeState({ executing_task: "completed" });
     state.executing_task.payload = JSON.stringify({
       steps: [{ type: MCPStepType.TOOL_RESULT, error: "boom" }],
-    });
-    expect(isWorkflowFailed(state)).toBe(true);
-  });
-
-  it("returns true when executing_task completed but its payload has a tool-denied step", () => {
-    const state = makeState({ executing_task: "completed" });
-    state.executing_task.payload = JSON.stringify({
-      steps: [{ type: MCPStepType.TOOL_DENIED, message: "denied" }],
-    });
-    expect(isWorkflowFailed(state)).toBe(true);
-  });
-
-  it("returns false when executing_task completed with only successful steps", () => {
-    const state = makeState({ executing_task: "completed" });
-    state.executing_task.payload = JSON.stringify({
-      steps: [{ type: MCPStepType.TOOL_RESULT, result: "ok" }],
     });
     expect(isWorkflowFailed(state)).toBe(false);
   });

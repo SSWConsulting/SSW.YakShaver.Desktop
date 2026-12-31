@@ -14,10 +14,9 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { i18n } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { formatErrorMessage, isErrorStep } from "@/utils";
+import { formatErrorMessage } from "@/utils";
 import { describeError, resultError } from "@/utils/backend-message";
 import { ipcClient } from "../../services/ipc-client";
-import type { MCPStep } from "../../types";
 import { LoadingState } from "../common/LoadingState";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -103,38 +102,22 @@ const STOPPED_CONFIG = {
 
 function StatusIcon({
   status,
-  stopped,
-  className,
+  config,
 }: {
   status: WorkflowStep["status"];
-  stopped?: boolean;
-  className?: string;
+  config: (typeof STATUS_CONFIG)[keyof typeof STATUS_CONFIG] | typeof STOPPED_CONFIG;
 }) {
-  const config = stopped
-    ? STOPPED_CONFIG
-    : STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
-
   if (status === "in_progress") {
-    return <LoadingState inline className={cn("size-5", config.iconClass, className)} />;
+    return <LoadingState inline className={cn("size-5", config.iconClass)} />;
   }
 
   const Icon = config.icon;
 
   if (!Icon) {
-    return <div className={cn("size-5 rounded-full border-2 border-white/20", className)} />;
+    return <div className="size-5 rounded-full border-2 border-white/20" />;
   }
 
-  return <Icon className={cn("size-5", config.iconClass, className)} />;
-}
-
-function hasExecutingTaskErrors(stage: string, parsed: unknown): boolean {
-  return (
-    stage === "executing_task" &&
-    typeof parsed === "object" &&
-    parsed !== null &&
-    Array.isArray((parsed as Record<string, unknown>).steps) &&
-    ((parsed as Record<string, unknown>).steps as MCPStep[]).some(isErrorStep)
-  );
+  return <Icon className={cn("size-5", config.iconClass)} />;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -168,12 +151,11 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
   const [showPromptInput, setShowPromptInput] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
 
-  const { hasPayload, parsedPayload, hasStepErrors, hasStructuredSteps } = useMemo(() => {
+  const { hasPayload, parsedPayload, hasStructuredSteps } = useMemo(() => {
     if (!step.payload)
       return {
         hasPayload: false,
         parsedPayload: null,
-        hasStepErrors: false,
         hasStructuredSteps: false,
       };
 
@@ -192,14 +174,12 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
       return {
         hasPayload: isValid,
         parsedPayload: parsed,
-        hasStepErrors: isValid && hasExecutingTaskErrors(step.stage, parsed),
         hasStructuredSteps: structuredSteps,
       };
     } catch {
       return {
         hasPayload: !!step.payload,
         parsedPayload: step.payload,
-        hasStepErrors: false,
         hasStructuredSteps: false,
       };
     }
@@ -207,10 +187,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
 
   const orchestratorBackend = getOrchestratorBackend(step.stage, parsedPayload);
 
-  const effectiveStatus: WorkflowStep["status"] =
-    hasStepErrors && step.status === "completed" ? "failed" : step.status;
-
-  const isFailed = effectiveStatus === "failed";
+  const isFailed = step.status === "failed";
 
   if (step.status === "skipped") return null;
 
@@ -228,12 +205,9 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
   // #974 review: a single shared condition for "there is error detail behind the
   // expand toggle", used by both the expanded CardContent block below and the
   // collapsed-row hint, so the two can never independently drift out of sync.
-  const hasErrorDetail =
-    isFailed && ((hasStructuredSteps && hasPayload) || (!hasStructuredSteps && !!errorMessage));
+  const hasErrorDetail = isFailed && (hasStructuredSteps || !!errorMessage);
 
-  const config = wasStopped
-    ? STOPPED_CONFIG
-    : STATUS_CONFIG[effectiveStatus as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
+  const config = wasStopped ? STOPPED_CONFIG : STATUS_CONFIG[step.status];
 
   const toggleExpand = () => {
     if (isExpandable) setIsExpanded(!isExpanded);
@@ -282,7 +256,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
           aria-expanded={isExpandable ? isExpanded : undefined}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <StatusIcon status={effectiveStatus} stopped={wasStopped} />
+            <StatusIcon status={step.status} config={config} />
             <span className="flex shrink-0 items-center gap-1">
               <span className={cn("font-medium", config.textClass)}>{label}</span>
               {/* Keep the visual affordance out of the accessible label. */}
@@ -313,7 +287,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             </div>
           )}
         </Button>
-        {step.status === "failed" && shaveId && !showPromptInput && (
+        {isFailed && shaveId && !showPromptInput && (
           <Button
             size="sm"
             variant="ghost"
@@ -332,7 +306,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             )}
           </Button>
         )}
-        {step.status === "failed" && shaveId && isExecutingTaskStage && !showPromptInput && (
+        {isFailed && shaveId && isExecutingTaskStage && !showPromptInput && (
           <Button
             size="sm"
             variant="ghost"
@@ -349,7 +323,7 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
       {/* #698: optional custom prompt for retrying the Executing Task stage after a failure
           (e.g. a timeout) — lets the user steer the retry instead of repeating the exact same
           run that got stuck. */}
-      {step.status === "failed" && shaveId && isExecutingTaskStage && showPromptInput && (
+      {isFailed && shaveId && isExecutingTaskStage && showPromptInput && (
         <div className="mt-2 flex items-center gap-2">
           <input
             type="text"
@@ -384,12 +358,9 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
 
       {/* #523: error/detail content only renders once the row is expanded — a failed
           row is no longer forced open, so its error stays subtle (see the inline hint
-          above) until the user opts in. This also removes the flicker previously caused
-          by the always-on block snapping open/closed as executing_task's live payload
-          toggled effectiveStatus between "failed" and "completed". Both branches below
-          share the hasErrorDetail condition with the collapsed hint above so the two
-          can't drift apart. */}
-      {isExpanded && hasErrorDetail && hasStructuredSteps && (
+          above) until the user opts in. A failed task that has steps shows them, like
+          any other row. */}
+      {isExpanded && hasPayload && (!isFailed || hasStructuredSteps) && (
         <CardContent className="p-0 pt-2">
           <div className="overflow-x-auto rounded bg-black/20 p-2 text-white/80">
             <StageWithContent stage={step.stage} payload={parsedPayload} />
@@ -405,15 +376,6 @@ export function WorkflowStepCard({ step, label, shaveId }: WorkflowStepCardProps
             <p className="mt-1 text-xs text-white/50 whitespace-pre-wrap break-all">
               {errorMessage}
             </p>
-          </div>
-        </CardContent>
-      )}
-
-      {/* Expandable details — non-failed payloads */}
-      {isExpanded && isExpandable && !isFailed && hasPayload && (
-        <CardContent className="p-0 pt-2">
-          <div className="overflow-x-auto rounded bg-black/20 p-2 text-white/80">
-            <StageWithContent stage={step.stage} payload={parsedPayload} />
           </div>
         </CardContent>
       )}

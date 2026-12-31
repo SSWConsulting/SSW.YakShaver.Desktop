@@ -1,6 +1,7 @@
 import { Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OPEN_SETTINGS_TAB_EVENT } from "@/lib/settings-navigation";
 import { MCP_HEALTH_REFRESH_EVENT } from "../home/mcp-status";
 import { STATUS_DASHBOARD_REFRESH_EVENT } from "../layout/status-dashboard";
 import { Button } from "../ui/button";
@@ -85,8 +86,8 @@ export function SettingsDialog() {
       setOpen(true);
       setActiveTabId(tabId);
     };
-    window.addEventListener("open-settings-tab", handleOpenTab);
-    return () => window.removeEventListener("open-settings-tab", handleOpenTab);
+    window.addEventListener(OPEN_SETTINGS_TAB_EVENT, handleOpenTab);
+    return () => window.removeEventListener(OPEN_SETTINGS_TAB_EVENT, handleOpenTab);
   }, []);
 
   const registerLeaveHandler = useCallback((handler: LeaveHandler | null) => {

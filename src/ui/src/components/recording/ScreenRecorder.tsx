@@ -31,8 +31,10 @@ import {
 import { Input } from "../ui/input";
 import { Kbd } from "../ui/kbd";
 import { Label } from "../ui/label";
+import { MissingRequirementsDialog } from "./MissingRequirementsDialog";
 import { SourcePickerDialog } from "./SourcePickerDialog";
 import { useCloud360Mode } from "./useCloud360Mode";
+import { useShaveRequirements } from "./useShaveRequirements";
 import { VideoPreviewModal } from "./VideoPreviewModal";
 
 interface RecordedVideo {
@@ -52,6 +54,7 @@ interface RecorderControlState {
   isProcessing: boolean;
   isProcessingUrl: boolean;
   isVideoHostConnected: boolean;
+  isCheckingRequirements: boolean;
 }
 
 interface RecorderControlAvailability {
@@ -91,6 +94,7 @@ function getRecordLabel(controlState: RecorderControlState, showSplitLayout: boo
     return showSplitLayout ? i18n.t("recording:stop") : i18n.t("recording:stopRecording");
   }
   if (controlState.isTranscribing) return i18n.t("recording:transcribing");
+  if (controlState.isCheckingRequirements) return i18n.t("recording:requirements.checking");
   return showSplitLayout ? i18n.t("recording:record") : i18n.t("recording:startRecording");
 }
 
@@ -101,6 +105,7 @@ function getRecorderControlAvailability(
   const recordDisabled =
     controlState.isProcessing ||
     controlState.isTranscribing ||
+    controlState.isCheckingRequirements ||
     (!controlState.isRecording && !controlState.isVideoHostConnected);
   const uploadDisabled = recordDisabled || controlState.isRecording;
 
@@ -227,12 +232,15 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
   const isVideoHostConnected = is360Mode
     ? isSignedIn
     : authState.status === AuthStatus.AUTHENTICATED;
+  const requirements = useShaveRequirements(isVideoHostConnected);
+  const { startWhenReady } = requirements;
   const controlState = {
     isRecording,
     isTranscribing,
     isProcessing,
     isProcessingUrl,
     isVideoHostConnected,
+    isCheckingRequirements: requirements.isChecking,
   } satisfies RecorderControlState;
   // 360 has no YouTube-URL path, so keep a single Record button (no split layout).
   const showYoutubeUrlSplitLayout = !is360Mode && isYoutubeUrlWorkflowEnabled && !isRecording;
@@ -298,7 +306,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       setProjectDialogOpen(true);
       return;
     }
-    setPickerOpen(true);
+    handleOpenSourcePicker();
   };
 
   useEffect(() => {
@@ -307,10 +315,13 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
   }, [handleStopRecording]);
 
   const handleOpenSourcePicker = useCallback(() => {
-    if (!isRecording) {
+    if (isRecording) return;
+    if (is360Mode) {
       setPickerOpen(true);
+      return;
     }
-  }, [isRecording]);
+    void startWhenReady(() => setPickerOpen(true));
+  }, [isRecording, is360Mode, startWhenReady]);
 
   useEffect(() => {
     const cleanup = window.electronAPI.screenRecording.onOpenSourcePicker(handleOpenSourcePicker);
@@ -484,8 +495,8 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       return;
     }
 
-    handleProcessYoutubeUrl();
     setYoutubeDialogOpen(false);
+    void startWhenReady(handleProcessYoutubeUrl);
   };
 
   const isValidYouTubeUrl = (url: string): boolean => {
@@ -571,6 +582,13 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MissingRequirementsDialog
+        missing={requirements.missing}
+        isChecking={requirements.isChecking}
+        onCheckAgain={requirements.checkAgain}
+        onClose={requirements.dismiss}
+      />
 
       <Cloud360ProjectDialog
         open={projectDialogOpen}

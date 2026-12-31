@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   // real handleContinue path that marks a recording as made.
   recordedVideo: null as { blob: Blob; filePath: string; fileName: string } | null,
   saveRecording: vi.fn(),
+  findMissingRequirements: vi.fn().mockResolvedValue([]),
+  openSourcePickerHandler: null as (() => void) | null,
   checkExistingShave: vi.fn(),
   updateShaveStatus: vi.fn(),
   navigateToWorkflow: vi.fn(),
@@ -85,8 +87,15 @@ vi.mock("@/services/ipc-client", () => ({
   },
 }));
 
+vi.mock("./shave-requirements", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shave-requirements")>()),
+  findMissingRequirements: state.findMissingRequirements,
+}));
+
 // Stub SourcePickerDialog; it reaches into electronAPI channels not under test.
-vi.mock("./SourcePickerDialog", () => ({ SourcePickerDialog: () => null }));
+vi.mock("./SourcePickerDialog", () => ({
+  SourcePickerDialog: ({ open }: { open: boolean }) => (open ? <p>Source picker</p> : null),
+}));
 
 // Stub the 360 project dialog; this suite covers the non-360 default path.
 vi.mock("../cloud360/Cloud360ProjectDialog", () => ({
@@ -162,6 +171,7 @@ describe("ScreenRecorder - Process YouTube link visibility (#946)", () => {
     state.saveRecording = vi.fn().mockResolvedValue({ success: true, data: { id: "shave-1" } });
     state.checkExistingShave = vi.fn().mockResolvedValue(undefined);
     state.updateShaveStatus.mockResolvedValue({ success: true });
+    state.findMissingRequirements.mockResolvedValue([]);
 
     // ScreenRecorder subscribes to a few electronAPI event channels on mount.
     state.stopRequestHandler = null;
@@ -171,7 +181,10 @@ describe("ScreenRecorder - Process YouTube link visibility (#946)", () => {
           state.stopRequestHandler = cb;
           return () => {};
         }),
-        onOpenSourcePicker: vi.fn(() => () => {}),
+        onOpenSourcePicker: vi.fn((cb: () => void) => {
+          state.openSourcePickerHandler = cb;
+          return () => {};
+        }),
         restoreMainWindow: vi.fn(),
         hasAudio: vi.fn().mockResolvedValue({ success: true, hasAudio: true }),
       },
@@ -283,6 +296,69 @@ describe("ScreenRecorder - Process YouTube link visibility (#946)", () => {
 
     expect(window.electronAPI.pipelines.processVideoUrl).not.toHaveBeenCalled();
     expect(screen.getByLabelText("YouTube URL")).toBeInTheDocument();
+  });
+
+  it("starts recording only once nothing is missing any more", async () => {
+    state.findMissingRequirements.mockResolvedValue(["mcpMissing"]);
+    render(<ScreenRecorder showButtonOnly />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    expect(await screen.findByText(/No MCP server/)).toBeInTheDocument();
+    expect(screen.queryByText("Source picker")).not.toBeInTheDocument();
+
+    state.findMissingRequirements.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Source picker")).toBeInTheDocument();
+    expect(screen.queryByText(/No MCP server/)).not.toBeInTheDocument();
+  });
+
+  it("does not start when the user cancels while it checks again", async () => {
+    state.findMissingRequirements.mockResolvedValue(["mcpMissing"]);
+    render(<ScreenRecorder showButtonOnly />);
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    await screen.findByText(/No MCP server/);
+
+    let finishCheck: (missing: string[]) => void = () => {};
+    state.findMissingRequirements.mockReturnValue(
+      new Promise((resolve) => {
+        finishCheck = resolve;
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => finishCheck([]));
+
+    expect(screen.queryByText("Source picker")).not.toBeInTheDocument();
+  });
+
+  it("also checks when recording starts from the shortcut or the tray", async () => {
+    state.findMissingRequirements.mockResolvedValue(["languageModel"]);
+    render(<ScreenRecorder showButtonOnly />);
+
+    await act(async () => state.openSourcePickerHandler?.());
+
+    expect(await screen.findByText(/No language model/)).toBeInTheDocument();
+    expect(screen.queryByText("Source picker")).not.toBeInTheDocument();
+  });
+
+  it("does not process a YouTube URL while something is missing, and links to its settings", async () => {
+    state.findMissingRequirements.mockResolvedValue(["mcpUnreachable"]);
+    const openedTabs: string[] = [];
+    const onOpenTab = (event: Event) => openedTabs.push((event as CustomEvent).detail.tabId);
+    window.addEventListener("open-settings-tab", onOpenTab);
+    render(<ScreenRecorder showButtonOnly />);
+
+    fireEvent.click(processYoutubeLink() as HTMLElement);
+    fireEvent.change(await screen.findByLabelText("YouTube URL"), {
+      target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Process Link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open settings" }));
+    window.removeEventListener("open-settings-tab", onOpenTab);
+
+    expect(openedTabs).toEqual(["mcp"]);
+    expect(state.saveRecording).not.toHaveBeenCalled();
+    expect(window.electronAPI.pipelines.processVideoUrl).not.toHaveBeenCalled();
   });
 
   it("does not show the Process YouTube link when the workflow is disabled", async () => {
