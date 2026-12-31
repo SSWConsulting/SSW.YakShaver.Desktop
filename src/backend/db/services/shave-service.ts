@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { ShaveStatus } from "../../types";
 import { getDb } from "../client";
 import { type CreateShaveData, type Shave, shaves, type UpdateShaveData } from "../schema";
@@ -50,12 +50,12 @@ export function updateShaveStatus(id: string, status: ShaveStatus): Shave | unde
 
 /**
  * Mark every shave that is still pending or processing as failed. For app start, when no run of the
- * previous session can still be going.
+ * previous session can still be going. Keeps the update time, because nothing happened to them now.
  */
 export function failUnfinishedShaves(): void {
   getDb()
     .update(shaves)
-    .set({ shaveStatus: ShaveStatus.Failed })
+    .set({ shaveStatus: ShaveStatus.Failed, updatedAt: sql`${shaves.updatedAt}` })
     .where(inArray(shaves.shaveStatus, [ShaveStatus.Pending, ShaveStatus.Processing]))
     .run();
 }
