@@ -25,7 +25,7 @@
     "originalFileMissing": "找不到原始视频文件，无法重试上传。",
     "originalUrlMissing": "找不到原始下载链接，无法重试下载。",
     "downloadFailed": "视频下载失败：{{detail}}",
-    "downloaderMissing": "视频下载失败：{{detail}}。应用自带的 yt-dlp 程序似乎缺失。请重新安装或修复应用；如果问题仍然存在，请联系支持人员。",
+    "downloaderMissing": "缺少下载 YouTube 视频所需的 yt-dlp，YakShaver 也未能自动安装：{{detail}}。请检查网络连接后重试。",
     "noAudio": "这段视频中没有检测到声音。请重新录制，并确认选择了正确的麦克风且未静音。",
     "noSpeech": "这段录制内容中没有检测到语音。请重新录制，并检查麦克风和音量。"
   },

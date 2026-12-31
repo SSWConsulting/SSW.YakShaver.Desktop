@@ -25,7 +25,7 @@
     "originalFileMissing": "Original video file not found. Cannot retry upload.",
     "originalUrlMissing": "Original download URL not found. Cannot retry download.",
     "downloadFailed": "Failed to download video: {{detail}}",
-    "downloaderMissing": "Failed to download video: {{detail}}. The bundled yt-dlp binary appears to be missing. Please reinstall or repair the app, and contact support if the problem persists.",
+    "downloaderMissing": "The yt-dlp tool that downloads YouTube videos is missing, and YakShaver could not install it: {{detail}}. Check your network connection and try again.",
     "noAudio": "No audio detected in this video. Please re-record and make sure the correct microphone is selected and unmuted.",
     "noSpeech": "No speech detected in this recording. Please re-record and check your microphone and audio levels."
   },

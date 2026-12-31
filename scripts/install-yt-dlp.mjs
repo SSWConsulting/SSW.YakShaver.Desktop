@@ -4,6 +4,7 @@ import { chmod, mkdir, rename, rm } from "node:fs/promises";
 import https from "node:https";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -12,6 +13,8 @@ const YT_DLP_RELEASE_BASE_URL = "https://github.com/yt-dlp/yt-dlp/releases/lates
 const YT_DLP_BIN_DIR = path.join("node_modules", "youtube-dl-exec", "bin");
 const MAX_REDIRECTS = 5;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
+const MAX_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 2_000;
 const PLATFORM_CONFIGS = {
   darwin: {
     assetName: "yt-dlp_macos",
@@ -110,6 +113,18 @@ function downloadFile(url, outputPath, redirectsRemaining = MAX_REDIRECTS) {
   });
 }
 
+async function downloadWithRetries(url, outputPath) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadFile(url, outputPath);
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS) throw error;
+      console.warn(`[yt-dlp] Attempt ${attempt} of ${MAX_ATTEMPTS} failed: ${error.message}`);
+      await delay(RETRY_DELAY_MS);
+    }
+  }
+}
+
 async function verifyYtDlp(binaryPath) {
   try {
     const { stdout } = await execFileAsync(binaryPath, ["--version"], { timeout: 10_000 });
@@ -148,7 +163,7 @@ async function installYtDlp() {
   await rm(temporaryPath, { force: true });
 
   console.log(`[yt-dlp] Downloading standalone ${process.platform} binary to ${outputPath}`);
-  await downloadFile(downloadUrl, temporaryPath);
+  await downloadWithRetries(downloadUrl, temporaryPath);
   if (config.shouldChmod) {
     await chmod(temporaryPath, 0o755);
   }

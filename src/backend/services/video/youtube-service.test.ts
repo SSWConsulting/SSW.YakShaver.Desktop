@@ -10,6 +10,9 @@ vi.mock("electron", () => ({
   app: { isPackaged: false },
 }));
 
+const installer = vi.hoisted(() => ({ findInstalledYtDlp: vi.fn(), installYtDlp: vi.fn() }));
+vi.mock("./yt-dlp-installer", () => installer);
+
 vi.mock("tmp", () => ({
   default: {
     tmpNameSync: vi.fn(() => "/tmp/mock-output.mp4"),
@@ -190,6 +193,64 @@ describe("YouTubeDownloadService — #931 paths containing spaces", () => {
       const result = await resultPromise;
       expect(result.success).toBe(false);
       expect(result.error).toContain("unavailable");
+    });
+  });
+});
+
+describe("YouTubeDownloadService — missing yt-dlp", () => {
+  const URL = "https://www.youtube.com/watch?v=abc123";
+  const BUNDLED = "/app/bin/yt-dlp";
+  const INSTALLED = "/user-data/bin/yt-dlp";
+  let existing: string[];
+  const spawner: IProcessSpawner = {
+    spawn: vi.fn((command: string) => {
+      const child = createMockChildProcess();
+      setImmediate(() =>
+        existing.includes(command)
+          ? child.emit("close", 0)
+          : child.emit(
+              "error",
+              Object.assign(new Error(`spawn ${command} ENOENT`), { code: "ENOENT" }),
+            ),
+      );
+      return child;
+    }),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    existing = [];
+    installer.findInstalledYtDlp.mockResolvedValue(undefined);
+    installer.installYtDlp.mockImplementation(async () => {
+      existing.push(INSTALLED);
+      return INSTALLED;
+    });
+  });
+
+  it("installs it and goes on with the download", async () => {
+    const service = new YouTubeDownloadService(BUNDLED, spawner);
+
+    await expect(service.downloadVideoToFile(URL, "/tmp/out.mp4")).resolves.toBe("/tmp/out.mp4");
+    expect(spawner.spawn).toHaveBeenLastCalledWith(INSTALLED, expect.arrayContaining([URL]));
+  });
+
+  it("uses the copy it installed before", async () => {
+    existing = [INSTALLED];
+    installer.findInstalledYtDlp.mockResolvedValue(INSTALLED);
+
+    await new YouTubeDownloadService(BUNDLED, spawner).downloadVideoToFile(URL, "/tmp/out.mp4");
+
+    expect(installer.installYtDlp).not.toHaveBeenCalled();
+  });
+
+  it("says why when it cannot be installed", async () => {
+    installer.installYtDlp.mockRejectedValue(new Error("net::ERR_INTERNET_DISCONNECTED"));
+
+    await expect(
+      new YouTubeDownloadService(BUNDLED, spawner).downloadVideoToFile(URL, "/tmp/out.mp4"),
+    ).rejects.toMatchObject({
+      code: "video.downloaderMissing",
+      params: { detail: "net::ERR_INTERNET_DISCONNECTED" },
     });
   });
 });

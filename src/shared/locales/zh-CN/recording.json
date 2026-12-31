@@ -12,6 +12,21 @@
   "saveToShavesFailedDescription": "视频会继续处理，但无法将此 Shave 保存到“我的 Shave”。",
   "autoApproveUnavailable": "无法创建 Shave 记录，因此不能自动批准。需要确认时会询问你。",
   "processingFailed": "处理失败：{{error}}",
+  "requirements": {
+    "title": "YakShaver 还没准备好",
+    "description": "缺少以下条件时无法创建工作项。请先设置好，然后重新检查。",
+    "items": {
+      "videoHost": "尚未连接视频平台。",
+      "languageModel": "尚未设置语言模型，或缺少 API Key。",
+      "transcriptionModel": "尚未设置转录模型，或缺少 API Key。",
+      "claudeCode": "已选择 Claude Code，但在这台电脑上找不到它的 CLI。",
+      "mcpMissing": "尚未连接 MCP 服务器（例如 GitHub）。",
+      "mcpUnreachable": "无法连接到 MCP 服务器。请检查网络，或重新连接它。"
+    },
+    "openSettings": "去设置",
+    "checkAgain": "重新检查",
+    "checking": "正在检查……"
+  },
   "youtubeUrl": {
     "process": "处理 YouTube 链接",
     "unavailableRecording": "处理 YouTube 链接（录制时不可用）",

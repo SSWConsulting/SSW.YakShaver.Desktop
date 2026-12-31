@@ -59,8 +59,9 @@ YakShaver is a desktop AI agent with the following capabilities:
 - **Telemetry**: `applicationinsights`
 - **CI/Release tooling**: `js-yaml` for update manifest merge validation
 - **Windows/macOS YouTube downloads**: `scripts/install-yt-dlp.mjs` installs standalone
-  `yt-dlp` binaries into `node_modules/youtube-dl-exec/bin/` during setup so local
-  development does not depend on the operating system's Python.
+  `yt-dlp` binaries into `node_modules/youtube-dl-exec/bin/` during setup, and packaged builds
+  include them. If the binary is missing at runtime, `yt-dlp-installer.ts` downloads a verified copy
+  into userData. Nothing depends on the operating system's Python.
 - **Optional Claude Code CLI runtime**: the `local-claude` orchestration backend spawns a
   headless `claude` (`@anthropic-ai/claude-code`) subprocess from PATH. It is NOT a bundled
   dependency — the user installs it separately, and the feature is only active when the user
@@ -453,6 +454,11 @@ field on `LLMConfigV2` (`src/shared/types/llm.ts`, default `openai`), surfaced i
 A failed video upload or metadata update does not end a run early. The recording and checkpoints are
 then kept, and once the work item exists, retrying the upload runs only the video stages
 (`UPLOAD_ONLY_STAGES`), so that no second work item is filed.
+
+Before a recording or a YouTube link starts, `useShaveRequirements` checks what a shave needs (video
+platform, models, Claude Code CLI, a reachable MCP server) and lists what is missing. Add new
+requirements to `shave-requirements.ts`; report only what is certain. YakShaver Anywhere is not
+checked, because it runs with its own setup.
 
 #### Work Item Title Reconciliation (who owns the title)
 
