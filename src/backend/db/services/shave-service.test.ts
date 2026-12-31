@@ -39,6 +39,15 @@ describe("ShaveService", () => {
     ]);
   });
 
+  it("keeps the update time of the shaves it marks as failed", () => {
+    const updatedAt = "2026-07-06T08:20:56Z";
+    const { id } = createShave({ title: "Shave", shaveStatus: ShaveStatus.Processing, updatedAt });
+
+    failUnfinishedShaves();
+
+    expect(getShaveById(id)).toMatchObject({ shaveStatus: ShaveStatus.Failed, updatedAt });
+  });
+
   describe("createShave", () => {
     it("should create a new shave", () => {
       const result = createShave(testShaveData);
