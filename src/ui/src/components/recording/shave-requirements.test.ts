@@ -60,6 +60,14 @@ describe("findMissingRequirements", () => {
     expect(await findMissingRequirements(true)).toEqual([]);
   });
 
+  it("does not wait for a server that hangs when another one works", async () => {
+    ipc.listServers.mockResolvedValue([GITHUB, CUSTOM]);
+    ipc.checkServerHealthAsync.mockImplementation((id: string) =>
+      id === CUSTOM.id ? Promise.resolve({ isHealthy: true }) : new Promise(() => {}),
+    );
+    expect(await findMissingRequirements(true)).toEqual([]);
+  }, 1000);
+
   it.each([
     ["not-installed", ["claudeCode"]],
     ["not-authenticated", []],

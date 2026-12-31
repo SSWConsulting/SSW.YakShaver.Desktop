@@ -8,7 +8,7 @@ import {
   isBacklogProvider,
   MCP_HEALTH_REFRESH_EVENT,
 } from "@/components/home/mcp-status";
-import { fetchOrchestratorReadiness } from "@/components/settings/settings-health";
+import { fetchOrchestratorReadiness, hasApiKey } from "@/components/settings/settings-health";
 import { i18n } from "@/i18n";
 import { ipcClient } from "@/services/ipc-client";
 import { AuthStatus, type HealthStatusInfo } from "@/types";
@@ -169,7 +169,6 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
         };
 
   const languageModel = inputs.llmConfig?.languageModel;
-  const hasApiKey = Boolean(languageModel && languageModel.apiKey.trim() !== "");
   // The local-claude orchestration backend drives the backlog-creation step
   // separately from the transcription/analysis `languageModel` above — a
   // configured apiKey doesn't mean that backend is actually ready (CLI missing
@@ -181,7 +180,7 @@ export function deriveStatusDashboard(inputs: StatusDashboardInputs): StatusDash
   const orchestratorNotReady = usesLocalClaude && !!readiness && !readiness.ready;
 
   const languageModelItem: StatusItem =
-    hasApiKey && !orchestratorNotReady
+    hasApiKey(languageModel) && !orchestratorNotReady
       ? {
           level: "green",
           message: i18n.t("home:status.connected", {

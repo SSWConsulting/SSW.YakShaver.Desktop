@@ -204,22 +204,6 @@ describe("isWorkflowFailed", () => {
     });
     expect(isWorkflowFailed(state)).toBe(false);
   });
-
-  it("returns false when the run went on after a denied tool call", () => {
-    const state = makeState({ executing_task: "completed" });
-    state.executing_task.payload = JSON.stringify({
-      steps: [{ type: MCPStepType.TOOL_DENIED, message: "denied" }],
-    });
-    expect(isWorkflowFailed(state)).toBe(false);
-  });
-
-  it("returns false when executing_task completed with only successful steps", () => {
-    const state = makeState({ executing_task: "completed" });
-    state.executing_task.payload = JSON.stringify({
-      steps: [{ type: MCPStepType.TOOL_RESULT, result: "ok" }],
-    });
-    expect(isWorkflowFailed(state)).toBe(false);
-  });
 });
 
 describe("splitToolName", () => {

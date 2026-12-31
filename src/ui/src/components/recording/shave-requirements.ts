@@ -1,10 +1,5 @@
-import type { LLMConfigV2 } from "@shared/types/llm";
-import {
-  checkServerHealthWithTimeout,
-  fetchBacklogProviderHealth,
-  isBacklogProvider,
-} from "@/components/home/mcp-status";
-import { fetchOrchestratorReadiness } from "@/components/settings/settings-health";
+import { checkServerHealthWithTimeout } from "@/components/home/mcp-status";
+import { fetchOrchestratorReadiness, hasApiKey } from "@/components/settings/settings-health";
 import { ipcClient } from "@/services/ipc-client";
 
 /** Something a shave cannot succeed without, and that only the user can set up. */
@@ -58,23 +53,20 @@ async function findMissingModels(): Promise<ShaveRequirement[]> {
   return missing;
 }
 
-function hasApiKey(model: LLMConfigV2["languageModel"] | undefined): boolean {
-  return Boolean(model?.apiKey.trim());
-}
-
 async function findMissingMcp(): Promise<ShaveRequirement | undefined> {
-  const { servers, healthById } = await fetchBacklogProviderHealth();
-  if (Object.values(healthById).some((health) => health?.isHealthy)) return undefined;
-
-  // The user's own server may be the one that creates the work items.
-  const customServers = servers.filter(
-    (server) => !server.builtin && server.enabled !== false && !isBacklogProvider(server),
+  // Not only the presets, because the user's own server may be the one that creates the work items.
+  const servers = (await ipcClient.mcp.listServers()).filter(
+    (server) => !server.builtin && server.enabled !== false,
   );
-  const customHealth = await Promise.all(
-    customServers.map((server) => checkServerHealthWithTimeout(server.id)),
-  );
-  if (customHealth.some((health) => health.isHealthy)) return undefined;
+  if (servers.length === 0) return "mcpMissing";
 
-  const hasServer = customServers.length > 0 || Object.keys(healthById).length > 0;
-  return hasServer ? "mcpUnreachable" : "mcpMissing";
+  // One working server is enough, so do not wait for the slow ones.
+  const checks = servers.map(async (server) => {
+    const { isHealthy } = await checkServerHealthWithTimeout(server.id);
+    if (!isHealthy) throw new Error(`${server.name} cannot be reached`);
+  });
+  return await Promise.any(checks).then(
+    () => undefined,
+    () => "mcpUnreachable" as const,
+  );
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { openSettingsTab } from "@/lib/settings-navigation";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -27,11 +28,7 @@ export function MissingRequirementsDialog({
 
   const openSettings = (requirement: ShaveRequirement) => {
     onClose();
-    window.dispatchEvent(
-      new CustomEvent("open-settings-tab", {
-        detail: { tabId: REQUIREMENT_SETTINGS_TAB[requirement] },
-      }),
-    );
+    openSettingsTab(REQUIREMENT_SETTINGS_TAB[requirement]);
   };
 
   return (

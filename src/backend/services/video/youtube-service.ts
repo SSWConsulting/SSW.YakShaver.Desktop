@@ -6,7 +6,7 @@ import { formatErrorMessage } from "../../utils/error-utils";
 import type { VideoUploadResult } from "../auth/types";
 import { getDefaultFfmpegPath } from "../ffmpeg/ffmpeg-service";
 import { defaultProcessSpawner, type IProcessSpawner } from "../process/process-spawner";
-import { findInstalledYtDlp, installYtDlp } from "./yt-dlp-installer";
+import { ensureYtDlp } from "./yt-dlp-installer";
 
 /**
  * YouTube often offers picture and sound only as separate files, so both are downloaded and merged.
@@ -39,7 +39,7 @@ function isMissingBinary(error: unknown): boolean {
 /**
  * Renders a yt-dlp invocation as a human-readable string for logging purposes only — it is
  * never used to actually run the command. The real invocation always spawns with an argument
- * *array* (see `runYtDlp`), so this string can never reintroduce the quoting/escaping bug it
+ * *array* (see `spawnYtDlp`), so this string can never reintroduce the quoting/escaping bug it
  * is describing; it only wraps values containing whitespace in quotes so the logged line reads
  * the way a shell command would.
  */
@@ -78,7 +78,7 @@ export class YouTubeDownloadService {
 
     let installedPath: string;
     try {
-      installedPath = (await findInstalledYtDlp()) ?? (await installYtDlp());
+      installedPath = await ensureYtDlp();
     } catch (error) {
       throw new AppError("video.downloaderMissing", { detail: formatErrorMessage(error) });
     }

@@ -58,6 +58,11 @@ export function fetchOrchestratorReadiness(): Promise<OrchestratorReadiness | nu
   return inFlightReadinessCheck;
 }
 
+/** Whether a model is set up. Without a key it cannot be used. */
+export function hasApiKey(model: LLMConfigV2["languageModel"] | undefined): boolean {
+  return Boolean(model?.apiKey.trim());
+}
+
 export interface SettingsTabHealth {
   tabId: string;
   severity: "critical";
@@ -98,8 +103,7 @@ export function deriveSettingsHealth(inputs: SettingsHealthInputs): SettingsHeal
 
   // Model Settings — no usable language model means the core transcribe/analyse
   // pipeline cannot run, so a missing model or empty API key is critical.
-  const languageModel = inputs.llmConfig?.languageModel;
-  if (!languageModel || languageModel.apiKey.trim() === "") {
+  if (!hasApiKey(inputs.llmConfig?.languageModel)) {
     map.llm = {
       tabId: "llm",
       severity: "critical",

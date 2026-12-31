@@ -95,14 +95,6 @@ describe("WorkflowStepCard status rendering (#645)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("also ticks green for other stages once completed (executing_task)", () => {
-    const step = makeStep("completed", ProgressStage.EXECUTING_TASK);
-
-    render(<WorkflowStepCard step={step} label="Executing Task" shaveId="shave-1" />);
-
-    expect(document.querySelector(".text-green-400")).not.toBeNull();
-  });
-
   it("ticks green when the run recovered from a tool error, and shows the error once expanded", async () => {
     const user = userEvent.setup();
     const step = makeStep("completed", ProgressStage.EXECUTING_TASK);

@@ -306,7 +306,7 @@ export function ScreenRecorder({ showButtonOnly = false, className = "" }: Scree
       setProjectDialogOpen(true);
       return;
     }
-    void startWhenReady(() => setPickerOpen(true));
+    handleOpenSourcePicker();
   };
 
   useEffect(() => {

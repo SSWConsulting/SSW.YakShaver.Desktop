@@ -10,7 +10,7 @@ vi.mock("electron", () => ({
   net: { fetch: mocks.fetch },
 }));
 
-import { findInstalledYtDlp, getYtDlpAsset, installYtDlp } from "./yt-dlp-installer";
+import { ensureYtDlp, getYtDlpAsset } from "./yt-dlp-installer";
 
 const BINARY = Buffer.from("yt-dlp binary");
 const ASSET = getYtDlpAsset();
@@ -25,43 +25,44 @@ function serveRelease(checksum: string) {
   );
 }
 
-describe("installYtDlp", () => {
+describe("ensureYtDlp", () => {
   beforeEach(async () => {
     mocks.fetch.mockReset();
     mocks.userData = await fs.mkdtemp(path.join(os.tmpdir(), "yt-dlp-installer-"));
   });
   afterEach(() => fs.rm(mocks.userData, { recursive: true, force: true }));
 
-  it("stores the verified binary, so that it is found next time", async () => {
+  it("stores the verified binary, and does not download it again", async () => {
     serveRelease(sha256(BINARY));
-    expect(await findInstalledYtDlp()).toBeUndefined();
 
-    const installedPath = await installYtDlp();
-
+    const installedPath = await ensureYtDlp();
     expect(await fs.readFile(installedPath)).toEqual(BINARY);
-    expect(await findInstalledYtDlp()).toBe(installedPath);
+
+    mocks.fetch.mockClear();
+    expect(await ensureYtDlp()).toBe(installedPath);
+    expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
   it("does not keep a file whose checksum is wrong", async () => {
     serveRelease("f".repeat(64));
 
-    await expect(installYtDlp()).rejects.toThrow("checksum");
-    expect(await findInstalledYtDlp()).toBeUndefined();
+    await expect(ensureYtDlp()).rejects.toThrow("checksum");
+    expect(await fs.readdir(mocks.userData)).toEqual([]);
   });
 
   it("downloads once for concurrent callers", async () => {
     serveRelease(sha256(BINARY));
 
-    await Promise.all([installYtDlp(), installYtDlp()]);
+    await Promise.all([ensureYtDlp(), ensureYtDlp()]);
 
     expect(mocks.fetch).toHaveBeenCalledTimes(2); // The checksums and the binary.
   });
 
   it("reports a failed download, and can be tried again", async () => {
     mocks.fetch.mockImplementation(async () => new Response("", { status: 404 }));
-    await expect(installYtDlp()).rejects.toThrow("404");
+    await expect(ensureYtDlp()).rejects.toThrow("404");
 
     serveRelease(sha256(BINARY));
-    await expect(installYtDlp()).resolves.toContain(mocks.userData);
+    await expect(ensureYtDlp()).resolves.toContain(mocks.userData);
   });
 });

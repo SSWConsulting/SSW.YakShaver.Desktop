@@ -10,7 +10,7 @@ vi.mock("electron", () => ({
   app: { isPackaged: false },
 }));
 
-const installer = vi.hoisted(() => ({ findInstalledYtDlp: vi.fn(), installYtDlp: vi.fn() }));
+const installer = vi.hoisted(() => ({ ensureYtDlp: vi.fn() }));
 vi.mock("./yt-dlp-installer", () => installer);
 
 vi.mock("../ffmpeg/ffmpeg-service", () => ({ getDefaultFfmpegPath: () => "/app/ffmpeg" }));
@@ -226,8 +226,7 @@ describe("YouTubeDownloadService — missing yt-dlp", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     existing = [];
-    installer.findInstalledYtDlp.mockResolvedValue(undefined);
-    installer.installYtDlp.mockImplementation(async () => {
+    installer.ensureYtDlp.mockImplementation(async () => {
       existing.push(INSTALLED);
       return INSTALLED;
     });
@@ -240,17 +239,8 @@ describe("YouTubeDownloadService — missing yt-dlp", () => {
     expect(spawner.spawn).toHaveBeenLastCalledWith(INSTALLED, expect.arrayContaining([URL]));
   });
 
-  it("uses the copy it installed before", async () => {
-    existing = [INSTALLED];
-    installer.findInstalledYtDlp.mockResolvedValue(INSTALLED);
-
-    await new YouTubeDownloadService(BUNDLED, spawner).downloadVideoToFile(URL, "/tmp/out.mp4");
-
-    expect(installer.installYtDlp).not.toHaveBeenCalled();
-  });
-
   it("says why when it cannot be installed", async () => {
-    installer.installYtDlp.mockRejectedValue(new Error("net::ERR_INTERNET_DISCONNECTED"));
+    installer.ensureYtDlp.mockRejectedValue(new Error("net::ERR_INTERNET_DISCONNECTED"));
 
     await expect(
       new YouTubeDownloadService(BUNDLED, spawner).downloadVideoToFile(URL, "/tmp/out.mp4"),

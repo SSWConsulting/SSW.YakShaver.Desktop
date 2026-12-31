@@ -20,29 +20,31 @@ function getInstallPath(): string {
   return path.join(app.getPath("userData"), "bin", getYtDlpAsset());
 }
 
-/** The copy that `installYtDlp` stored earlier, if there is one. */
-export async function findInstalledYtDlp(): Promise<string | undefined> {
-  const installPath = getInstallPath();
-  return await fs.access(installPath).then(
-    () => installPath,
-    () => undefined,
-  );
-}
-
-let inFlightInstall: Promise<string> | null = null;
+let inFlight: Promise<string> | null = null;
 
 /**
- * Downloads yt-dlp for an app whose own copy is missing, for example because an antivirus program
- * removed it. Stored in userData, because the app folder may be read-only. Returns its path.
+ * Returns the path of a yt-dlp for an app whose own copy is missing, for example because an antivirus
+ * program removed it. Downloads it the first time, to userData, because the app folder may be
+ * read-only.
  */
-export function installYtDlp(): Promise<string> {
-  inFlightInstall ??= downloadAndStoreAsync().finally(() => {
-    inFlightInstall = null;
+export function ensureYtDlp(): Promise<string> {
+  inFlight ??= findOrDownloadAsync().finally(() => {
+    inFlight = null;
   });
-  return inFlightInstall;
+  return inFlight;
 }
 
-async function downloadAndStoreAsync(): Promise<string> {
+async function findOrDownloadAsync(): Promise<string> {
+  const installPath = getInstallPath();
+  const isInstalled = await fs.access(installPath).then(
+    () => true,
+    () => false,
+  );
+  if (!isInstalled) await downloadAndStoreAsync(installPath);
+  return installPath;
+}
+
+async function downloadAndStoreAsync(installPath: string): Promise<void> {
   const asset = getYtDlpAsset();
   console.log(`[YtDlpInstaller] yt-dlp is missing, downloading ${asset}...`);
   const [checksums, binary] = await Promise.all([
@@ -60,13 +62,11 @@ async function downloadAndStoreAsync(): Promise<string> {
   }
 
   // Written under another name first, so that an interrupted write never looks like an installed copy.
-  const installPath = getInstallPath();
   const temporaryPath = `${installPath}.download`;
   await fs.mkdir(path.dirname(installPath), { recursive: true });
   await fs.writeFile(temporaryPath, binary, { mode: EXECUTABLE_MODE });
   await fs.rename(temporaryPath, installPath);
   console.log(`[YtDlpInstaller] Installed yt-dlp to ${installPath}`);
-  return installPath;
 }
 
 function downloadAsync(fileName: string): Promise<Buffer> {
